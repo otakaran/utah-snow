@@ -5,8 +5,8 @@
    ridge's own width exactly (a percentage padding would resolve against the parent, 32 px narrower on phones). The
    first and last names reach into the spacers so the ground line still runs edge to edge.
    Dry nights (2026-11-22): a 0″ hill is a bare hill a third of the ridge tall with a quiet number, so six dry
-   resorts still draw a ridge; snow adds height, a white cap and the ice glow. Names carry --ridge-name-pad so Deer
-   Valley wraps instead of touching Snowbasin at 393 px; the pick's accent ground line is the same 2 px as its
+   resorts still draw a ridge; snow adds height, a white cap and the ice glow. Names carry --ridge-name-pad and on
+   phones every second one sits a line lower (one line each, see below); the pick's accent ground line is the same 2 px as its
    neighbours' and spans its mountain's 1.5-column base. */
 .ridge {
   --ridge-h: calc(72px * var(--wall-scale));
@@ -125,6 +125,20 @@
 .ridge-pk:last-child .ridge-name {
   margin-right: -25%;
   padding-right: calc(25% + var(--ridge-name-pad));
+}
+
+/* Phones: six names on one line cannot keep 6 px apart once a font draws ~8 px wider per pair (Linux): Deer Valley
+   and Snowbasin met at 393 px, and Deer Valley wrapped. Every name stays on one line and every second name sits a
+   line lower (inside the two lines the name row already reserves), so each name only shares its line with names
+   two columns away. */
+@media (max-width: 459px) {
+  .ridge-name {
+    white-space: nowrap;
+  }
+
+  .ridge-pk:nth-child(even) .ridge-name {
+    padding-top: calc(var(--space-1) + 1.15em);
+  }
 }
 
 /* 320 px: six names at the caption size touched (0 px between Snowbird and Brighton); 11 px keeps them 9 px apart

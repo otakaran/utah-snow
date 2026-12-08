@@ -153,11 +153,16 @@
 }
 
 /* fullscreen button: over the top-right corner, only while the pointer moves */
+/* a short button that ends above the sidebar date (baseline-aligned with the big clock), which it overlapped by
+   11 px at its 45 px tap height: nobody taps a TV, a setup mouse needs less, and overscan may trim a control */
 .wall-kiosk {
   position: absolute;
   z-index: 6;
-  top: var(--wall-safe);
+  top: calc(var(--wall-safe) / 2);
   right: var(--wall-safe);
+  min-height: 0;
+  padding: 3px var(--space-2);
+  line-height: 1;
   transition: opacity 0.3s;
 }
 

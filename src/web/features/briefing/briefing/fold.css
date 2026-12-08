@@ -56,13 +56,15 @@ details.rc[open] > summary.rc-top::after {
   rotate: 225deg;
 }
 
-/* 320 px: a long status ("Closed for the day") wraps inside its chip instead of pushing the chevron off the card */
+/* 320 px: the status chip stays on one line ("Closed for the day" wrapped in two cards only, so the six heads
+   differed); the name takes the squeeze one step down the type scale and may wrap inside the head's tap height */
 @media (max-width: 340px) {
   summary.rc-top .chip {
-    min-width: 0;
+    flex: none;
   }
 
-  summary.rc-top .chip-word {
-    white-space: normal;
+  summary.rc-top .rc-name {
+    min-width: 0;
+    font-size: var(--fs-3);
   }
 }
