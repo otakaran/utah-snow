@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sourceLabel, weatherSrcLabel } from './source-label.ts';
+import { sourceLabel, weatherSources, weatherSrcLabel } from './source-label.ts';
 
 describe('source names (review pick#13, weather#13)', () => {
   it('names source rows for people, passing an unknown id through', () => {
@@ -15,5 +15,8 @@ describe('source names (review pick#13, weather#13)', () => {
     expect(weatherSrcLabel('snowbird-sensors')).toBe('Snowbird sensors');
     expect(weatherSrcLabel('none')).toBe('no live observation');
     expect(weatherSrcLabel('mtnpowder')).toBe('resort report');
+    expect(weatherSources('none', 'BRW · UTBTN')).toBe('NWS BRW · UTBTN'); // never "no live observation · NWS …"
+    expect(weatherSources('alta', 'HDP')).toBe('Alta weather station · NWS HDP');
+    expect(weatherSources('none', null)).toBe('no live observation');
   });
 });

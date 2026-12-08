@@ -5,7 +5,7 @@ import { type FilledWeather, withObs } from '../../../shared/obs-weather.ts';
 import type { ObsNow, ResortId, ResortSnapshot, Snapshot } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
 import { clockRel, qty } from '../../lib/format.ts';
-import { weatherSrcLabel } from '../../lib/source-label.ts';
+import { weatherSources } from '../../lib/source-label.ts';
 import { weatherHref } from '../../router.ts';
 import { Section } from '../../ui/Section.tsx';
 import { ModelTable } from '../conditions/index.ts';
@@ -50,10 +50,7 @@ function Now({ f, src, now, units }: { f: FilledWeather; src: string | undefined
         </Tile>
       </dl>
       {w.sky ? <p>{w.sky}</p> : null}
-      <p class="rs-dim rs-small">
-        Source: {weatherSrcLabel(src)}
-        {f.station ? ` · NWS ${f.station}` : ''}
-      </p>
+      <p class="rs-dim rs-small">Source: {weatherSources(src, f.station)}</p>
     </div>
   );
 }

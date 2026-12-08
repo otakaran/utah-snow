@@ -27,6 +27,8 @@ export interface FilledWeather {
   station: string | null;
   /** The station that filled the summit wind or gust (the card's wind tag), else null. */
   windFrom: string | null;
+  /** Only the gust came from `windFrom`; the sustained wind is the resort's own (Alta: Collins plus Hidden Peak). */
+  gustOnly: boolean;
   /** When the filled readings were observed (the newest), else null. */
   at: string | null;
 }
@@ -44,6 +46,7 @@ export function withObs(
   const w: Partial<WeatherNow> = { ...(weather ?? {}) };
   const used = new Set<string>();
   let windFrom: string | null = null;
+  let gustOnly = false;
   let at: string | null = null;
   const take = (st: ObsNow) => {
     used.add(st.station);
@@ -57,9 +60,12 @@ export function withObs(
       take(top);
       windFrom = top.station;
     }
-    if (!isNum(w.summitGustMph) && isNum(top.gustMph)) {
+    // A borrowed gust below the resort's own sustained wind (another ridge) says nothing: leave it out.
+    const own = isNum(w.summitWindMph) && windFrom === null ? w.summitWindMph : null;
+    if (!isNum(w.summitGustMph) && isNum(top.gustMph) && (own === null || top.gustMph >= own)) {
       w.summitGustMph = top.gustMph;
       take(top);
+      gustOnly = windFrom === null && own !== null;
       windFrom = top.station;
     }
     if (!isNum(w.summitTempF) && isNum(top.tempF)) {
@@ -72,5 +78,5 @@ export function withObs(
     w.baseTempF = base.tempF;
     take(base);
   }
-  return { weather: w, station: used.size ? [...used].join(' · ') : null, windFrom, at };
+  return { weather: w, station: used.size ? [...used].join(' · ') : null, windFrom, gustOnly, at };
 }

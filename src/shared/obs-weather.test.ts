@@ -43,7 +43,9 @@ describe('withObs (review weather#02)', () => {
     expect(f.weather).toMatchObject({ summitWindMph: 11, windDir: 'SE', summitTempF: 9, summitGustMph: 31 });
     expect(f.weather.baseTempF).toBe(18);
     expect(f.station).toBe('HDP · AGD');
-    expect(f.windFrom).toBe('HDP'); // the card tags the wind with the summit station only
+    expect(f).toMatchObject({ windFrom: 'HDP', gustOnly: true }); // the card tags the gust with its station
+    const calm = withObs('alta', alta, { HDP: { ...hdp, gustMph: 8 } }, NOW);
+    expect(calm.weather.summitGustMph).toBeNull(); // a borrowed gust below Alta's own 11 mph is left out
     expect(withObs('alta', alta, null, NOW + HOUR).station).toBeNull();
   });
 

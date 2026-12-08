@@ -44,3 +44,9 @@ const WEATHER_SRC: Record<string, string> = {
 
 /** A resort row's `weather.src` as words. */
 export const weatherSrcLabel = (src: string | null | undefined): string => WEATHER_SRC[src ?? 'none'] ?? src ?? '';
+
+/** 'Snowbird sensors · NWS HDP'; a resort without its own reading names only the stations ('NWS BRW · UTBTN'). */
+export function weatherSources(src: string | null | undefined, station: string | null): string {
+  if (!station) return weatherSrcLabel(src);
+  return (src ?? 'none') === 'none' ? `NWS ${station}` : `${weatherSrcLabel(src)} · NWS ${station}`;
+}
