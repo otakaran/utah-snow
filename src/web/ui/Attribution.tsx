@@ -1,5 +1,6 @@
 // Footer attribution (spec §8.6, §8.2 footer): data-source credits, build id, repo link, no-affiliation note.
-// The credits sentence is the spec's text verbatim; each source name links to its home page.
+// The credits sentence is the spec's text plus the OSRM / OpenStreetMap (ODbL) drive-time credit that OSRM's usage
+// policy asks for; each source name links to its home page.
 // Add "Some parsers adapted from Liftie (BSD-3-Clause)" only if a parser adapts Liftie code.
 
 export const REPO_URL = 'https://github.com/otakaran/utah-snow';

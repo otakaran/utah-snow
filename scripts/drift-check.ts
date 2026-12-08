@@ -1,6 +1,7 @@
 // Weekly cam drift check (spec §11; .github/workflows/drift.yml, `pnpm drift`). Run with plain node:
 // `node scripts/drift-check.ts`. Scrapes the resort and UDOT webcam pages with plain fetch and regexes (no secrets,
-// no DOM parser) and diffs them against config/cams/ and config/youtube.ts. Prints a markdown report on stdout and
+// no DOM parser) and diffs them against config/cams/ and config/youtube.ts; also Deer Valley's sold-out banner against
+// config/ikon.ts (drift-check/dv-sold-out.ts). Prints a markdown report on stdout and
 // exits 1 on any drift, 0 with "no drift" otherwise. A host that blocks the runner is reported as unreachable only.
 import { isoUtc } from '../src/shared/time.ts';
 import { checkAlta } from './drift-check/alta.ts';

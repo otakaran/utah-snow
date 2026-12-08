@@ -58,7 +58,7 @@ const shown = computed(() => queue.value.reduce((s, i) => applyOp(s, i.op), conf
 export const people = computed<PersonRow[]>(() => shown.value.people);
 /** Every planned or skied day of every active person, with pending edits applied. */
 export const skiDays = computed<DayRow[]>(() => shown.value.days);
-/** Recorded bookings (parking per car '*', DV lift reservations per person). */
+/** Recorded bookings (parking per car '*', '*2', '*3'; DV lift reservations per person). */
 export const bookings = computed<BookingRow[]>(() => shown.value.bookings);
 /** The last 50 audit rows, newest first (server-confirmed only). */
 export const audit = computed<AuditEntry[]>(() => confirmed.value.audit);
