@@ -14,6 +14,13 @@ test('shell: title, indexing meta and noindex header', async ({ page, request })
   await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
   const res = await request.get('/');
   expect(res.headers()['x-robots-tag']).toContain('noindex');
+  // Home Screen icons are real PNGs (an unknown path would answer 200 text/html, the SPA fallback)
+  const icon = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
+  expect((await request.get(icon ?? '/nope')).headers()['content-type']).toBe('image/png');
+  const manifest = (await (await request.get('/manifest.webmanifest')).json()) as { icons: { src: string }[] };
+  for (const { src } of manifest.icons.filter((i) => i.src.endsWith('.png'))) {
+    expect((await request.get(src)).headers()['content-type']).toBe('image/png');
+  }
 });
 
 test('/api/health returns JSON with a boolean ok', async ({ request }) => {

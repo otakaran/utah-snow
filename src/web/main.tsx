@@ -1,5 +1,5 @@
 // Entry (spec §8.1, §8.4, §8.6, §8.8): redeploy guard, router, data stores (snapshot, health, tracker), theme sync,
-// then render the shell.
+// then render the shell and register the offline service worker.
 import { effect } from '@preact/signals';
 import { render } from 'preact';
 import './styles/fonts.css';
@@ -42,3 +42,10 @@ effect(() => {
 
 const root = document.getElementById('app');
 if (root) render(<App />, root);
+
+// public/sw.js: a cold open with no signal gets the cached shell (never /api). Production builds only.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {}); // blocked (Playwright, private mode): online only
+  });
+}
