@@ -54,6 +54,8 @@ describe('POST /api/tracker guards', () => {
       { clientId: OP.clientId, op: 'deleteDay', personId: 'p1', date: '2027-01-02', prevUpdatedAt: null },
       { clientId: OP.clientId, op: 'upsertBooking', date: '2027-01-02', kind: 'dv-lift', personId: '*' },
       { clientId: OP.clientId, op: 'upsertBooking', date: '2027-01-02', kind: 'alta-parking', personId: 'p1' },
+      { clientId: OP.clientId, op: 'upsertBooking', date: '2027-01-02', kind: 'alta-parking', personId: '*4' },
+      { clientId: OP.clientId, op: 'upsertBooking', date: '2027-01-02', kind: 'dv-lift', personId: '*2' },
       'not an object',
     ];
     for (const body of bad) {

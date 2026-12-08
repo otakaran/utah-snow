@@ -1,6 +1,8 @@
 // Pure helpers for the bookings section (spec §9.5): labels, booking links and "required" hints from parkingCal
 // (src/shared/parking.ts, config/parking.ts), and the reservations the recorded days still need.
-import { parkingCal } from '../../../shared/parking.ts';
+import { SEATS_PER_CAR } from '../../../../config/strategy.ts';
+import { CAR_SLOTS, carOf, nextRelease, parkingCal } from '../../../shared/parking.ts';
+import { formatLocalDate, localDate, localHM } from '../../../shared/time.ts';
 import type { BookingKind, ResortId, TrackerResort } from '../../../shared/types.ts';
 
 export const BOOKING_KINDS: readonly BookingKind[] = [
@@ -27,16 +29,19 @@ const RESORT_OF: Record<BookingKind, ResortId> = {
   'snowbird-parking': 'snowbird',
 };
 
-/** dv-lift is per person; parking is per car ('*'). */
+/** dv-lift is per person; parking is per car ('*', '*2', '*3'). */
 export const perPerson = (kind: BookingKind): boolean => kind === 'dv-lift';
 
 /** Where to book `kind` (the DV Ikon page, or the resort's parking site), or null. */
 export const bookingUrl = (kind: BookingKind, date: string): string | null => parkingCal(RESORT_OF[kind], date).book;
 
-/** 'Required 08:00–13:00' when a reservation is needed on `date` (DV every day), else null. */
+/** 'Required 08:00–13:00' when a reservation is needed on `date` (DV every day; sold-out DV dates say so), else null. */
 export function requiredHint(kind: BookingKind, date: string): string | null {
   const cal = parkingCal(RESORT_OF[kind], date);
-  if (kind === 'dv-lift') return cal.liftReservation ? 'Required every day' : null;
+  if (kind === 'dv-lift') {
+    if (!cal.liftReservation) return null;
+    return cal.soldOut ? 'Sold out – watch Ikon for cancellations' : 'Required every day';
+  }
   return cal.required ? `Required${cal.window ? ` ${cal.window}` : ''}` : null;
 }
 
@@ -48,10 +53,27 @@ const PARKING_FOR: Partial<Record<TrackerResort, BookingKind>> = {
   solitude: 'solitude-parking',
 };
 
+/** ' · car 2' for a parking slot; car 1 ('*') is named only when `several` cars are booked; '' for person ids. */
+export function carText(personId: string, several = false): string {
+  const car = carOf(personId);
+  return car !== null && (car > 1 || several) ? ` · car ${car}` : '';
+}
+
+/**
+ * 'next release Sun 15:00 MT' for a parking kind whose resort drops inventory weekly (Alta, Brighton, Solitude),
+ * while that release still comes before `date`; else null. Which release covers which date is not published.
+ */
+export function releaseHint(kind: BookingKind, date: string, nowMs: number): string | null {
+  const at = kind === 'dv-lift' ? null : nextRelease(RESORT_OF[kind], nowMs);
+  if (at === null || localDate(at) >= date) return null;
+  return `next release ${formatLocalDate(at, 'weekday')} ${localHM(at)} MT`;
+}
+
 export interface Need {
   date: string;
   kind: BookingKind;
-  personId: string; // '*' for parking
+  personId: string; // a person (dv-lift) or the car slot ('*', '*2', '*3')
+  car: number | null; // the car to name ('car 2') once the day needs or has more than one; else null
   who: string; // person names the booking covers
   hint: string;
   url: string | null;
@@ -63,9 +85,12 @@ interface DayLike {
   resortId: TrackerResort;
 }
 
+const byDate = (a: Need, b: Need): number => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+
 /**
  * Reservations still missing from today on: a DV Ikon reservation per person on a Deer Valley day, and car parking
- * where parkingCal says it is required (Alta, Brighton, Solitude). Sorted by date.
+ * where parkingCal says it is required (Alta, Brighton, Solitude): one per SEATS_PER_CAR people at that resort that
+ * day ('*', '*2', '*3'), each missing car listed. Sorted by date.
  */
 export function missingBookings(
   people: readonly { id: string; name: string }[],
@@ -75,22 +100,44 @@ export function missingBookings(
 ): Need[] {
   const name = new Map(people.map((p) => [p.id, p.name]));
   const has = new Set(booked.map((b) => `${b.date}|${b.kind}|${b.personId}`));
-  const parking = new Map<string, Need>();
+  const crews = new Map<string, { date: string; kind: BookingKind; hint: string; names: string[] }>();
   const out: Need[] = [];
   for (const d of days) {
     const who = name.get(d.personId);
     if (who === undefined || d.date < today) continue;
     if (d.resortId === 'deer-valley' && !has.has(`${d.date}|dv-lift|${d.personId}`)) {
       const url = bookingUrl('dv-lift', d.date);
-      out.push({ date: d.date, kind: 'dv-lift', personId: d.personId, who, hint: 'Required every day', url });
+      const hint = requiredHint('dv-lift', d.date) ?? 'Required every day';
+      out.push({ date: d.date, kind: 'dv-lift', personId: d.personId, car: null, who, hint, url });
     }
     const kind = PARKING_FOR[d.resortId];
     const hint = kind ? requiredHint(kind, d.date) : null;
-    if (!kind || !hint || has.has(`${d.date}|${kind}|*`)) continue;
+    if (!kind || !hint) continue;
     const key = `${d.date}|${kind}`;
-    const prev = parking.get(key);
-    if (prev) prev.who = `${prev.who}, ${who}`;
-    else parking.set(key, { date: d.date, kind, personId: '*', who, hint, url: bookingUrl(kind, d.date) });
+    const crew = crews.get(key);
+    if (crew) crew.names.push(who);
+    else crews.set(key, { date: d.date, kind, hint, names: [who] });
   }
-  return [...out, ...parking.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  for (const c of crews.values()) {
+    const cars = Math.min(CAR_SLOTS.length, Math.ceil(c.names.length / SEATS_PER_CAR));
+    const free = freeCarSlots(booked, c.date, c.kind);
+    const missing = cars - (CAR_SLOTS.length - free.length); // any recorded car counts, whatever its slot
+    const multi = cars > 1 || free.length < CAR_SLOTS.length; // then every row names its car
+    for (const slot of free.slice(0, Math.max(0, missing))) {
+      const url = bookingUrl(c.kind, c.date);
+      const car = multi ? carOf(slot) : null;
+      out.push({ date: c.date, kind: c.kind, personId: slot, car, who: c.names.join(', '), hint: c.hint, url });
+    }
+  }
+  return out.sort(byDate);
+}
+
+/** Car slots with no parking booking of `kind` on `date`, in order ('*', '*2', '*3'). */
+export function freeCarSlots(
+  booked: readonly { date: string; kind: BookingKind; personId: string }[],
+  date: string,
+  kind: BookingKind,
+): string[] {
+  const taken = new Set(booked.filter((b) => b.date === date && b.kind === kind).map((b) => b.personId));
+  return CAR_SLOTS.filter((s) => !taken.has(s));
 }

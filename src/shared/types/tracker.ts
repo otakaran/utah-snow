@@ -27,7 +27,7 @@ export interface TrackerDayRow {
 export interface TrackerBookingRow {
   date: string;
   kind: BookingKind;
-  personId: string; // '*' = car-level parking
+  personId: string; // parking per car: '*' (car 1), '*2', '*3'; a person id for dv-lift
   note: string | null;
   updatedAt: number;
 }

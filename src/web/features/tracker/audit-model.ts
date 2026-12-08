@@ -1,8 +1,10 @@
 // Pure one-line descriptions of audit rows (spec §9.3: last 50, each with Undo). before/after are row snapshots
 // (camelCase API rows or snake_case D1 rows); a missing side means the row did not exist.
+
+import { carOf } from '../../../shared/parking.ts';
 import { formatLocalDate } from '../../../shared/time.ts';
 import type { BookingKind, TrackerResort } from '../../../shared/types.ts';
-import { BOOKING_LABEL } from './bookings-model.ts';
+import { BOOKING_LABEL, carText } from './bookings-model.ts';
 import { RESORT_LABEL, STATUS_WORD } from './grid-model.ts';
 
 interface AuditLike {
@@ -54,7 +56,7 @@ function personLine(key: string, b: Obj | null, a: Obj | null, nameOf: (id: stri
 function bookingLine(key: string, b: Obj | null, a: Obj | null, nameOf: (id: string) => string): string {
   const [date, kind = '', personId = '*'] = key.split('|');
   const label = BOOKING_LABEL[kind as BookingKind] ?? kind;
-  const who = personId === '*' ? '' : ` · ${nameOf(personId)}`;
+  const who = carOf(personId) !== null ? carText(personId) : ` · ${nameOf(personId)}`;
   const verb = !b ? 'Booked' : !a ? 'Unbooked' : 'Updated';
   return `${verb} ${label} · ${md(date)}${who}`;
 }
@@ -76,5 +78,5 @@ export function auditPerson(e: Pick<AuditLike, 'entity' | 'key'>): string | null
   const parts = e.key.split('|');
   const id =
     e.entity === 'ski_days' ? parts[0] : e.entity === 'people' ? e.key : e.entity === 'bookings' ? parts[2] : null;
-  return id && id !== '*' ? id : null;
+  return id && carOf(id) === null ? id : null;
 }

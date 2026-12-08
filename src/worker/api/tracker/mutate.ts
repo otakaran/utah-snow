@@ -3,6 +3,7 @@
 // guarded audit insert (+ undo mark) + state reads. A write that changed nothing is a 409 when the entity's token
 // moved meanwhile, else the op's 422 (cap-exceeded, max-people, duplicate-name).
 import { capOf, GROUP_VALUES, group, skiersOnly } from '../../../shared/caps.ts';
+import { carOf } from '../../../shared/parking.ts';
 import { json } from '../../http.ts';
 import {
   auditStmt,
@@ -172,7 +173,8 @@ function booking(
 ): Plan | Response {
   const key = { date: o.date, kind: o.kind, personId: o.personId };
   const token = (r: TrackerRaw) => findBooking(r, key)?.updatedAt ?? null;
-  if ((o.personId !== '*' && !activePerson(raw, o.personId)) || token(raw) !== o.prev) return conflict(raw, g.now);
+  const car = carOf(o.personId) !== null; // a parking booking per car, not a person
+  if ((!car && !activePerson(raw, o.personId)) || token(raw) !== o.prev) return conflict(raw, g.now);
   const after =
     o.op === 'upsertBooking' ? { ...key, note: o.note, updatedAt: nextToken(g.now, o.prev) } : (null as null);
   const write = after

@@ -1,6 +1,6 @@
 // Pure view of the NWS alerts (the weather page's strip and its §04 details): severity -> StatusChip tone
 // (Extreme/Severe bad, Moderate warn, else off), the alert's kind word, when it runs, and which resorts its UGC
-// zones cover (RESORTS[id].nws.{base,summit}.zone; a valley-only alert keeps its zone codes). Expired alerts drop.
+// zones cover (RESORTS[id].nws.{base,summit}.zone; a valley-only alert names its zone). Expired alerts drop.
 import { RESORT_IDS, RESORTS } from '../../../../config/resorts.ts';
 import { daysBetween, formatClock, formatLocalDate, isoToMs, localDate } from '../../../shared/time.ts';
 import type { NwsAlert, ResortId } from '../../../shared/types.ts';
@@ -20,6 +20,8 @@ export interface AlertView {
 }
 
 const RANK: Record<Tone, number> = { bad: 0, warn: 1, ok: 2, off: 3 };
+/** Fetched NWS zones no resort point sits in, by name (UTZ105 is the only one; others keep their code). */
+const ZONE_NAME: Record<string, string> = { UTZ105: 'Salt Lake Valley' };
 const KINDS = ['Warning', 'Watch', 'Advisory', 'Statement', 'Emergency', 'Outlook'];
 
 export function alertTone(severity: string): Tone {
@@ -82,7 +84,7 @@ export function alertsView(alerts: unknown, nowMs: number): AlertView[] {
         event: a.event,
         headline: a.headline,
         when: span(a, nowMs),
-        tags: resorts.length ? resorts.map((id) => RESORTS[id].name) : [...a.zones],
+        tags: resorts.length ? resorts.map((id) => RESORTS[id].name) : a.zones.map((z) => ZONE_NAME[z] ?? z),
       };
     })
     .sort((x, y) => RANK[x.tone] - RANK[y.tone]);

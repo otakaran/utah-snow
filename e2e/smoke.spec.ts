@@ -29,6 +29,8 @@ test('briefing renders the spec 8.2 sections in order, then the status line', as
   expect(await testidOrder(page, BRIEFING)).toEqual([...BRIEFING]);
   await expect(page.getByTestId('status-build')).toContainText('web ');
   await expect(page.getByTestId('status-snapshot')).not.toContainText('loading');
+  // OSRM's usage policy: name the route source and the ODbL data (review critic#05)
+  await expect(page.getByTestId('footer')).toContainText('Drive times: OSRM, © OpenStreetMap contributors');
 });
 
 test('pick card previews the trip start with a ranked resort', async ({ page }) => {

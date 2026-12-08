@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NwsDay, PointForecast } from '../../../shared/types.ts';
 import type { OmSeries } from '../../data/open-meteo.ts';
-import { outlookDays } from './outlook-rows.ts';
+import { outlookDays, slrText } from './outlook-rows.ts';
 
 const TODAY = '2027-01-05'; // a Tuesday
 
@@ -71,6 +71,16 @@ describe('outlookDays', () => {
     expect(days[1]?.level).toEqual({ tone: 'ok', word: 'Snow' });
     expect(days[2]).toMatchObject({ level: null, levelText: 'Dry' });
     expect(days.map((d) => d.peak)).toEqual([false, true, false, false]);
+  });
+
+  it('names light or dense snow by its summit ratio on real snow days only (review weather#11)', () => {
+    expect(slrText(day('2027-01-06', { snowIn: 3, qpfIn: 0.15 }))).toBe('light 20:1');
+    expect(slrText(day('2027-01-06', { snowIn: 4.5, qpfIn: 0.5 }))).toBe('dense 9:1');
+    expect(slrText(day('2027-01-06', { snowIn: 6, qpfIn: 0.5 }))).toBeNull(); // 12:1 is ordinary
+    expect(slrText(day('2026-12-11', { snowIn: 0.9, qpfIn: 0.05 }))).toBeNull(); // too small to mean anything
+    expect(days[1]?.slr).toBeNull(); // summit 8″ on 0.7″: 11:1
+    const light = outlookDays('alta', BASE, grid([day(TODAY, { snowIn: 4, qpfIn: 0.2 })]), TODAY, 'imperial');
+    expect(light?.[0]?.slr).toBe('light 20:1');
   });
 
   it('follows the units toggle', () => {

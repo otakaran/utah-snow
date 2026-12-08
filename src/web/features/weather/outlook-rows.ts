@@ -34,6 +34,18 @@ export interface OutlookDay {
   models: string;
   /** The resort's biggest summit day (snow > 0). */
   peak: boolean;
+  /** Summit snow-to-liquid on a real snow day: 'light 18:1' (>= 15:1), 'dense 9:1' (<= 10:1), else null. */
+  slr: string | null;
+}
+
+/**
+ * NWS rounds snow to 0.1″ and QPF to 0.01″, so a ratio means something only on a real snow day (>= 2″ on >= 0.1″
+ * of water); in between (11-14:1) it is ordinary snow and says nothing.
+ */
+export function slrText(day: NwsDay | undefined): string | null {
+  if (!day || !(day.snowIn >= 2) || !(day.qpfIn >= 0.1)) return null;
+  const ratio = Math.round(day.snowIn / day.qpfIn);
+  return ratio >= 15 ? `light ${ratio}:1` : ratio <= 10 ? `dense ${ratio}:1` : null;
 }
 
 /** '13, gust 25 mph', '13 mph', 'gust 25 mph' or '—'. */
@@ -90,6 +102,7 @@ export function outlookDays(
         levelText: levelText([b, s], units),
         models: spread ? range('snow', [spread.min, spread.max], units, true) : DASH,
         peak: false,
+        slr: slrText(s),
         summitIn: s?.snowIn ?? null,
       },
     ];

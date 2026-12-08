@@ -4,6 +4,7 @@ import { CAP_GROUPS, TRACKER_RESORTS } from '../../../../config/ikon.ts';
 import { RESORTS } from '../../../../config/resorts.ts';
 import { capOf, group, remaining, skiersOnly } from '../../../shared/caps.ts';
 import type { Obj } from '../../../shared/json.ts';
+import { CAR_SLOTS, carOf } from '../../../shared/parking.ts';
 import { addDays, isTripDay } from '../../../shared/time.ts';
 import type { BookingKind, SkiMode, TrackerResort } from '../../../shared/types.ts';
 import { type DayStatus, MAX_PEOPLE, type PersonRow, type TrackerRaw } from '../../store/tracker.ts';
@@ -84,7 +85,13 @@ function bookingKey(o: Obj): { date: string; kind: BookingKind; personId: string
   const date = take<string>(o, 'date', isDate, 'a trip date');
   const kind = take<BookingKind>(o, 'kind', oneOf(BOOKING_KINDS), BOOKING_KINDS.join('|'));
   const perPerson = kind === 'dv-lift';
-  const personId = take<string>(o, 'personId', perPerson ? isId : (v) => v === '*', perPerson ? 'a person id' : "'*'");
+  const isCar = (v: unknown): boolean => typeof v === 'string' && carOf(v) !== null; // parking is per car
+  const personId = take<string>(
+    o,
+    'personId',
+    perPerson ? isId : isCar,
+    perPerson ? 'a person id' : CAR_SLOTS.join('|'),
+  );
   return { date, kind, personId };
 }
 

@@ -52,6 +52,14 @@ describe('stormHeadline', () => {
     expect(weekHeadline(blank, null)).toBe('No NWS forecast');
     expect(weekHeadline(ROWS, stormHeadline(ROWS, 'imperial'))).toBe('Thu 8–14″ · Alta');
   });
+  it('calls a week whose biggest day is under 3″ mostly dry, and keeps a 4″ day as the storm (review weather#08)', () => {
+    const week = (snowIn: number) =>
+      weekRows({ 'alta:summit': block([{ date: '2027-01-08', snowIn }]) }, DATES, 'imperial');
+    const light = week(0.9);
+    expect(weekHeadline(light, stormHeadline(light, 'imperial'))).toBe('Mostly dry · Fri 0.9″ · Alta');
+    const real = week(4);
+    expect(weekHeadline(real, stormHeadline(real, 'imperial'))).toBe('Fri 4″ · Alta');
+  });
 });
 
 describe('dayWash and dayInitial', () => {

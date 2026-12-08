@@ -7,6 +7,7 @@ import { signal } from '@preact/signals';
 import { RESORT_IDS, RESORTS } from '../../../config/resorts.ts';
 import { isoUtc, MIN } from '../../shared/time.ts';
 import type { Meta, ResortId } from '../../shared/types.ts';
+import { normalizeOm } from './open-meteo/normalize.ts';
 import { skewMs } from './snapshot.ts';
 
 /**
@@ -69,7 +70,7 @@ export interface OmData {
 export type OmStatus = 'idle' | 'loading' | 'ok' | 'rate-limited' | 'error';
 
 interface Stored {
-  v: 1;
+  v: 2; // 2: snowfall normalized at fetch (open-meteo/normalize.ts); a v1 cache is dropped
   at: number;
   data: OmLocation[] | null;
   retryAfter: number; // 429: nobody fetches before this
@@ -83,7 +84,7 @@ const CHECK_MS = 60_000;
 const CLAIM_MS = 60_000;
 const RATE_LIMIT_MS = 60 * MIN;
 const BACKOFF_MS = [5 * MIN, 15 * MIN, 30 * MIN] as const;
-const EMPTY: Stored = { v: 1, at: 0, data: null, retryAfter: 0, nextTry: 0, fails: 0, claimAt: 0 };
+const EMPTY: Stored = { v: 2, at: 0, data: null, retryAfter: 0, nextTry: 0, fails: 0, claimAt: 0 };
 
 let mem: Stored = EMPTY; // fallback when localStorage is unavailable (private mode, quota)
 let started = false;
@@ -148,7 +149,7 @@ function load(): Stored {
   try {
     const raw = localStorage.getItem(KEY);
     const s = raw ? (JSON.parse(raw) as Partial<Stored>) : null;
-    if (s?.v === 1) return { ...EMPTY, ...s, data: s.data ? parseOm(s.data) : null };
+    if (s?.v === EMPTY.v) return { ...EMPTY, ...s, data: s.data ? parseOm(s.data) : null };
   } catch {
     // Unreadable or corrupt: fall back to this tab's memory copy.
   }
@@ -204,8 +205,9 @@ async function refresh(): Promise<void> {
       return;
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = parseOm(await res.json());
-    const next: Stored = { ...EMPTY, at: nowMs(), data };
+    const at = nowMs();
+    const data = normalizeOm(parseOm(await res.json()), at); // once, on the fresh payload only
+    const next: Stored = { ...EMPTY, at, data };
     save(next);
     publish(next);
     openMeteoStatus.value = 'ok';

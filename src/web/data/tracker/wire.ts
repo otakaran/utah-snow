@@ -1,6 +1,7 @@
 // Wire shapes of GET/POST /api/tracker (spec §7, §9.3) and their client-side checks. Rows that fail a check are
 // dropped, so a partial or newer payload never crashes a view. The API never sends ip_hash, client_id or updated_by.
 import type { DayStatus } from '../../../shared/caps.ts';
+import { carOf } from '../../../shared/parking.ts';
 import { isoToMs } from '../../../shared/time.ts';
 import type {
   BookingKind,
@@ -95,12 +96,18 @@ const day = (o: Obj): DayRow | null =>
       }
     : null;
 
+/** dv-lift is per person; parking is per car: '*', '*2' or '*3' (CAR_SLOTS). */
+const bookingWho = (kind: string, id: unknown): string | null => {
+  const personId = str(id) ? id : '*';
+  return kind === 'dv-lift' || carOf(personId) !== null ? personId : null;
+};
+
 const booking = (o: Obj): BookingRow | null =>
-  str(o.date) && str(o.kind) && KINDS.includes(o.kind) && num(o.updatedAt)
+  str(o.date) && str(o.kind) && KINDS.includes(o.kind) && num(o.updatedAt) && bookingWho(o.kind, o.personId)
     ? {
         date: o.date,
         kind: o.kind as BookingKind,
-        personId: str(o.personId) ? o.personId : '*',
+        personId: bookingWho(o.kind, o.personId) ?? '*',
         note: str(o.note) ? o.note : null,
         updatedAt: o.updatedAt,
       }

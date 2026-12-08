@@ -108,6 +108,8 @@ export function DayPicker() {
                   >
                     <span class="trk-choice-name">{c.label}</span>
                     <span class="trk-choice-note">{c.reason ?? (current ? 'Current' : leftText(c.left))}</span>
+                    {/* every tile keeps the hint line, so the tiles of a row match in height */}
+                    <span class="trk-choice-note trk-choice-hint">{c.reason ? ' ' : (c.hint ?? ' ')}</span>
                   </button>
                 </li>
               );

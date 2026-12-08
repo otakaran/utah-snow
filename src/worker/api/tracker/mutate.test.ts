@@ -147,6 +147,17 @@ describe('POST /api/tracker days', () => {
   });
 });
 
+describe('POST /api/tracker bookings', () => {
+  it('parking is per car: car 2 (*2) saves beside car 1 and comes back in the state (review critic#01)', async () => {
+    const car = (personId: string) =>
+      post({ op: 'upsertBooking', date: '2027-01-02', kind: 'alta-parking', personId, prevUpdatedAt: null });
+    expect((await car('*')).status).toBe(200);
+    const second = await car('*2');
+    expect(second.status).toBe(200);
+    expect(second.body.state.bookings.map((b) => b.personId).sort()).toEqual(['*', '*2']);
+  });
+});
+
 describe('POST /api/tracker people', () => {
   it('add (max 12, unique names), update with a board warning, remove hides the person and their days', async () => {
     const add = await post({ op: 'addPerson', name: 'Jess', mode: 'ski', color: '#f59e0b' });

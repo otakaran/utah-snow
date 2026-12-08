@@ -11,7 +11,7 @@ export type BookingKind = 'dv-lift' | 'alta-parking' | 'brighton-parking' | 'sol
 export interface PickTracker {
   people: readonly { id: string; name: string; mode: SkiMode }[];
   days: readonly { personId: string; date: string; resortId: TrackerResort; status: 'planned' | 'skied' }[];
-  /** personId '*' = car-level (parking); a personId for 'dv-lift'. Absent = nothing booked. */
+  /** personId '*', '*2', '*3' = parking per car; a personId for 'dv-lift'. Absent = nothing booked. */
   bookings?: readonly { date: string; kind: BookingKind; personId: string }[];
 }
 

@@ -54,8 +54,10 @@
 
 .trk-choice {
   display: grid;
+  align-content: start;
   gap: 2px;
   width: 100%;
+  height: 100%; /* a wrapped reason grows its row; the other tile of the row grows with it */
   min-height: 56px;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line-strong);
@@ -80,6 +82,13 @@
 .trk-choice-note {
   color: var(--text-dim);
   font-size: var(--fs-caption);
+}
+
+/* the booking a day needs ('P res 8–1', 'Ikon sold out'): one line on every tile, empty or not */
+.trk-choice-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .trk-choice-current {

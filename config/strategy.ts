@@ -48,3 +48,11 @@ export const POWDER_MULT = {
   'deer-valley': 0.85,
   snowbasin: 0.95,
 } as const satisfies Record<ResortId, number>;
+
+// Open-Meteo snowfall for ECMWF, GFS and HRRR is precipitation at 7:1 (its docs: "divide by 7"); the browser
+// rescales it to the 12:1 the exceedance tables above assume. NBM carries its own snowfall and is never rescaled.
+// HRRR joins only once a storm confirms its snowfall is 7:1 as well (owner default, 2026-12-07).
+export const MODEL_SNOW = { ratio: 12, openMeteoRatio: 7, hrrrAt12: false } as const;
+
+// People per car when the tracker counts parking reservations (one booking per car, `missingBookings`).
+export const SEATS_PER_CAR = 5;
