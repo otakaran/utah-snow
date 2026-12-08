@@ -1,8 +1,8 @@
-// Pick view state derived from data/settings.ts (utahsnow.me, .pickView, .crewToday) and the tracker people.
+// Pick view state derived from data/settings.ts (utahsnow.me, .pickView, .crewToday: a crew per date) and the tracker people.
 import { computed } from '@preact/signals';
 import { localDate } from '../../../shared/time.ts';
 import type { PickScope } from '../../../shared/types.ts';
-import { crewIdsFor, me as meSetting, pickView, setCrewToday } from '../../data/settings.ts';
+import { crewIdsFor, me as meSetting, pickView, setCrewFor } from '../../data/settings.ts';
 import { serverNow } from '../../data/snapshot.ts';
 import { people } from '../../data/tracker.ts';
 
@@ -27,10 +27,10 @@ export function crewIdsOn(date: string): string[] {
 export const crewIds = computed<string[]>(() => crewIdsOn(today.value));
 
 /**
- * Toggles one person in the crew of `date` (a crew chip: today, or tomorrow while the evening card shows it). One
- * choice is stored, for one date: it expires at that date's end, and a choice for tomorrow replaces today's.
+ * Toggles one person in the crew of `date` (a crew chip: today, or tomorrow while the evening card shows it). Each
+ * date keeps its own choice, so an evening tap for tomorrow never changes today's pick, flags or wall.
  */
 export function toggleCrew(id: string, date: string): void {
   const cur = crewIdsOn(date);
-  setCrewToday({ date, ids: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
+  setCrewFor(date, cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id], today.peek());
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CapDay } from '../../../shared/caps.ts';
 import { zonedToUtc } from '../../../shared/time.ts';
-import { crewIdsFor, setCrewToday } from '../../data/settings.ts';
+import { crewIdsFor, setCrewFor } from '../../data/settings.ts';
 import {
   altReason,
   chipDate,
@@ -52,16 +52,21 @@ describe('mode-aware labels', () => {
     expect(scoreExplainer('metric')).toContain('Deep 25 cm+');
   });
 
-  it("edits tomorrow's crew from the evening card, read back the next morning (pick#15)", () => {
+  it("edits tomorrow's crew from the evening card without touching today's, read back the next morning (pick#15)", () => {
     const evening = at('2027-01-05 21:00');
     const date = chipDate({ mode: 'tomorrow', date: '2027-01-06' }, evening);
     expect(date).toBe('2027-01-06');
     expect(chipDate({ mode: 'today', date: '2027-01-05' }, evening)).toBe('2027-01-05');
     expect(chipDate({ mode: 'preview', date: '2026-12-27' }, at('2026-12-07 09:00'))).toBe('2026-12-07');
-    setCrewToday({ date, ids: ['ana'] });
+    setCrewFor('2027-01-05', ['ana', 'eva'], '2027-01-05'); // today's crew, chosen this morning
+    setCrewFor(date, ['ana'], '2027-01-05');
     expect(crewIdsFor('2027-01-06')).toEqual(['ana']); // what the 07:00 pick on Jan 6 reads
-    expect(crewIdsFor('2027-01-05')).toBeNull(); // tonight's choice replaced today's: everyone again
-    setCrewToday(null);
+    expect(crewIdsFor('2027-01-05')).toEqual(['ana', 'eva']); // review 2026-12-08: today's stays as chosen
+    setCrewFor('2027-01-07', ['eva'], '2027-01-06'); // next day: the Jan 5 entry is trimmed
+    expect(crewIdsFor('2027-01-05')).toBeNull();
+    expect(crewIdsFor('2027-01-06')).toEqual(['ana']);
+    setCrewFor('2027-01-06', null, '2027-01-06');
+    setCrewFor('2027-01-07', null, '2027-01-06');
   });
 });
 
