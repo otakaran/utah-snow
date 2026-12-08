@@ -214,6 +214,8 @@ test("Back and Forward between two resorts' weather pages restore each place", a
       scrollTo(0, Math.min(w, document.documentElement.scrollHeight - innerHeight - 10));
       return Math.round(scrollY);
     }, want);
+  const size = page.viewportSize();
+  if (size && size.height > 700) await page.setViewportSize({ width: size.width, height: 600 }); // room to scroll
   await page.goto('/#/weather?r=alta');
   await expect(page.getByTestId('weather')).toBeVisible();
   const a = await scrollMost(500);
