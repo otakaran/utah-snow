@@ -96,7 +96,7 @@ export interface ResortChoice {
   reason: string | null;
   /** Days left in the group if this date takes one (null = unlimited). */
   left: number | null;
-  /** What the day needs booked (parkingCal): 'P res 8–1', 'Ikon res', 'Ikon res sold out', else null. */
+  /** What the day needs booked (parkingCal): 'P res 8–1', 'Ikon res', 'Ikon sold out', else null. */
   hint: string | null;
 }
 
@@ -107,7 +107,7 @@ const shortWindow = (w: string): string =>
 /** The booking a resort needs on `date`, as a few dim words for the picker (review parking#11). */
 export function bookingHint(resort: TrackerResort, date: string): string | null {
   const cal = parkingCal(resort === 'alta-snowbird' ? 'alta' : resort, date);
-  if (cal.liftReservation) return cal.soldOut ? 'Ikon res sold out' : 'Ikon res';
+  if (cal.liftReservation) return cal.soldOut ? 'Ikon sold out' : 'Ikon res';
   return cal.required ? `P res${cal.window ? ` ${shortWindow(cal.window)}` : ''}` : null;
 }
 

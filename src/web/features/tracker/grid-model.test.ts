@@ -102,7 +102,7 @@ describe('tracker grid model', () => {
       snowbird: null,
       'deer-valley': 'Ikon res',
     });
-    expect(hint('2026-12-30')['deer-valley']).toBe('Ikon res sold out');
+    expect(hint('2026-12-30')['deer-valley']).toBe('Ikon sold out');
     expect(hint('2027-01-12').alta).toBeNull();
   });
 
