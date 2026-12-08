@@ -1,7 +1,8 @@
 // SNOTEL hourly snowpack (spec §5.4 'snotel', §5.7 derivations, C.3). Job and row id 'snotel'.
 // Stamps 'yyyy-MM-dd HH:mm' are PST all year; missing hours are omitted (index by time, never by position),
 // and a whole element can be absent (off-season WTEQ at 628 and 1300 is filtered as suspect).
-// pctMedian = the latest SWE over the station's daily median from `snotel:median` (snotel-median.ts, daily at 08Z).
+// pctMedian = the latest SWE over the station's daily median from `snotel:median` (snotel-median.ts, daily at 08Z),
+// null once that median's day is over a week old.
 import { SNOTEL } from '../../../config/resorts.ts';
 import { obj } from '../../shared/json.ts';
 import { num, range, round1 } from '../../shared/num.ts';
@@ -17,7 +18,8 @@ const PROBE_URL = `${BASE}?stationTriplets=1308:UT:SNTL&elements=SNWD&duration=H
 
 const ANCHOR_UTC_H = 23; // 16:00 MST = 15:00 PST = 23:00 UTC; the window is 15:00-17:00 MST (§5.7)
 const MEDIAN_ROW = 'snotel:median'; // written by the maintenance sub snotel-median.ts
-const MEDIAN_MAX_DAYS = 3; // a median older than this (the daily run failed) is not shown
+// AWDB's newest daily value is often 2 Denver days old at the 08Z run; the median moves slowly, so a week is safe.
+const MEDIAN_MAX_DAYS = 7;
 
 /** Plausibility gates per element (imperial, as stored upstream). */
 const GATES = { SNWD: [0, 400], WTEQ: [0, 200], TOBS: [-60, 120] } as const;

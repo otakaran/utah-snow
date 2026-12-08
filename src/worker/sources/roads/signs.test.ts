@@ -79,6 +79,20 @@ describe('roads signs: rows match their configured alias by UDOT name (ids re-is
     ]);
   });
 
+  it('keyed: a sign whose ADX Id is unknown still lands on its alias by Name', () => {
+    const r = raw(null);
+    r.keyed = true;
+    const sign = {
+      Id: 'ADX--99001',
+      Name: '9400 S / SR-209 @ 1700 E, SND',
+      Messages: ['<MSG>BIG  COTTONWOOD<BR/>CANYON  TOP<BR/>29MIN</MSG>'],
+      LastUpdated: NOW / 1000 - 120,
+    };
+    r.signs = [[sign, { ...sign, Id: 'ADX--99002', Name: 'I-15 NB @ 600 N' }]];
+    const bcc = run(r, october)['roads:bcc'];
+    expect(bcc?.signs.map((s) => [s.id, s.travel[0]?.min])).toEqual([['6040', 29]]); // keyed bodies are complete
+  });
+
   it('signSignal: a seasonal-pass sign is recorded only', () => {
     const view = {
       id: '3685',

@@ -116,8 +116,8 @@ describe('snotel (NRCS AWDB hourly)', () => {
     >;
     expect(s['766:UT:SNTL']).toMatchObject({ sweIn: 8.1, pctMedian: 131 });
     expect(s['1308:UT:SNTL']?.pctMedian).toBeNull(); // Atwater: median: false
-    const old = snotel.parse(JSON.stringify(doc), { now: now + 5 * 86_400_000, prev: { 'snotel:median': medians } });
-    expect((old.rows.snotel as Record<string, SnotelSeries>)['766:UT:SNTL']?.pctMedian).toBeNull(); // 6 days old
+    const old = snotel.parse(JSON.stringify(doc), { now: now + 7 * 86_400_000, prev: { 'snotel:median': medians } });
+    expect((old.rows.snotel as Record<string, SnotelSeries>)['766:UT:SNTL']?.pctMedian).toBeNull(); // 8 days old
   });
 
   it('validation gate: garbage, an empty array or no SNWD anywhere throw ValidationError', () => {
