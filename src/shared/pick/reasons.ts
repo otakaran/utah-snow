@@ -33,16 +33,19 @@ export const clockAt = (date: string, hm: string): string => formatClock(zonedTo
 
 const label = (g: CapGroupId): string => CAP_GROUPS[g].label;
 
-/** The figure a line prints: a forecast's own NWS number (the '×0.8' beside it says how it counts), else the input. */
+/** The figure a line prints: a forecast's own NWS number (snowLine says what it counts as), else the input. */
 export const shownIn = (f: PickFresh): number => f.forecastIn ?? f.overnightIn;
 
 /**
  * '14″ overnight (resort report 6:05 AM), 17″ in 24 h + 3″ forecast today'. Snowbird's figure is its 24 h total
- * ('14″ in 24 h (…)') and Deer Valley's the base/summit average, so the line says what the number is.
+ * ('14″ in 24 h (…)') and Deer Valley's the base/summit average, so the line says what the number is. A forecast
+ * prints the NWS number the hero shows and what it counts as: '3″ tonight (NWS forecast issued 5:46 PM), counts as
+ * 2.4″ (forecast ×0.8)', so a 3″ hero beside a Quiet tier explains itself.
  */
 export function snowLine(f: PickFresh, tomorrow: boolean, units: Units): string {
   if (f.source === 'none') return tomorrow ? 'No forecast for tonight' : 'No overnight snow data';
-  const disc = f.source === 'forecast' ? `, ×${STRATEGY.forecastDiscount}` : '';
+  const counts = `, counts as ${snow(f.overnightIn, units)} (forecast ×${STRATEGY.forecastDiscount})`;
+  const disc = f.source === 'forecast' && shownIn(f) > 0 ? counts : '';
   const what =
     f.basis === '24h'
       ? 'in 24 h'
@@ -51,7 +54,7 @@ export function snowLine(f: PickFresh, tomorrow: boolean, units: Units): string 
         : tomorrow
           ? 'tonight'
           : 'overnight';
-  const head = `${snow(shownIn(f), units)} ${what} (${f.label}${disc})`;
+  const head = `${snow(shownIn(f), units)} ${what} (${f.label})${disc}`;
   const extra = f.extraIn > 0 ? `, ${snow(f.overnightIn + f.extraIn, units)} in 24 h` : '';
   const day = f.dayIn > 0 ? ` + ${snow(f.dayIn, units)} forecast ${tomorrow ? 'tomorrow' : 'today'}` : '';
   return `${head}${extra}${day}`;

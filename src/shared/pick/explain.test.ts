@@ -119,7 +119,8 @@ describe('reason wording', () => {
     if (fc) fc.overnight.issuedAt = isoUtc(args.nowMs - 22 * HOUR);
     const first = entry(pickTomorrow(args) as PickResult, 'alta')?.reasons[0] ?? '';
     expect(first).toContain(`NWS forecast issued ${formatClockRel(fc?.updateTime ?? '', args.nowMs)}`);
-    expect(first).toMatch(/^10″ tonight \(.*, ×0.8\)$/); // the NWS number the hero shows, counted ×0.8
+    // the NWS number the hero shows, and what it counts as (review 2026-12-08: a 3″ hero beside a Quiet tier)
+    expect(first).toMatch(/^10″ tonight \(NWS forecast issued [^)]*\), counts as 8″ \(forecast ×0\.8\)$/);
     expect(first).not.toContain(formatClock(args.nowMs - 22 * HOUR));
   });
 });
