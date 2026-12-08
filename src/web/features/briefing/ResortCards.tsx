@@ -4,6 +4,7 @@
 // (below 720 px, briefing/cards.css) the cards are compact: closed name rows, only the pick open.
 import type { ComponentChildren } from 'preact';
 import { RESORT_IDS } from '../../../../config/resorts.ts';
+import { usable } from '../../../shared/freshness.ts';
 import { localDate } from '../../../shared/time.ts';
 import type { ResortId } from '../../../shared/types.ts';
 import { me as meSetting, units } from '../../data/settings.ts';
@@ -29,6 +30,7 @@ export function ResortCards({ hero }: { hero: (id: ResortId, isPick: boolean) =>
   const crew = crewIds.value;
   const meId = people.value.some((p) => p.id === meSetting.value) ? meSetting.value : null;
   const date = pick?.date ?? localDate(now);
+  const obs = snap?.obs && usable(snap.obs.meta, now) ? snap.obs.data : null;
   const fresh = worstMeta(
     RESORT_IDS.map((id) => snap?.resorts?.[id]?.meta),
     now,
@@ -52,6 +54,7 @@ export function ResortCards({ hero }: { hero: (id: ResortId, isPick: boolean) =>
               units={u}
               isPick={isPick}
               flag={pickFlag(pick?.mode)}
+              obs={obs}
               date={date}
               drive={driveText(d.min[id], d.live[id], !d.exact[id])}
               daysLeft={daysLeft(id, skiDays.value, crew, meId)}

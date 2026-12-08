@@ -1,7 +1,8 @@
-// The wall sidebar (spec §8.4): clock and date (and before the trip the countdown), the crew pick with its top 2
-// reasons, road chips, avalanche badges and the freshness footer (the set, its "set 2/6 · page 3/5" counter, or
-// "set 2/6 · weather" during the weather page, and a Paused marker); the 7-day week strip runs under the cam grid
-// (WeekStrip). It stays beside the weather page too. Night: clock, roads and footer only.
+// The wall sidebar (spec §8.4): clock and date (the countdown only when no preview band already names the start),
+// the crew pick (today's until midnight) with its top 2 one-line reasons, road chips, avalanche badges and the
+// freshness footer (the set, its "set 2/6 · page 3/5" counter, or "set 2/6 · weather" during the weather page, and
+// a Paused marker); the 7-day week strip runs under the cam grid (WeekStrip). It stays beside the weather page too.
+// Night: clock, roads and footer only.
 // Sizes: countdown < clock (--fs-clock) <= pick name (--fs-pick-name); everything inside --wall-safe (wall.css).
 import { WALL_SET_DEFS, WALL_SETS, type WallSet } from '../../../../config/wall.ts';
 import { freshLabel } from '../../../shared/freshness.ts';
@@ -74,7 +75,7 @@ export function WallSidebar({ now, night, set, paused, page }: Props) {
         <span class="wall-time num">{clock(now)}</span>
         <span class="wall-date">{shortDate(now)}</span>
       </p>
-      {night ? null : <Countdown today={localDate(now)} />}
+      {night || crewPick.value?.mode === 'preview' ? null : <Countdown today={localDate(now)} />}
       {night ? null : <WallPick />}
       <RoadsPanel variant="wall" units={units.value} testId="wall-roads" />
       {night ? null : <AvalanchePanel variant="wall" testId="wall-avalanche" />}

@@ -167,6 +167,12 @@
   overflow-wrap: anywhere;
 }
 
+/* a value filled from an NWS station, not the resort: its station, quiet */
+.rc-facts .rc-src {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
 .rc-facts .num {
   font-family: var(--font-num);
   font-feature-settings: var(--num-features);

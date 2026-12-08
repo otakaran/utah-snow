@@ -153,3 +153,44 @@ test('a new X-Build on /api/snapshot reloads the wall exactly once', async ({ pa
   await page.waitForTimeout(1500);
   expect(loads).toBe(2);
 });
+
+// Review cams#10: two-line reasons were cut through the glyphs (45 px for two lines) or clipped to nothing before the
+// trip; the countdown repeated the preview band.
+test('pick reasons are one line each and drop whole; no countdown on a trip day', async ({ page }) => {
+  // Every row fresh at the pinned clock, as on a real trip day (the seed's rows are weeks old by then, and stale
+  // road chips crowd the column).
+  const fresh = (body: { forecast: Record<string, { data: unknown }> }) => {
+    const ok = new Date(Date.parse(DAY) - 5 * 60_000).toISOString();
+    const walk = (o: unknown): void => {
+      if (!o || typeof o !== 'object') return;
+      const m = o as Record<string, unknown>;
+      if ('okAt' in m && 'staleAfterMin' in m) Object.assign(m, { okAt: ok, fetchedAt: ok });
+      for (const v of Object.values(m)) walk(v);
+    };
+    walk(body);
+  };
+  await wallAt(page, DAY, { snapshot: fresh });
+  await page.goto('/#/wall?wx=0');
+  const why = page.getByTestId('wall-why');
+  await expect(why.locator('li').first()).toBeAttached();
+  // What the reader sees: the list as clipped by the pick block (overflow hidden), each reason whole or not at all.
+  const cut = await why.evaluate((ul) => {
+    const clip = (ul.closest('.wall-pick') as Element).getBoundingClientRect();
+    const box = ul.getBoundingClientRect();
+    const bottom = Math.min(box.bottom, clip.bottom);
+    const right = Math.min(box.right, clip.right);
+    const items = [...ul.querySelectorAll('li')].map((li) => li.getBoundingClientRect());
+    const shown = items.filter((r) => r.left < right - 1 && r.top < bottom - 1 && r.height > 0);
+    return { shown: shown.length, partial: shown.filter((r) => r.bottom > bottom + 0.5).length };
+  });
+  expect(cut.shown).toBeGreaterThanOrEqual(1);
+  expect(cut.partial).toBe(0);
+  await expect(page.locator('.wall-side [data-testid="countdown"]')).toHaveCount(0); // a trip day: no countdown
+});
+
+test('no countdown beside the preview band before the trip', async ({ page }) => {
+  await wallAt(page, '2026-12-20T19:00:00Z'); // a week before the trip: the crew pick is the preview
+  await page.goto('/#/wall?wx=0');
+  await expect(page.getByTestId('pick-compact')).toContainText('Preview');
+  await expect(page.locator('.wall-side [data-testid="countdown"]')).toHaveCount(0);
+});

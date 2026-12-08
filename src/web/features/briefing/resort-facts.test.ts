@@ -10,6 +10,7 @@ describe('card facts', () => {
     expect(windText({ summitWindMph: 22, summitGustMph: 41, windDir: 'WNW' }, 'imperial')).toBe('WNW 22 mph, gust 41');
     expect(windText({ summitWindMph: 22, summitGustMph: null, windDir: null }, 'metric')).toBe('35 km/h');
     expect(windText({}, 'imperial')).toBe('—');
+    expect(windText({ summitWindMph: null, summitGustMph: 4, windDir: null }, 'imperial')).toBe('gust 4 mph');
     expect(driveText(26, 8, false)).toBe('26 min (+8 live)');
     expect(driveText(26, 0, true)).toBe('≈ 26 min');
     expect(preseasonLine('alta', '2026-11-22')).toBe('Pre-season – projected open Nov 25');

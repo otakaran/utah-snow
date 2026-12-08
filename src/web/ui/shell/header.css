@@ -180,9 +180,10 @@
 
 @media (max-width: 599px) {
   /* Every phone, the large ones too: beside the clock, the freshness word and the base chip there is no room for
-     the wordmark and the zone. They used to come back at 420 px, where the wordmark ran into the date and the chip
-     was cut to "C…" (430 px, the large iPhones); the chip's long label follows the same rule (settings/header.css). */
-  .clock-tz,
+     the wordmark. It used to come back at 420 px, where it ran into the date and the chip was cut to "C…" (430 px,
+     the large iPhones); the chip's long label follows the same rule (settings/header.css). The zone stays (a crew
+     still on Pacific time reads every clock as Denver's): "Dec 7 · MST" takes the weekday's place. */
+  .clock-wd,
   .brand-word {
     position: absolute;
     width: 1px;

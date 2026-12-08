@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { zonedToUtc } from '../../../shared/time.ts';
 import type { NwsDay, PointForecast } from '../../../shared/types.ts';
 import type { OmSeries } from '../../data/open-meteo.ts';
 import {
@@ -7,8 +8,8 @@ import {
   levelStatus,
   modelSpread,
   range,
-  snowLevelNote,
-  tempNote,
+  slotsNow,
+  todayPast,
   windText,
 } from './forecast-rows.ts';
 
@@ -50,6 +51,12 @@ describe('range', () => {
     expect(range('snow', [null, undefined], 'imperial')).toBe('—');
     expect(range('snow', [0.4, 1.6], 'metric', true)).toBe('1–4');
   });
+
+  it('joins a range below zero with a true minus and "to" (weather#06)', () => {
+    expect(range('temp', [-6, -1], 'imperial')).toBe('\u22126 to \u22121°F');
+    expect(range('temp', [-6, 5], 'imperial')).toBe('\u22126 to 5°F');
+    expect(range('temp', [3, 17], 'imperial')).toBe('3–17°F');
+  });
 });
 
 describe('windText', () => {
@@ -75,45 +82,32 @@ describe('modelSpread', () => {
   });
 });
 
-describe('forecastRow and notes', () => {
-  const alta = forecastRow(
-    'alta',
-    point(1, 2, 0, { snowLevelMaxFt: 9000, windMaxMph: 10, gustMaxMph: 20, tMinF: 20, tMaxF: 28 }),
-    point(3, 5, 1, {
-      snowLevelMinFt: 7000,
-      snowLevelMaxFt: 8000,
-      windMaxMph: 25,
-      gustMaxMph: 45,
-      tMinF: 12,
-      tMaxF: 22,
-    }),
-    DATES,
-    'imperial',
-  );
-  const basin = forecastRow('snowbasin', null, point(0, 0, 0, { snowLevelMaxFt: 6000 }), DATES, 'imperial');
+describe('forecastRow', () => {
+  const alta = forecastRow('alta', point(1, 2, 0, {}), point(3, 5, 1, {}), DATES, 'imperial');
 
-  it('builds base–summit ranges and summit wind', () => {
-    expect([alta.today, alta.tonight, alta.tomorrow, alta.models, alta.wind]).toEqual([
-      '1–3',
-      '2–5',
-      '0–1',
-      '—',
-      '25 g45',
-    ]);
-    expect(alta.level).toEqual({ minFt: 7000, maxFt: 9000, baseFt: 8530, summitFt: 10556 });
+  it('builds base–summit ranges', () => {
+    expect([alta.today, alta.tonight, alta.tomorrow, alta.models]).toEqual(['1–3', '2–5', '0–1', '—']);
   });
 
   it('shows dashes for placeholder rows (the e2e seed stores {})', () => {
     const empty = {} as PointForecast;
-    const row = forecastRow('brighton', empty, empty, DATES, 'imperial');
-    expect([row.today, row.wind, snowLevelNote([row], 'imperial')]).toEqual(['—', '—', null]);
-    expect(snowLevelNote([row, basin], 'imperial')).toBe('Snow level today 6,000 ft: below the base at Snowbasin.');
+    expect(forecastRow('brighton', empty, empty, DATES, 'imperial').today).toBe('—');
   });
 
-  it('compares the snow level with the true base elevations', () => {
-    expect(snowLevelNote([alta, basin], 'imperial')).toBe('Snow level today 6,000–9,000 ft: above the base at Alta.');
-    expect(snowLevelNote([basin], 'metric')).toBe('Snow level today 1,830 m: below the base.');
-    expect(tempNote([alta], 'imperial')).toBe('Summit today: high 22°F, low 12°F.');
+  it("shows dashes for a row parsed yesterday: its windows are yesterday's (pick#10)", () => {
+    const old = { ...point(1, 2, 0, {}), overnight: { to: '2026-12-27T08:00:00-07:00' } } as PointForecast;
+    const row = forecastRow('alta', old, old, DATES, 'imperial');
+    expect([row.today, row.tonight, row.tomorrow]).toEqual(['—', '—', '—']);
+    const now = { ...old, overnight: { to: '2026-12-28T08:00:00-07:00' } } as PointForecast;
+    expect(forecastRow('alta', now, now, DATES, 'imperial').tonight).toBe('2');
+  });
+
+  it("leads with Tonight once today's window has passed (weather#09)", () => {
+    const at = (hm: string) => zonedToUtc(`2026-12-28 ${hm}`) ?? 0;
+    expect(todayPast(at('23:00'))).toBe(true);
+    expect(todayPast(at('09:00'))).toBe(false);
+    expect(slotsNow(at('16:00'))).toEqual(['tonight', 'tomorrow']);
+    expect(slotsNow(at('15:59'))).toEqual(['today', 'tonight', 'tomorrow']);
   });
 });
 

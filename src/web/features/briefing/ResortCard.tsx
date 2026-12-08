@@ -8,9 +8,10 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { RESORTS } from '../../../../config/resorts.ts';
 import { ageMin, badge } from '../../../shared/freshness.ts';
+import { withObs } from '../../../shared/obs-weather.ts';
 import { parkingCal } from '../../../shared/parking.ts';
 import { localDate } from '../../../shared/time.ts';
-import type { Block, ResortId, ResortSnapshot } from '../../../shared/types.ts';
+import type { Block, ObsNow, ResortId, ResortSnapshot } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
@@ -25,6 +26,8 @@ export interface ResortCardProps {
   now: number;
   units: Units;
   isPick: boolean;
+  /** NWS station readings (snapshot.obs) that fill the summit wind where the resort reports none. */
+  obs: Record<string, ObsNow> | null;
   /** The pick flag's words: "Today's pick", "Preview pick" (pick-card pickFlag). */
   flag: string;
   /** Local date the parking rules apply to (the pick's target date). */
@@ -46,6 +49,7 @@ export function ResortCard(p: ResortCardProps) {
   const park = p.date ? parkingCal(p.id, p.date) : null;
   const [opened, setOpened] = useState(false); // compact: opened once, so the hero stays mounted
   const today = localDate(p.now);
+  const wx = withObs(p.id, data?.weather, p.obs, p.now); // gaps filled from NWS stations, tagged
   const tags = [
     parkingTag(park, today, liveParkingLine(p.id, p.block, p.now)),
     park?.liftReservation ? (park.soldOut ? 'Ikon reservations sold out' : 'Ikon lift reservation') : null,
@@ -87,7 +91,10 @@ export function ResortCard(p: ResortCardProps) {
         </div>
         <div>
           <dt>Summit wind</dt>
-          <dd>{windText(data?.weather, p.units)}</dd>
+          <dd>
+            {windText(wx.weather, p.units)}
+            {wx.station ? <span class="rc-src"> · NWS {wx.station}</span> : null}
+          </dd>
         </div>
         <div class="rc-wide">
           <dt>Days left</dt>

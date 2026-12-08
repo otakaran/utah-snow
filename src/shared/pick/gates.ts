@@ -5,7 +5,8 @@ import { RESORTS, type ResortDef } from '../../../config/resorts.ts';
 import { STRATEGY } from '../../../config/strategy.ts';
 import { usable } from '../freshness.ts';
 import { routeCorridors } from '../geo.ts';
-import { HOUR, isoToMs } from '../time.ts';
+import { READING_FRESH_MS } from '../obs-weather.ts';
+import { isoToMs } from '../time.ts';
 import type { ResortId, RoadStatus } from '../types.ts';
 import { isBusy, parkingRequired, roadName } from './calendar.ts';
 import { type Ctx, parkingBooked } from './crew.ts';
@@ -48,8 +49,6 @@ function etoPenalties(ctx: Ctx, r: ResortId): Penalty[] {
   }
   return out;
 }
-
-const READING_FRESH_MS = 3 * HOUR; // a summit reading older than this is not "now" (nws-obs FRESH_MS)
 
 /** An unstamped reading is trusted (the row badge covers it); a stamped one must be under 3 h old. */
 function freshAt(at: string | null | undefined, nowMs: number): boolean {

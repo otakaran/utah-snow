@@ -3,7 +3,7 @@
 // with its data-testid (also its id): head, cams, snow, lifts, weather, roads, avalanche, info. Unknown ids never get
 // here (router.ts redirects to #/).
 import { RESORT_IDS, RESORTS } from '../../../../config/resorts.ts';
-import { badge } from '../../../shared/freshness.ts';
+import { badge, usable } from '../../../shared/freshness.ts';
 import { routeCorridors } from '../../../shared/geo.ts';
 import { localDate } from '../../../shared/time.ts';
 import type { ResortId } from '../../../shared/types.ts';
@@ -85,7 +85,15 @@ export function Resort({ id }: { id: ResortId }) {
         snotel={snap?.snotel?.data?.[RESORTS[id].snotel.primary]}
       />
       <LiftList r={r} today={today} stale={stale} clock={liftClock(id, r, now)} />
-      <WeatherPanel id={id} r={r} forecast={snap?.forecast} today={today} now={now} units={u} />
+      <WeatherPanel
+        id={id}
+        r={r}
+        obs={snap?.obs && usable(snap.obs.meta, now) ? snap.obs.data : null}
+        forecast={snap?.forecast}
+        today={today}
+        now={now}
+        units={u}
+      />
       <RoadsPanel
         units={u}
         corridors={routeCorridors(base.lon, id)}

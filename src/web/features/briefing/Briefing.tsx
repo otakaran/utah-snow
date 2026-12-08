@@ -51,7 +51,7 @@ export function Briefing() {
       <ResortCards hero={(id, isPick) => <CamTile id={HEROES[id]} variant="card" star={isPick} />} />
       <RoadsPanel units={u} no="04" cams={(c) => <CamGallery cams={roadCams(c)} variant="card" pick={pick} />} />
       <AvalanchePanel no="05" />
-      <ForecastPanel units={u} no="06" compact />
+      <ForecastPanel units={u} no="06" />
       <SystemStatus />
     </>
   );

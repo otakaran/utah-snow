@@ -27,11 +27,11 @@ export function trailsText(t: Partial<ResortSnapshot['trails']> | undefined): st
   return typeof t?.open === 'number' && t.total ? `${t.open}/${t.total}` : DASH;
 }
 
-/** 'WNW 22 mph, gust 41' in the chosen units; '—' without a summit wind. */
+/** 'WNW 22 mph, gust 41' in the chosen units; 'gust 4 mph' with a gust alone (Snowbasin's OGP); '—' with neither. */
 export function windText(w: Partial<ResortSnapshot['weather']> | undefined, units: Units): string {
   const speed = fmt('wind', w?.summitWindMph, units);
-  if (speed.text === DASH) return DASH;
   const gust = fmt('wind', w?.summitGustMph, units);
+  if (speed.text === DASH) return gust.text === DASH ? DASH : `gust ${gust.text}`;
   return `${w?.windDir ? `${w.windDir} ` : ''}${speed.text}${gust.text === DASH ? '' : `, gust ${gust.value}`}`;
 }
 

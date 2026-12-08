@@ -69,7 +69,8 @@
   display: none;
 }
 
-/* when the column runs short (a two-line resort name, long reasons) the reasons clip first, never the footer */
+/* when the column runs short (a two-line resort name, long reasons) the reasons go first, never the footer: one
+   line each, and a reason that does not fit drops whole into a hidden second column instead of being cut */
 .wall-side > .wall-pick {
   display: flex;
   flex: 0 1 auto;
@@ -83,8 +84,9 @@
 }
 
 .wall-why {
-  display: grid;
+  display: flex;
   flex: 0 1 auto;
+  flex-flow: column wrap;
   gap: var(--space-1);
   min-height: 0;
   margin: var(--space-2) 0 0;
@@ -98,9 +100,11 @@
 
 .wall-why li {
   display: -webkit-box;
+  flex: none;
+  width: 100%;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
 
 .wall-why li::before {
