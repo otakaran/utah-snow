@@ -13,11 +13,11 @@ function card(local: string, patch?: (args: PickArgs) => void) {
   return cardPicks(main, pickTomorrow(args), isEvening(args.snap, args.nowMs));
 }
 
-/** Snowbird in season with its real rows: Chickadee closes at 17:00. */
+/** Snowbird in season with its real rows: Wilbere closes at 16:30, the beginner Chickadee (an outlier) at 17:00. */
 function snowbirdRows(args: PickArgs): void {
-  const row = (closesAt: string): LiftStatus => ({
+  const row = (closesAt: string, name: string): LiftStatus => ({
     id: closesAt,
-    name: 'L',
+    name,
     state: 'scheduled',
     raw: '',
     opensAt: '09:00',
@@ -25,7 +25,13 @@ function snowbirdRows(args: PickArgs): void {
   });
   const data = args.snap.resorts.snowbird.data as ResortSnapshot;
   data.season = 'open';
-  data.lifts = { open: 0, hold: 0, scheduled: 2, total: 2, list: [row('15:45'), row('17:00')] };
+  data.lifts = {
+    open: 0,
+    hold: 0,
+    scheduled: 2,
+    total: 2,
+    list: [row('15:45', 'Little Cloud'), row('16:30', 'Wilbere'), row('17:00', 'Chickadee')],
+  };
 }
 
 describe('cardPicks: what the pick card leads with', () => {
@@ -40,9 +46,9 @@ describe('cardPicks: what the pick card leads with', () => {
     expect(late.recap).toBe(true);
   });
 
-  it("switches at Snowbird's 17:00 last chair on real rows, not before", () => {
-    expect(card('2027-01-05 16:45', snowbirdRows).shown?.mode).toBe('today');
-    expect(card('2027-01-05 17:00', snowbirdRows).shown?.mode).toBe('tomorrow');
+  it("switches at 16:30 on Snowbird's real rows: the beginner chair's 17:00 does not count", () => {
+    expect(card('2027-01-05 16:29', snowbirdRows).shown?.mode).toBe('today');
+    expect(card('2027-01-05 16:30', snowbirdRows).shown?.mode).toBe('tomorrow');
   });
 
   it('rolls back to today at midnight', () => {

@@ -2,7 +2,7 @@
 // built on them: where a resort's lift day stands (liftDay), when a closed lift is news (C.8) and today's last
 // chair (the briefing's evening switch). Pure.
 import { type LiftHours, RESORT_IDS, RESORTS } from '../../config/resorts.ts';
-import { hm24, localHM, localParts, type When } from './time.ts';
+import { hm24, hmPlus, localHM, localParts, type When } from './time.ts';
 import type { LiftStatus, ResortId, ResortSnapshot } from './types.ts';
 
 // '9 am - 3:45 pm' (Snowbird), '9:00 AM – 4:00 PM' (Snowbasin), '9:00 a.m. to 4 p.m.'.
@@ -25,9 +25,16 @@ export function liftHours(hours: string | null | undefined): { opensAt: string |
   };
 }
 
-/** The day's C.8 lift hours as one span: earliest opening to latest closing of the day and early-season windows. */
+/** A lift that does not define the ski day (config `outliers`: beginner chairs, odd feed rows). */
+const isOutlier = (h: LiftHours, name: string): boolean => (h.outliers ?? []).some((o) => liftId(o) === liftId(name));
+
+/**
+ * The day's C.8 lift hours as one span: earliest opening to latest closing of the day and early-season windows,
+ * leaving out a window whose lifts are all outliers (Snowbird's Chickadee to 17:00).
+ */
 export function dayWindow(h: LiftHours): { open: string; close: string } {
-  const windows = h.early ? [...h.day, h.early] : h.day;
+  const all = h.early ? [...h.day, h.early] : h.day;
+  const windows = all.filter((w) => w.lifts === 'all' || !w.lifts.every((l) => isOutlier(h, l)));
   let open = '23:59';
   let close = '00:00';
   for (const w of windows) {
@@ -38,6 +45,9 @@ export function dayWindow(h: LiftHours): { open: string; close: string } {
 }
 
 export type LiftPhase = 'before' | 'day' | 'after';
+
+/** How far the live rows may move first or last chair from the config day window (minutes). */
+const CLAMP_MIN = 60;
 
 /** Where a resort's lift day stands at `now` (Denver): its day window and whether Brighton's night lifts run. */
 export interface LiftDay {
@@ -53,14 +63,15 @@ type Night = NonNullable<LiftHours['night']>;
 /**
  * The day window from the feed's own rows that are not closed and carry both hours; the config is the fallback
  * (Deer Valley runs 08:45-16:30 live against a 9-4 FAQ). A row closing after the night window opens is night riding
- * and never stretches the day. Null when no row qualifies (every lift closed overnight).
+ * and never stretches the day, nor does an outlier lift (config `outliers`). Null when no row qualifies (every lift
+ * closed overnight).
  */
-function liveWindow(list: readonly LiftStatus[] | undefined, night?: Night): { open: string; close: string } | null {
+function liveWindow(list: readonly LiftStatus[] | undefined, h: LiftHours): { open: string; close: string } | null {
   let open = '';
   let close = '';
   for (const l of Array.isArray(list) ? list : []) {
     if (l.state === 'closed' || !l.opensAt || !l.closesAt || l.opensAt >= l.closesAt) continue;
-    if (night && l.closesAt > night.open) continue;
+    if ((h.night && l.closesAt > h.night.open) || isOutlier(h, l.name)) continue;
     if (!open || l.opensAt < open) open = l.opensAt;
     if (!close || l.closesAt > close) close = l.closesAt;
   }
@@ -81,7 +92,12 @@ function nightRuns(night: Night | undefined, lifts: Lifts, now: When): boolean {
  */
 export function liftDay(id: ResortId, lifts: Lifts, now: When): LiftDay {
   const hours: LiftHours = RESORTS[id].liftHours;
-  const w = liveWindow(lifts?.list, hours.night) ?? dayWindow(hours);
+  const cfg = dayWindow(hours);
+  const live = liveWindow(lifts?.list, hours);
+  // One odd row can never move first or last chair far: the live window stays within CLAMP_MIN of the config's.
+  const near = (v: string, c: string) =>
+    v < hmPlus(c, -CLAMP_MIN) ? hmPlus(c, -CLAMP_MIN) : v > hmPlus(c, CLAMP_MIN) ? hmPlus(c, CLAMP_MIN) : v;
+  const w = live ? { open: near(live.open, cfg.open), close: near(live.close, cfg.close) } : cfg;
   const hm = localHM(now);
   const night = hm >= w.close && nightRuns(hours.night, lifts, now);
   const phase: LiftPhase = hm < w.open ? 'before' : hm < w.close || night ? 'day' : 'after';
@@ -133,7 +149,8 @@ type Rows = Partial<Record<ResortId, { data: Partial<ResortSnapshot> | null } | 
 
 /**
  * Today's last chair: the latest day-window close among in-season resorts (live rows first, config fallback;
- * Brighton night riding ignored), else LAST_CHAIR_FALLBACK. Snowbird's Chickadee (09:00-17:00) usually sets it.
+ * Brighton night riding and outlier lifts ignored), else LAST_CHAIR_FALLBACK. On the Dec 2026 rows: 16:30 (Alta's
+ * Collins and Sunnyside, Snowbird's Wilbere, Deer Valley's Silver Lake).
  */
 export function lastChair(resorts: Rows, now: When): string {
   let close = '';

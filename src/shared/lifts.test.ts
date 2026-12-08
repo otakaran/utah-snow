@@ -62,6 +62,17 @@ const row = (state: LiftState, opensAt: string | null, closesAt: string | null):
 const lifts = (open: number, list: LiftStatus[] = []): Lifts => ({ open, hold: 0, list });
 
 describe('liftDay (where the lift day stands)', () => {
+  it('keeps outlier lifts (Hail Peak 07:00-17:00) out of the window', () => {
+    const hail = { ...row('scheduled', '07:00', '17:00'), name: 'Hail Peak Express' };
+    const dv = lifts(0, [hail, row('scheduled', '09:00', '16:15')]);
+    expect(liftDay('deer-valley', dv, at('2027-01-05 07:30'))).toMatchObject({
+      phase: 'before',
+      opens: '09:00',
+      closes: '16:15',
+    });
+    expect(dayWindow(RESORTS.snowbird.liftHours)).toEqual({ open: '09:00', close: '16:30' }); // config without Chickadee
+  });
+
   it('takes the window from live rows that are not closed, else the config (Alta all closed overnight)', () => {
     const dv = lifts(0, [
       row('scheduled', '09:00', '16:15'),
@@ -101,7 +112,7 @@ describe('lastChair (the evening switch)', () => {
     data: { season, lifts: { open: 0, hold: 0, scheduled: 0, total: list.length, list } } as unknown as ResortSnapshot,
   });
 
-  it("is the latest day-window close among in-season resorts; Snowbird's Chickadee makes it 17:00", () => {
+  it("is the latest day-window close among in-season resorts; Snowbird's Chickadee (an outlier) does not count", () => {
     const now = at('2027-01-05 16:45');
     const resorts = {
       alta: block('closed-for-day', [row('closed', '09:15', '16:30')]),
@@ -111,11 +122,13 @@ describe('lastChair (the evening switch)', () => {
     expect(lastChair(resorts, now)).toBe('16:30');
     expect(afterLastChair(resorts, at('2027-01-05 16:29'))).toBe(false);
     expect(afterLastChair(resorts, now)).toBe(true);
-    const chickadee = [row('scheduled', '09:00', '15:45'), row('scheduled', '09:00', '17:00')];
-    const bird = { ...resorts, snowbird: block('open', chickadee) };
-    expect(lastChair(bird, now)).toBe('17:00');
-    expect(afterLastChair(bird, at('2027-01-05 16:59'))).toBe(false);
-    expect(afterLastChair(bird, at('2027-01-05 17:00'))).toBe(true);
+    const named = (name: string, closesAt: string) => ({ ...row('scheduled', '09:00', closesAt), name });
+    const bird = { ...resorts, snowbird: block('open', [named('Wilbere', '16:30'), named('Chickadee', '17:00')]) };
+    expect(lastChair(bird, now)).toBe('16:30');
+    expect(afterLastChair(bird, at('2027-01-05 16:29'))).toBe(false);
+    expect(afterLastChair(bird, at('2027-01-05 16:30'))).toBe(true);
+    const odd = { snowbird: block('open', [named('Gadzoom', '19:45')]) }; // one bad row: clamped to 60 min
+    expect(lastChair(odd, now)).toBe('17:30');
   });
 
   it('falls back to 16:30 without in-season rows (the e2e seed stores {})', () => {
