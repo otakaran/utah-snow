@@ -77,6 +77,9 @@ export function ensureCams(): void {
   document.addEventListener('visibilitychange', () => {
     if (due()) void refresh();
   });
+  addEventListener('online', () => {
+    if (visible()) void refresh(); // signal back: fresh states now, not on the next minute tick
+  });
   void refresh();
 }
 

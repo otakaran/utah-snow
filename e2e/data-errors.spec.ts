@@ -64,3 +64,27 @@ test('the Offline banner names the day of the data it shows', async ({ page, all
   await page.evaluate(() => dispatchEvent(new Event('focus')));
   await expect(page.locator('.app-banner')).toHaveText('Offline – showing data from 11:30 PM yesterday');
 });
+
+// 2026-12-07 review: with signal back, the banner stayed up to the next 2-min tick (cams: the next minute).
+test('when the connection returns, the snapshot and cam states refresh at once', async ({ page, allowErrors }) => {
+  allowErrors.push(/ERR_INTERNET_DISCONNECTED/);
+  const state = await snapshotAt(page, '2027-01-05T14:45:00Z');
+  const asked = { snapshot: 0, cams: 0 };
+  page.on('request', (req) => {
+    const path = new URL(req.url()).pathname;
+    if (path === '/api/snapshot') asked.snapshot += 1;
+    if (path === '/api/cams') asked.cams += 1;
+  });
+  await page.goto('/');
+  await expect.poll(() => asked.cams).toBe(1); // the stake row starts the cam poll
+  state.down = true;
+  await page.clock.runFor(11_000);
+  await page.evaluate(() => dispatchEvent(new Event('focus')));
+  await expect(page.locator('.app-banner')).toHaveText(/^Offline –/);
+  const before = { ...asked };
+  state.down = false;
+  await page.evaluate(() => dispatchEvent(new Event('online'))); // no clock time passes
+  await expect(page.locator('.app-banner')).toHaveCount(0);
+  expect(asked.snapshot).toBe(before.snapshot + 1);
+  await expect.poll(() => asked.cams).toBe(before.cams + 1);
+});

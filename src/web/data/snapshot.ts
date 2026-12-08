@@ -118,6 +118,10 @@ export function startSnapshot(periodMs: () => number): void {
   }, TICK_MS);
   document.addEventListener('visibilitychange', soon);
   addEventListener('focus', soon);
+  // Signal back (out of a canyon, airplane mode off): refresh now instead of on the next 2-min tick.
+  addEventListener('online', () => {
+    if (visible()) void refresh();
+  });
   void refresh();
   startMtnPowder(server, () => Date.now() + skewMs.peek());
 }
