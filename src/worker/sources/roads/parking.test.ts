@@ -35,6 +35,14 @@ describe('parkingIn / parkingOpenIn', () => {
     expect(parkingOpenIn(U('Parking update from Alta: lots are nearly full'))).toEqual([]);
   });
 
+  it("'no … available', 'sold out' and 'limited' are never a reopen, and do not set full either", () => {
+    expect(parkingOpenIn(U('Parking update from Alta: no parking available.'))).toEqual([]);
+    expect(parkingOpenIn(U('Parking update from Brighton: reservation lot sold out'))).toEqual([]);
+    expect(parkingOpenIn(U('Alta parking is not available'))).toEqual([]);
+    expect(parkingIn(U('Parking update from Brighton: reservation lot sold out'))).toEqual([]);
+    expect(parkingIn(U('SR-210: Alta parking is still limited'))).toEqual([]);
+  });
+
   it("only a definite status counts as open: UDOT's 'Parking update' notice yes, a mention no", () => {
     expect(parkingOpenIn(U('SR-210: Parking update from Alta Ski Area and Town of Alta'))).toEqual(['alta']);
     expect(parkingOpenIn(U('Alta parking is open again'))).toEqual(['alta']);
@@ -85,6 +93,12 @@ describe('lot status through the day: the newest definite post decides', () => {
       '<p>🅿️ SR-210 UPDATE</p><p>Parking update from Alta…</p><p>Lots remain at capacity.</p>',
     );
     expect(run([update, full], '2026-12-28T17:30:00Z')).toEqual(['alta']);
+    const limited = post(
+      7,
+      '2026-12-28T17:00:00',
+      '<p>SR-210: Parking update from Alta</p><p>Parking is still limited</p>',
+    );
+    expect(run([limited, full], '2026-12-28T17:30:00Z')).toEqual(['alta']);
     const nearly = post(6, '2026-12-28T15:00:00', '<p>SR-210: Alta parking lots are nearly full</p>');
     expect(run([nearly], '2026-12-28T15:30:00Z')).toEqual([]);
   });
