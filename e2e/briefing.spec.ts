@@ -126,6 +126,37 @@ test('Back from a resort page returns the briefing to where the reader left it',
   await expect.poll(() => page.evaluate((y) => Math.abs(scrollY - y), before)).toBeLessThan(50);
 });
 
+// 2026-12-07 review: the resort page's own scrollTo(0, 0) ran after the router restored its place.
+test('a resort page keeps its place on Back and reload; a new resort starts at the top', async ({ page }) => {
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  await page.goto('/');
+  await expect(page.getByTestId('forecast')).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 600));
+  await page.evaluate(() => {
+    location.hash = '#/resort/alta';
+  });
+  await expect(page.getByTestId('head')).toContainText('Alta');
+  await expect.poll(y).toBe(0);
+  await expect(page.getByTestId('info')).toBeVisible();
+  const want = await page.evaluate(() => Math.min(1200, document.documentElement.scrollHeight - innerHeight - 10));
+  expect(want).toBeGreaterThan(300);
+  await page.evaluate((v) => scrollTo(0, v), want);
+  await page.evaluate(() => {
+    location.hash = '#/weather?r=alta';
+  });
+  await expect.poll(y).toBe(0);
+  await page.goBack();
+  await expect.poll(async () => Math.abs((await y()) - want)).toBeLessThan(50);
+  await page.reload();
+  await expect(page.getByTestId('head')).toBeVisible();
+  await expect.poll(async () => Math.abs((await y()) - want)).toBeLessThan(50);
+  await page.evaluate(() => {
+    location.hash = '#/resort/snowbird';
+  });
+  await expect(page.getByTestId('head')).toContainText('Snowbird');
+  await expect.poll(y).toBe(0);
+});
+
 test('avalanche shows both UAC zones with the labelled scale and links even without ratings', async ({ page }) => {
   await page.goto('/');
   const zones = page.getByTestId('avalanche').getByTestId('avy-zone');

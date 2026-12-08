@@ -2,7 +2,6 @@
 // current one in accent, ★ on the pick; then buttons to each section), then the sections in spec order, each root
 // with its data-testid (also its id): head, cams, snow, lifts, weather, roads, avalanche, info. Unknown ids never get
 // here (router.ts redirects to #/).
-import { useEffect } from 'preact/hooks';
 import { RESORT_IDS, RESORTS } from '../../../../config/resorts.ts';
 import { badge } from '../../../shared/freshness.ts';
 import { routeCorridors } from '../../../shared/geo.ts';
@@ -62,10 +61,6 @@ export function Resort({ id }: { id: ResortId }) {
   const days = daysLeft(id, skiDays.value, crewIds.value, me.value?.id ?? null);
   const d = drive.value;
   const pick = crewPick.value?.pick ?? null;
-
-  useEffect(() => {
-    scrollTo(0, 0);
-  }, [id]);
 
   return (
     <article class="rs" data-resort={id} aria-label={RESORTS[id].name}>
