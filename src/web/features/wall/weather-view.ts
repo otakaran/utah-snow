@@ -2,6 +2,7 @@
 // callout, the week table's cell wash, the 48 h hourly lanes (Open-Meteo through the conditions builders, one shared
 // scale) and their fallback, NWS day/night halves. Values arrive imperial and are formatted with units.ts only.
 import { RESORT_IDS, RESORTS } from '../../../../config/resorts.ts';
+import { STRATEGY } from '../../../../config/strategy.ts';
 import { addDays, formatLocalDate, localParts } from '../../../shared/time.ts';
 import type { Block, PointForecast, ResortId } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
@@ -55,9 +56,15 @@ export function stormHeadline(rows: readonly WeekRow[], units: Units): StormHead
   return { date: s.date, id: s.id, text: `${formatLocalDate(s.date, 'weekday')} ${snow} · ${row.name}` };
 }
 
-/** The weather page's callout: the storm day, else 'Dry week', or 'No NWS forecast' when no resort has a known day. */
+/**
+ * The weather page's callout: the storm day ('Thu 8–14″ · Alta'), 'Mostly dry · Fri 0.9″ · Alta' when its summit
+ * snow is under the pick's soft tier (3″), else 'Dry week', or 'No NWS forecast' when no resort has a known day.
+ */
 export function weekHeadline(rows: readonly WeekRow[], storm: StormHeadline | null): string {
-  if (storm) return storm.text;
+  if (storm) {
+    const day = rows.find((r) => r.id === storm.id)?.days.find((d) => d.date === storm.date);
+    return (day?.summitIn ?? 0) < STRATEGY.tiers.soft ? `Mostly dry · ${storm.text}` : storm.text;
+  }
   return rows.some((r) => r.days.some((d) => d.summitIn !== null || d.baseIn !== null))
     ? 'Dry week'
     : 'No NWS forecast';

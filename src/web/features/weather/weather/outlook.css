@@ -41,6 +41,21 @@
   color: var(--text);
 }
 
+/* the summit snow-to-liquid word ('light 18:1') rides the day line, so no card grows a row */
+.wx-dy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  justify-content: space-between;
+}
+
+.wx-slr {
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
 .wx-big {
   display: flex;
   flex-wrap: wrap;

@@ -22,6 +22,10 @@ describe('zoneResorts', () => {
     expect(zoneResorts(['UTZ110'])).toEqual(['snowbasin']);
     expect(zoneResorts(['UTZ105'])).toEqual([]); // valley only
   });
+
+  it('keeps the code of a zone it cannot name', () => {
+    expect(alertsView([alert({ zones: ['UTZ999'] })], NOW)[0]?.tags).toEqual(['UTZ999']);
+  });
 });
 
 describe('tone and word', () => {
@@ -71,7 +75,7 @@ describe('alertsView', () => {
     expect(views[0]?.when).toBe('from 6:00 PM tomorrow until Thu 6:00 PM');
     expect(views[0]?.tags).toEqual(['Alta', 'Snowbird', 'Brighton', 'Solitude', 'Deer Valley', 'Snowbasin']);
     expect(views[1]?.when).toBe('until 6:00 PM');
-    expect(views[1]?.tags).toEqual(['UTZ105']);
+    expect(views[1]?.tags).toEqual(['Salt Lake Valley']); // valley-only: the zone's name (review weather#07)
   });
 
   it('copes with placeholders and alerts without times', () => {

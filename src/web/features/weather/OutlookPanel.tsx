@@ -25,7 +25,14 @@ function Card({ d }: { d: OutlookDay }) {
   return (
     <li class={d.peak ? 'wx-col is-peak' : 'wx-col'} data-date={d.date}>
       <p class="wx-dy">
-        <b>{d.label}</b> {d.dayNum}
+        <span>
+          <b>{d.label}</b> {d.dayNum}
+        </span>
+        {d.slr ? (
+          <span class="wx-slr" title="Summit snow-to-liquid ratio (NWS)">
+            {d.slr}
+          </span>
+        ) : null}
       </p>
       <p class={`wx-big num snow${d.long ? ' is-long' : ''}${isDrySnow(d.snow) ? ' is-dry' : ''}`}>
         {d.snow}
