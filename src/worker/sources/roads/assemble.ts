@@ -2,7 +2,8 @@
 // tractionLaw, advisories and the display blocks. Pure; inputs are already normalized by roads/parse.ts.
 import { HOUR, isBetweenLocal, isoToMs, localDate } from '../../../shared/time.ts';
 import type { Corridor, ResortId, RoadState, RoadStatus } from '../../../shared/types.ts';
-import { type PostFacts, parkingIn } from './classify.ts';
+import type { PostFacts } from './classify.ts';
+import { parkingIn } from './parking.ts';
 import { type Signal, worse } from './raw.ts';
 import type { SignView } from './signs.ts';
 import { type Advisory, GUARDSMAN_SOURCE } from './traffic.ts';
@@ -78,8 +79,9 @@ function guardsmanNote(posts: PostFacts[], signals: Signal[], carried: string | 
 }
 
 /**
- * Lots full today: per resort, the newest of today's posts that names it on a parking line decides, so a later
- * 'Parking update from Alta' (the reopen, posted as an image) clears the morning's 'FULL: Alta … parking'.
+ * Lots full today: per resort, the newest of today's posts that says it is full or has room decides, so a later
+ * 'Parking update from Alta' (the reopen, posted as an image) clears the morning's 'FULL: Alta … parking' while a
+ * mere mention ('Alta parking: carpool') changes nothing.
  */
 function parkingToday(posts: PostFacts[], now: number): Set<ResortId> {
   const today = localDate(now);
@@ -87,7 +89,7 @@ function parkingToday(posts: PostFacts[], now: number): Set<ResortId> {
   const full = new Set<ResortId>();
   for (const p of posts) {
     if (localDate(p.ms) !== today) continue;
-    for (const r of p.parkingNews) {
+    for (const r of [...p.parkingFull, ...p.parkingOpen]) {
       if (seen.has(r)) continue;
       seen.add(r);
       if (p.parkingFull.includes(r)) full.add(r);

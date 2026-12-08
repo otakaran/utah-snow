@@ -88,7 +88,7 @@ describe('classifyPost: spec sentences (§5.6)', () => {
     expect(facts('<p>❌ FULL: BrightonResort parking reservations</p>').parkingFull).toEqual(['brighton']);
     expect(facts('<p>Alta: FULL CLOSURE of the road above Snowbird</p>').parkingFull).toEqual([]);
     const update = facts('<p>🅿️ SR-210: Parking update from Alta Ski Area and Town of Alta</p>');
-    expect([update.parkingFull, update.parkingNews]).toEqual([[], ['alta']]);
+    expect([update.parkingFull, update.parkingOpen]).toEqual([[], ['alta']]);
   });
 
   it('interlodge wins; a post that matches no rule is info', () => {

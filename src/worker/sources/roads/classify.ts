@@ -19,6 +19,7 @@ import {
   zonedToUtc,
 } from '../../../shared/time.ts';
 import type { Corridor, ResortId, RoadState, RoadStatus } from '../../../shared/types.ts';
+import { parkingIn, parkingOpenIn } from './parking.ts';
 import { namesRoad, passOnly } from './pass.ts';
 import { str } from './raw.ts';
 
@@ -40,7 +41,7 @@ export interface PostFacts {
   eto: string | null;
   reason: RoadStatus['reason'];
   parkingFull: ResortId[];
-  parkingNews: ResortId[]; // resorts named on a parking line, full or not: the newest such post decides (assemble.ts)
+  parkingOpen: ResortId[]; // lots said to have room again: with parkingFull, the newest post decides (assemble.ts)
   guardsman: string | null; // 'Guardsman Pass: …' for an info post with Guardsman sentences
   advisory: { text: string; until: string; route: string | null } | null; // standing advisory: never bears state
 }
@@ -72,12 +73,6 @@ const REASONS: readonly [RegExp, NonNullable<RoadStatus['reason']>][] = [
 const CLOSES_RE = /\bCLOS(E|ING)\b[^.\n]*?\bAT (\d{1,2}(:\d{2})?\s?(AM|PM))/;
 const ETO_RE = /\bETO\b[^:\n]*:\s*([^\n]+)/;
 const ETO_OPENING_RE = /\bESTIMATED (TIME OF )?OPENING( AT)?\s*([0-9: ]+(AM|PM))/;
-// 'PARKING IN ALTA IS NOW FULL', 'BRIGHTONRESORT PARKING LOT IS FULL'; never 'ALTA: FULL CLOSURE OF THE ROAD'.
-const PARK_RE = /\b(ALTA|SNOWBIRD|BRIGHTON|SOLITUDE)(?:RESORT)?\b(?=[^.\n]{0,60}\bFULL\b(?! (?:CANYON )?CLOSURE))/g;
-// UDOT's 2026 format: '❌ FULL: ALTA SKI AREA AND TOWN OF ALTA PARKING'.
-const PARK_REV_RE =
-  /\bFULL\b(?! (?:CANYON )?CLOSURE)[^.\n]{0,40}?\b(ALTA|SNOWBIRD|BRIGHTON|SOLITUDE)(?:RESORT)?\b(?=[^\n]*\b(?:PARKING|LOTS?)\b)/g;
-const RESORT_RE = /\b(ALTA|SNOWBIRD|BRIGHTON|SOLITUDE)(?:RESORT)?\b/g;
 const ADV_WORK_RE = /\b(CONSTRUCTION|BRIDGE REPLACEMENT|LANE CLOSURE)\b/;
 const ADV_END_RE = /\b(THROUGH|UNTIL|COMPLETE (IN )?(LATE )?(SPRING|SUMMER|[A-Z]{3,9} \d{1,2}))\b/;
 const ADV_DATE_RE =
@@ -85,19 +80,6 @@ const ADV_DATE_RE =
 const ROUTE_RE = /\b(I|SR|US)-?\s?(\d{1,3})\b/;
 const ADVISORY_DEFAULT_DAYS = 60;
 const EDIT_MIN = 10;
-
-const resorts = (ms: Iterable<RegExpMatchArray>): ResortId[] =>
-  [...ms].map((m) => (m[1] ?? '').toLowerCase() as ResortId);
-
-/** Resorts reported FULL in uppercased text ('PARKING IN ALTA IS NOW FULL', 'FULL: ALTA … PARKING'). */
-export const parkingIn = (upper: string): ResortId[] => [
-  ...new Set([...resorts(upper.matchAll(PARK_RE)), ...resorts(upper.matchAll(PARK_REV_RE))]),
-];
-
-/** Resorts named on a line that mentions parking ('SR-210: PARKING UPDATE FROM ALTA SKI AREA …'). */
-const parkingNews = (upper: string): ResortId[] => [
-  ...new Set(upper.split('\n').flatMap((l) => (/\bPARKING\b/.test(l) ? resorts(l.matchAll(RESORT_RE)) : []))),
-];
 
 /** content.rendered -> display text: img alt kept, block ends become newlines, tags stripped, entities decoded. */
 export function postText(html: string): string {
@@ -197,7 +179,6 @@ export function classifyPost(post: unknown, site: string): PostFacts | null {
   const corridors = siteDefs.filter((c) => CORRIDORS[c].postRe.test(U));
   if (guard.length && state === null && siteDefs.includes('bcc') && !corridors.includes('bcc')) corridors.push('bcc');
   const parkingFull = parkingIn(S);
-  const news = parkingNews(S);
 
   return {
     id,
@@ -217,7 +198,7 @@ export function classifyPost(post: unknown, site: string): PostFacts | null {
     eto: eto ? eto.slice(0, 80) : null,
     reason: firstMatch(S, REASONS)?.[1] ?? null,
     parkingFull,
-    parkingNews: [...new Set([...parkingFull, ...news])],
+    parkingOpen: parkingOpenIn(S),
     guardsman: guard.length && state === null ? `Guardsman Pass: ${joinSentences(guard)}`.slice(0, 300) : null,
     advisory: isAdvisory
       ? {
