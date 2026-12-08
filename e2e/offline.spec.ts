@@ -39,9 +39,40 @@ test('after one online visit, a fresh page opened offline renders the briefing f
   await guardPage(fresh, errors);
   const res = await fresh.goto('/');
   expect(res?.fromServiceWorker()).toBe(true);
-  await expect(fresh.getByTestId('pick').locator('#pick-title')).not.toHaveText(/Waiting for data|Data unavailable/);
+  await expect(fresh.getByTestId('pick').locator('#pick-title')).not.toHaveText(/Waiting for data|No data/);
   await expect(fresh.locator('.app-banner')).toHaveText(/^Offline – showing data from /);
   await expect(fresh.getByTestId('forecast')).toBeVisible();
   expect(errors.filter((e) => !OFFLINE_NOISE.test(e))).toEqual([]);
   await context.setOffline(false);
+});
+
+// 2026-12-07 review: with one bar in a canyon parking lot the navigation waited on the network for good.
+test('on a stalled connection a fresh page gets the cached shell after about 4 s', async ({
+  page,
+  context,
+  allowErrors,
+}) => {
+  allowErrors.push(OFFLINE_NOISE);
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await expect.poll(() => page.evaluate(async () => (await caches.match('/')) !== undefined)).toBe(true);
+  let stalled = 0;
+  await context.route(
+    (url) => url.pathname === '/',
+    () => {
+      stalled += 1; // the worker's network fetch of the document: never answered
+    },
+  );
+  const fresh = await context.newPage();
+  const errors: string[] = [];
+  await guardPage(fresh, errors);
+  const t0 = Date.now();
+  const res = await fresh.goto('/', { timeout: 15_000 });
+  const waited = Date.now() - t0;
+  expect(stalled).toBeGreaterThan(0);
+  expect(res?.fromServiceWorker()).toBe(true);
+  expect(waited).toBeGreaterThan(3_500);
+  expect(waited).toBeLessThan(9_000);
+  await expect(fresh.getByTestId('pick').locator('#pick-title')).not.toHaveText(/Waiting for data|No data/);
+  expect(errors.filter((e) => !OFFLINE_NOISE.test(e))).toEqual([]);
 });
