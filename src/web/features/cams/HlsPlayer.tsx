@@ -35,7 +35,8 @@ export function HlsPlayer({ url, title, poster, unlimited, onEnd }: Props) {
     const session = new HlsSession(video, url, unlimited, (s) => {
       setState(s);
       if (s === 'failed') end.current(NOTE.liveFailed);
-      if (s === 'unsupported') end.current(NOTE.unsupported);
+      // offline, the player chunk could not load: say so, and keep the tile playable for when signal returns
+      if (s === 'unsupported') end.current(navigator.onLine === false ? NOTE.offline : NOTE.unsupported);
     });
     void session.start();
     const sync = () => (pageVisible.peek() && isInView(video) ? session.resume() : session.pause());

@@ -1,9 +1,10 @@
 // Crew management (spec §9.5): add, rename, ski/board, remove. A person with mode 'unknown' shows a "?" chip
 // reading "Confirm ski/board". Removing is a two-tap action and keeps the person's days (undo in Recent changes).
 // Each card carries the person's crew-color stripe, the legend for the marks on the rest of the page.
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { SkiMode } from '../../../shared/types.ts';
-import { mutate, type PersonRow, people } from '../../data/tracker.ts';
+import { mutate, type PersonRow, people, trackerStatus } from '../../data/tracker.ts';
+import { route } from '../../router.ts';
 import { StatusChip } from '../../ui/StatusChip.tsx';
 import { Toggle } from '../../ui/Toggle.tsx';
 import { crewClass } from './crew-color.ts';
@@ -107,6 +108,17 @@ function AddPerson({ list }: { list: readonly PersonRow[] }) {
   const [busy, setBusy] = useState(false);
   const full = list.length >= MAX_PEOPLE;
   const problem = name ? nameProblem(name, list) : null;
+  const input = useRef<HTMLInputElement>(null);
+  const r = route.value;
+  const addMe = r.name === 'tracker' && r.add === true;
+  const loaded = trackerStatus.value !== 'idle'; // the Crew section moves once the crew arrives: wait for it
+  // '#/tracker?add' ("Not listed? Add me…"): bring the name input into view and focus it once, then drop the flag.
+  useEffect(() => {
+    if (!addMe || !loaded) return;
+    input.current?.focus({ preventScroll: true });
+    input.current?.scrollIntoView({ block: 'center' });
+    location.replace('#/tracker');
+  }, [addMe, loaded]);
   const submit = async (e: Event) => {
     e.preventDefault();
     if (full || busy || nameProblem(name, list)) return;
@@ -123,6 +135,8 @@ function AddPerson({ list }: { list: readonly PersonRow[] }) {
       <label class="field">
         <span class="field-label">Add a person</span>
         <input
+          ref={input}
+          id="add-person"
           value={name}
           maxLength={MAX_NAME}
           placeholder="Name"

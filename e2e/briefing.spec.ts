@@ -109,6 +109,101 @@ test('resort cards fold on phones: only the pick is open and a closed card reque
   await expect(card.locator('.rc-link')).toBeVisible();
 });
 
+// 2026-12-07: Back from a resort page always landed on the top of the briefing (the route's scrollTo(0, 0) ran after
+// the browser's own restore).
+test('Back from a resort page returns the briefing to where the reader left it', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('forecast')).toBeVisible();
+  const link = page.locator('[data-testid="resort-card"] a.rc-link:visible').first();
+  await link.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => scrollY);
+  expect(before).toBeGreaterThan(100);
+  await link.click();
+  await expect(page.getByTestId('head')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(5);
+  await page.goBack();
+  await expect(page.getByTestId('forecast')).toBeVisible();
+  await expect.poll(() => page.evaluate((y) => Math.abs(scrollY - y), before)).toBeLessThan(50);
+});
+
+// 2026-12-07 review: the resort page's own scrollTo(0, 0) ran after the router restored its place.
+test('a resort page keeps its place on Back and reload; a new resort starts at the top', async ({ page }) => {
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  await page.goto('/');
+  await expect(page.getByTestId('forecast')).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 600));
+  await page.evaluate(() => {
+    location.hash = '#/resort/alta';
+  });
+  await expect(page.getByTestId('head')).toContainText('Alta');
+  await expect.poll(y).toBe(0);
+  await expect(page.getByTestId('info')).toBeVisible();
+  const want = await page.evaluate(() => Math.min(1200, document.documentElement.scrollHeight - innerHeight - 10));
+  expect(want).toBeGreaterThan(300);
+  await page.evaluate((v) => scrollTo(0, v), want);
+  await page.evaluate(() => {
+    location.hash = '#/weather?r=alta';
+  });
+  await expect.poll(y).toBe(0);
+  await page.goBack();
+  await expect.poll(async () => Math.abs((await y()) - want)).toBeLessThan(50);
+  await page.reload();
+  await expect(page.getByTestId('head')).toBeVisible();
+  await expect.poll(async () => Math.abs((await y()) - want)).toBeLessThan(50);
+  await page.evaluate(() => {
+    location.hash = '#/resort/snowbird';
+  });
+  await expect(page.getByTestId('head')).toContainText('Snowbird');
+  await expect.poll(y).toBe(0);
+});
+
+// 2026-12-07 review: on WebKit, Back -> Forward -> Back put the briefing at the resort page's y (hashchange already
+// carried the target's scroll position) and a reload kept it.
+test('Back and Forward across briefing, resort and weather keep three places, reloads included', async ({ page }) => {
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  const at = async (want: number) => expect.poll(async () => Math.abs((await y()) - want)).toBeLessThan(50);
+  const scrollMost = async (want: number) => {
+    const v = await page.evaluate((w) => Math.min(w, document.documentElement.scrollHeight - innerHeight - 10), want);
+    await page.evaluate((top) => scrollTo(0, top), v);
+    return v;
+  };
+  const go = async (hash: string, ready: string) => {
+    await page.evaluate((h) => {
+      location.hash = h;
+    }, hash);
+    await expect(page.getByTestId(ready)).toBeVisible();
+    await at(0);
+  };
+  await page.goto('/');
+  await expect(page.getByTestId('forecast')).toBeVisible();
+  const b = await scrollMost(1500);
+  await go('#/resort/alta', 'info');
+  const r = await scrollMost(900);
+  await go('#/weather?r=alta', 'weather');
+  const w = await scrollMost(600);
+  // three places far enough apart to tell apart (the weather page is short at 1920x1080)
+  const [lo = 0, mid = 0, hi = 0] = [b, r, w].sort((p, q) => p - q);
+  expect([lo > 50, mid - lo > 100, hi - mid > 100]).toEqual([true, true, true]);
+
+  const back = page.goBack.bind(page);
+  const fwd = page.goForward.bind(page);
+  for (const [move, want] of [
+    [back, r],
+    [back, b],
+    [fwd, r],
+    [fwd, w],
+    [back, r],
+    [back, b],
+    [fwd, r],
+    [back, b],
+  ] as const) {
+    await move();
+    await at(want);
+    await page.reload();
+    await at(want);
+  }
+});
+
 test('avalanche shows both UAC zones with the labelled scale and links even without ratings', async ({ page }) => {
   await page.goto('/');
   const zones = page.getByTestId('avalanche').getByTestId('avy-zone');

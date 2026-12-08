@@ -17,6 +17,7 @@ import {
   undoChange,
   watchTracker,
 } from '../../data/tracker.ts';
+import { ADD_ME, ADD_ME_LABEL, goAddMe } from '../../lib/add-me.ts';
 import { clock } from '../../lib/format.ts';
 import { Countdown } from '../../ui/Countdown.tsx';
 import { Section } from '../../ui/Section.tsx';
@@ -60,14 +61,16 @@ function IAm() {
   const id = me.value;
   const list = people.value;
   if (list.length === 0) return null;
+  const value = id === null ? '' : id === '' ? '-' : id;
   return (
     <label class="field trk-iam" data-testid="tracker-iam">
       <span class="field-label">I am</span>
       <select
-        value={id === null ? '' : id === '' ? '-' : id}
+        value={value}
         onChange={(e) => {
           const v = e.currentTarget.value;
-          setMe(v === '-' ? '' : v || null);
+          if (v === ADD_ME) goAddMe(e.currentTarget, value);
+          else setMe(v === '-' ? '' : v || null);
         }}
       >
         <option value="">Not set (ask me)</option>
@@ -77,6 +80,7 @@ function IAm() {
             {p.name}
           </option>
         ))}
+        <option value={ADD_ME}>{ADD_ME_LABEL}</option>
       </select>
     </label>
   );

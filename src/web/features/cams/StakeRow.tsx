@@ -1,8 +1,8 @@
 // Snow stakes (spec §8.2 `stakes`): STAKE_ORDER tiles in a horizontal scroll-snap strip on phones (the only element
 // allowed to scroll sideways). DV's live stake falls back to its still; Brighton's Ski Utah stake is omitted until
 // /api/cams calls it fresh. Live is offered only where the cam streams (not Alta, DV-still or Brighton). Stake tiles
-// keep refreshing in data saver. Each tile's caption carries [Timelapse] while /api/cams reports its list available
-// (CamTile opens the Scrubber in its Lightbox).
+// keep refreshing in data saver, every 10 min (stakeEveryS). Each tile's caption carries [Timelapse] while /api/cams
+// reports its list available (CamTile opens the Scrubber in its Lightbox).
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { ALTA_BOARD } from '../../../../config/cams/alta.ts';
@@ -11,9 +11,10 @@ import { isBetweenLocal } from '../../../shared/time.ts';
 import type { CamDef, ResortId } from '../../../shared/types.ts';
 import { camStates, ensureCams } from '../../data/cams.ts';
 import { serverNow } from '../../data/snapshot.ts';
+import { dataSaverOn } from '../../lib/data-saver.ts';
 import { Section } from '../../ui/Section.tsx';
 import { CamTile } from './CamTile.tsx';
-import { CAM_BY_ID, camHidden } from './cam-view.ts';
+import { CAM_BY_ID, camHidden, stakeEveryS } from './cam-view.ts';
 
 interface Props {
   /** The pick resort: its stake gets the ★ and the accent outline. */
@@ -34,6 +35,7 @@ export function StakeRow({ pick = null, no, overlay }: Props) {
   useEffect(ensureCams, []);
   const states = camStates.value;
   const now = serverNow.value;
+  const saver = dataSaverOn.value;
   const cams = STAKE_ORDER.flatMap((id) => CAM_BY_ID.get(id) ?? []).filter(
     (def) => !camHidden(def, states.get(def.id)),
   );
@@ -47,6 +49,7 @@ export function StakeRow({ pick = null, no, overlay }: Props) {
               variant="card"
               pick={pick}
               keepFresh
+              everyS={stakeEveryS(def, saver)}
               note={def.id === ALTA_BOARD.cam ? altaBoard(now) : undefined}
               overlay={overlay?.(def)}
             />

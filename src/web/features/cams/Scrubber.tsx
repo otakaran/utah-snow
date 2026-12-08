@@ -10,7 +10,17 @@ import type { StakeFramesBody, TimelapseFrame } from '../../../shared/types.ts';
 import { serverNow } from '../../data/snapshot.ts';
 import { dataSaverOn } from '../../lib/data-saver.ts';
 import { isPhone } from '../../lib/player-manager.ts';
-import { framesUrl, isFramesBody, keyMove, lookahead, markerSpot, scrubStep, stepIndex } from './scrubber.ts';
+import {
+  frameGapMin,
+  framesUrl,
+  isFramesBody,
+  keyMove,
+  lookahead,
+  markerSpot,
+  markNudge,
+  scrubStep,
+  stepIndex,
+} from './scrubber.ts';
 
 type Load = { s: 'loading' } | { s: 'ok'; body: StakeFramesBody } | { s: 'none' } | { s: 'error' };
 type Dir = 1 | -1;
@@ -92,6 +102,7 @@ function Frames({ body, title, step }: { body: StakeFramesBody; title: string; s
   const [dir, setDir] = useState<Dir>(-1); // the list opens on the newest frame, so scrubbing starts backwards
   const [bad, setBad] = useState<ReadonlySet<number>>(new Set());
   const [video, setVideo] = useState(false);
+  const [shownT, setShownT] = useState<number | null>(null); // the frame whose picture has loaded ("loading…" else)
   const range = useRef<HTMLInputElement>(null);
   const cache = useRef(new Map<number, HTMLImageElement>());
   const now = serverNow.value;
@@ -105,7 +116,11 @@ function Frames({ body, title, step }: { body: StakeFramesBody; title: string; s
     setI(to);
   };
 
-  useEffect(() => range.current?.focus({ preventScroll: true }), []);
+  const [trackW, setTrackW] = useState(0); // the slider's width in px, for markNudge
+  useEffect(() => {
+    range.current?.focus({ preventScroll: true });
+    setTrackW(range.current?.clientWidth ?? 0);
+  }, []);
   useEffect(() => {
     const kept = cache.current;
     for (const j of ahead) {
@@ -136,6 +151,11 @@ function Frames({ body, title, step }: { body: StakeFramesBody; title: string; s
 
   const when = frame ? formatClockRel(frame.t, now) : '';
   const mp4 = body.mp4;
+  const marks = body.markers.map((m) => ({ m, spot: markerSpot(frames, m.t, m.kind) }));
+  const here = marks.find((x) => x.spot?.i === i) ?? null; // the slider rests on a marker: name it beside the time
+  const gap = frameGapMin(frames);
+  // Alta's "Before clear" and "Cleared" sit a frame apart (4–5 px): push close dots apart so they read as two.
+  const nudge = markNudge(marks.map(({ spot }) => ((spot?.pct ?? -1e3) / 100) * (trackW - THUMB_PX)));
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: arrow keys bubble here from the slider and the buttons.
     <div class="scrub" data-testid="scrubber" data-count={n} data-index={i} onKeyDown={onKey}>
@@ -144,16 +164,23 @@ function Frames({ body, title, step }: { body: StakeFramesBody; title: string; s
           <video class="scrub-video" src={mp4.url} controls autoplay muted playsinline />
         ) : frame && !bad.has(i) ? (
           <img
+            key={frame.t} // a fresh element per frame: a slow frame shows an empty view, never the previous picture
             class="scrub-img"
             src={full ?? frame.thumb}
             alt={`${title} at ${when}`}
             decoding="async"
             referrerpolicy="no-referrer"
+            onLoad={() => setShownT(frame.t)}
             onError={onFail}
           />
         ) : (
           <p class="scrub-state">No picture for this time.</p>
         )}
+        {!video && frame && !bad.has(i) && shownT !== frame.t ? (
+          <p class="scrub-state scrub-loading" data-testid="scrub-loading">
+            loading…
+          </p>
+        ) : null}
       </div>
       <div class="scrub-track">
         <input
@@ -171,14 +198,15 @@ function Frames({ body, title, step }: { body: StakeFramesBody; title: string; s
             go(to, to < i ? -1 : 1);
           }}
         />
-        {body.markers.map((m) => {
-          const spot = markerSpot(frames, m.t);
+        {marks.map(({ m, spot }, k) => {
           return spot ? (
             <button
               key={`${m.kind}:${m.t}`}
               type="button"
               class={`scrub-mark scrub-${m.kind}`}
-              style={{ left: `calc(${spot.pct / 100} * (100% - ${THUMB_PX}px) + ${THUMB_PX / 2}px)` }}
+              style={{
+                left: `calc(${spot.pct / 100} * (100% - ${THUMB_PX}px) + ${THUMB_PX / 2 + (nudge[k] ?? 0)}px)`,
+              }}
               title={m.label}
               aria-label={m.label}
               onClick={() => go(spot.i, spot.i < i ? -1 : 1)}
@@ -188,8 +216,9 @@ function Frames({ body, title, step }: { body: StakeFramesBody; title: string; s
       </div>
       <p class="scrub-meta">
         <b class="scrub-when">{when}</b>
+        {here ? <b class={`scrub-here scrub-here-${here.m.kind}`}>{here.m.label}</b> : null}
         <span>
-          Frame {i + 1} of {n} · every {step} min
+          Frame {i + 1} of {n} · every {gap ?? step} min
         </span>
         {mp4 ? (
           <button type="button" class="btn scrub-mp4" onClick={() => setVideo(!video)}>

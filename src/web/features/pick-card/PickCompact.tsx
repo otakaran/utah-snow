@@ -2,9 +2,9 @@
 // details. Name outranks the number; OVERNIGHT sits under it; the ridge keeps every number on one baseline.
 import type { PickResult } from '../../../shared/types.ts';
 import { units } from '../../data/settings.ts';
-import { snapshot } from '../../data/snapshot.ts';
+import { firstLoadFailed, snapshot } from '../../data/snapshot.ts';
 import { previewLabel } from './labels.ts';
-import { PickHero } from './PickCard.tsx';
+import { NO_DATA, PickHero } from './PickCard.tsx';
 import { Ridge } from './Ridge.tsx';
 import { overnightAll } from './snow-values.ts';
 import { crewPick } from './use-pick.ts';
@@ -32,7 +32,7 @@ export function PickCompact({ result, ridge = true }: PickCompactProps) {
           <PickHero r={r} units={u} />
         ) : (
           <h2 id="pick-title" class="pick-name">
-            {r ? 'Trip over' : 'Waiting for data…'}
+            {r ? 'Trip over' : firstLoadFailed.value ? NO_DATA : 'Waiting for data…'}
           </h2>
         )}
         {why ? <p class="pick-compact-why">{why}</p> : null}

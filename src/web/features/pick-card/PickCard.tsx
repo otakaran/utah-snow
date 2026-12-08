@@ -12,7 +12,7 @@ import { formatLocalDate } from '../../../shared/time.ts';
 import type { PickResult, PickScope } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
 import { me as meSetting, pickView, setPickView, units } from '../../data/settings.ts';
-import { serverNow, snapshot } from '../../data/snapshot.ts';
+import { firstLoadFailed, serverNow, snapshot } from '../../data/snapshot.ts';
 import { people, trackerStatus } from '../../data/tracker.ts';
 import { Toggle, type ToggleOption } from '../../ui/Toggle.tsx';
 import { crewNames, previewLabel, scoreText, snowQty, TIER_LABEL } from './labels.ts';
@@ -34,6 +34,9 @@ function modeLabel(r: PickResult | null, now: number): { long: string; short: st
     ? { long: `My pick · ${day}`, short: null }
     : { long: `Today's pick · ${day}`, short: `Today · ${day}` };
 }
+
+/** The title while no snapshot exists because the first load failed (not merely still loading). */
+export const NO_DATA = 'No data'; // one line at 320 px in the display face; the banner above says it is retrying
 
 const VIEW_OPTIONS = [
   { value: 'crew', label: 'Crew' },
@@ -148,7 +151,7 @@ export function PickCard() {
             <PickHero r={r} units={u} context />
           ) : (
             <h2 id="pick-title" class="pick-name">
-              {r ? 'Trip over' : waiting ? 'Waiting for data…' : 'Pick unavailable'}
+              {r ? 'Trip over' : waiting ? (firstLoadFailed.value ? NO_DATA : 'Waiting for data…') : 'Pick unavailable'}
             </h2>
           )}
           {live && r.lowValue ? <p class="pick-low">Low-value day: consider a rest day.</p> : null}

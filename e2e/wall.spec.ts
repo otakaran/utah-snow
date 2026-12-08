@@ -1,47 +1,15 @@
 // TV wall (spec §8.4, §8.10) at 1920x1080 in every project (narrower screens get the launcher). Every test also
-// fails on any console error (fixtures.ts). The page clock is installed (not fixed) so rotation can be fast-forwarded,
-// and every /api Date header is pinned to the same instant, because the app's clock is the server's
-// (serverNow = Date.now() + skew).
+// fails on any console error (fixtures.ts). wall-at.ts installs the page clock (not fixed) so rotation can be
+// fast-forwarded, and pins every /api Date header to the same instant. Cell contents: wall-cells.spec.ts.
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { camsOf, DAY, NIGHT, patchCams, wallAt } from './wall-at.ts';
 import { richOpenMeteo, richSnapshot } from './wall-data.ts';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
-const DAY = '2027-01-05T19:00:00Z'; // 12:00 MST, a Tuesday
-const NIGHT = '2027-01-06T02:00:00Z'; // 19:00 MST
 const DAWN = '2027-01-05T13:30:00Z'; // 06:30 MST: 05:30 in the tz project's Los Angeles browser (spec §8.10)
 const SAFE_BOTTOM = 1080 - 24; // --wall-safe
-
-interface WallAt {
-  /** Stamps /api/snapshot X-Build. */
-  build?: string;
-  /** Rewrites the /api/snapshot body (one handler for the Date pin and the body: the last registered one wins). */
-  snapshot?: (body: { forecast: Record<string, { data: unknown }> }) => void;
-}
-
-/** Installs the page clock at `iso`, pins the API Date header to it and optionally patches /api/snapshot. */
-async function wallAt(page: Page, iso: string, opts: WallAt = {}): Promise<void> {
-  const ms = Date.parse(iso);
-  await page.clock.install({ time: ms });
-  await page.route('**/api/**', async (route) => {
-    const res = await route.fetch();
-    const headers: Record<string, string> = { ...res.headers(), date: new Date(ms).toUTCString() };
-    const snap = new URL(route.request().url()).pathname === '/api/snapshot';
-    if (opts.build && snap) headers['x-build'] = opts.build;
-    if (!opts.snapshot || !snap || res.status() !== 200) return route.fulfill({ response: res, headers });
-    const body = await res.json();
-    opts.snapshot(body);
-    delete headers['content-length'];
-    delete headers['content-encoding'];
-    await route.fulfill({ response: res, headers, body: JSON.stringify(body) });
-  });
-}
-
-const camsOf = (page: Page, slot: string) =>
-  page
-    .locator(`[data-testid="wall-tile"][data-slot="${slot}"] [data-cam]`)
-    .evaluateAll((els) => els.map((el) => el.getAttribute('data-cam')));
 
 /** Visible elements under `testId` whose box ends below the --wall-safe margin (clipped content included). */
 const belowSafe = (page: Page, testId: string) =>
@@ -137,23 +105,16 @@ test('with a week of NWS and hourly models: storm day in the strip, storm headli
 
 test('a live stake slot with no stream never doubles its -still twin (set=stakes)', async ({ page }) => {
   await wallAt(page, DAY);
-  await page.route(
-    (url) => url.pathname === '/api/cams', // as cams.spec.ts: the DV live slot has no stream
-    async (route) => {
-      const res = await route.fetch();
-      const body = (await res.json()) as { cams: { id: string }[] };
-      const down = { status: 'offline', online: false, live: null };
-      body.cams = body.cams.map((c) => (c.id === 'deer-valley-ontario-snowstake-live' ? { ...c, ...down } : c));
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    },
-  );
+  const down = { status: 'offline', online: false, live: null }; // as cams.spec.ts: the DV live slot has no stream
+  await patchCams(page, (c) => (c.id === 'deer-valley-ontario-snowstake-live' ? { ...c, ...down } : c));
   await page.goto('/#/wall?set=stakes');
   await expect(page.getByTestId('wall')).toHaveAttribute('data-set', 'stakes');
-  await expect.poll(() => camsOf(page, 'rotating')).toContain('deer-valley-ontario-snowstake-still');
-  expect(await camsOf(page, 'rotating')).not.toContain('deer-valley-ontario-snowstake-live');
+  // One Ontario cell: the live slot, which shows its -still twin's picture while the stream is down.
+  await expect.poll(() => camsOf(page, 'rotating')).toContain('deer-valley-ontario-snowstake-live');
+  expect((await camsOf(page, 'rotating')).filter((id) => id?.includes('ontario'))).toHaveLength(1);
 });
 
-test('at 19:00 local: night mode, stake stills only and no video', async ({ page }) => {
+test('at 19:00 local: night mode, stills only and no video', async ({ page }) => {
   await wallAt(page, NIGHT);
   await page.goto('/#/wall');
   await expect(page.getByTestId('wall')).toHaveAttribute('data-night', 'true');

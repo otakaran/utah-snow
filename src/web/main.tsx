@@ -15,7 +15,7 @@ import { resolvedTheme, wallDefaults } from './data/settings.ts';
 import { startSnapshot } from './data/snapshot.ts';
 import { startTracker } from './data/tracker.ts';
 import { noteBuild, startBuildGuard } from './lib/build-guard.ts';
-import { route, startRouter } from './router.ts';
+import { pageTitle, route, startRouter } from './router.ts';
 
 startBuildGuard();
 startRouter(() => wallDefaults.peek());
@@ -25,6 +25,11 @@ startTracker(); // crew + ski days feed the pick on every page (10 min; 30 s whi
 
 // /api/health reports the Worker's build id; a mismatch means a redeploy happened (reload rules in build-guard.ts).
 effect(() => noteBuild(health.value?.version));
+
+// document.title names the page: 'Utah Snow' on the briefing, else 'Alta · Utah Snow', 'Cams · Utah Snow' ...
+effect(() => {
+  document.title = pageTitle(route.value);
+});
 
 // <html data-theme> follows settings (auto resolved via matchMedia); the wall is always dark and wall-scaled.
 effect(() => {

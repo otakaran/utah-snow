@@ -60,6 +60,28 @@ test('tracker: below 900 px a day list replaces the grid; a chip edit says saved
   }
 });
 
+// 2026-12-07: a crew member who was not listed had no pointer to "Add a person", 8-31 phone screens down the tracker.
+test('"Not listed? Add me…" in either I-am select focuses the Crew name input', async ({ page }) => {
+  await page.goto('/');
+  const focused = () => page.evaluate(() => document.activeElement?.id ?? '');
+  const chip = page.getByTestId('iam-chip').locator('select');
+  await expect(chip).toBeEnabled();
+  await chip.selectOption({ label: 'Not listed? Add me…' });
+  await expect.poll(focused).toBe('add-person');
+  await expect(page).toHaveURL(/#\/tracker$/); // the flag is dropped once used
+  await expect(page.locator('#add-person')).toBeInViewport();
+
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.locator('#add-person').blur();
+  const iam = page.getByTestId('tracker-iam').locator('select');
+  const entries = await page.evaluate(() => history.length);
+  await iam.selectOption({ label: 'Not listed? Add me…' });
+  await expect.poll(focused).toBe('add-person');
+  await expect(iam).toHaveValue(''); // still "Not set (ask me)"
+  await expect(page.locator('#add-person')).toBeInViewport();
+  expect(await page.evaluate(() => history.length)).toBe(entries); // same page: no entry for Back to undo
+});
+
 test('tracker head counts down to first chair before the trip', async ({ page }) => {
   await pinTime(page, '2026-12-20T17:00:00Z');
   await page.goto('/#/tracker');

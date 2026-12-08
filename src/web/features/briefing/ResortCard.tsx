@@ -161,7 +161,7 @@ export function ResortCard(p: ResortCardProps) {
       ) : null}
       <div class="rc-foot">
         {meta ? <FreshnessBadge badge={b} age={ageMin(meta, p.now)} label={resortFreshWord(b, data?.season)} /> : null}
-        <a class="rc-link" href={`#/resort/${p.id}`}>
+        <a class="rc-link" href={`#/resort/${p.id}`} aria-label={`${def.name} details`}>
           Details →
         </a>
       </div>

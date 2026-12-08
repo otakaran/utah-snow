@@ -1,7 +1,7 @@
 // Pure wall paging (spec §8.4): which cams cells 1–5 page through for a `set` (heroes first, then the set's other
 // cams, then its ★ road cams), one page of them, where the full-screen weather page falls in the rotation, the
-// featured YouTube cell's order (Solitude stake first) and the night stake list. The caller keeps only the tiles the
-// cams feature shows right now (visibleCams).
+// featured YouTube cell's order (Solitude stake first) and the night list (stakes, then ★ road cams). The caller
+// keeps only the tiles the cams feature shows right now (visibleCams).
 import { CAM_BY_ID, CAMS, HEROES, RESORT_CAMS, STAKE_ORDER } from '../../../../config/cams/index.ts';
 import { CORRIDORS } from '../../../../config/roads.ts';
 import {
@@ -12,7 +12,7 @@ import {
   WALL_YT_FIRST,
   type WallSet,
 } from '../../../../config/wall.ts';
-import type { CamDef } from '../../../shared/types.ts';
+import type { CamDef, Corridor } from '../../../shared/types.ts';
 
 const PINNED: ReadonlySet<string> = new Set(WALL_PINNED);
 
@@ -20,18 +20,85 @@ const defs = (ids: readonly string[]): CamDef[] => ids.flatMap((id) => CAM_BY_ID
 const uniq = (list: readonly CamDef[]): CamDef[] => [...new Map(list.map((c): [string, CamDef] => [c.id, c])).values()];
 
 /**
+ * A stake shows once: drop a stake that is the first fallback of another stake in the list (DV's -still twin; the
+ * live slot's tile already falls back to that picture). Hero fallbacks (Baldy's Albion, High Rustler) stay.
+ */
+function oneStakeEach(list: readonly CamDef[]): CamDef[] {
+  const twins = new Set(list.filter((c) => c.isStake).flatMap((c) => c.fallback?.[0] ?? []));
+  return list.filter((c) => !(c.isStake && twins.has(c.id)));
+}
+
+/**
  * Cells 1–5 of `set`, in order: heroes, the set's other cams (stakes first), then its ★ road cams. Pinned,
- * detail-only and seasonal (live-only) cams are left out.
+ * detail-only and seasonal (live-only) cams are left out, and so is the featured cell's first cam (WALL_YT_FIRST)
+ * and any stake twin (oneStakeEach), so no stake shows twice on a page.
  */
 export function setCams(set: WallSet): CamDef[] {
   const def = WALL_SET_DEFS[set];
   const own = def.resorts.flatMap((r): readonly CamDef[] => RESORT_CAMS[r]);
-  const usable = (c: CamDef) => !PINNED.has(c.id) && !c.detailOnly && !c.seasonal; // seasonal slots: live only
-  if (def.stakesOnly) return own.filter((c) => c.isStake && usable(c));
+  const usable = (c: CamDef) => !PINNED.has(c.id) && !c.detailOnly && !c.seasonal && c.id !== WALL_YT_FIRST;
+  if (def.stakesOnly) return oneStakeEach(own.filter((c) => c.isStake && usable(c)));
   const heroes = defs(def.resorts.map((r) => HEROES[r]));
   const rest = own.filter((c) => !c.hero && usable(c)).sort((a, b) => Number(b.isStake) - Number(a.isStake));
   const roads = defs(def.corridors.flatMap((c) => CORRIDORS[c].briefingCams));
-  return uniq([...heroes, ...rest, ...roads]);
+  return uniq(oneStakeEach([...heroes, ...rest, ...roads]));
+}
+
+/**
+ * Night cells: the night stakes, then the set's ★ road cams one corridor at a time (lcc[0], bcc[0], parleys[0],
+ * snowbasin[0], lcc[1] …), so a short grid still shows every canyon. The caller keeps the visible ones and the
+ * first 9 (WallGrid).
+ */
+export function nightCams(set: WallSet): CamDef[] {
+  return uniq([...nightStakes(), ...interleave(WALL_SET_DEFS[set].corridors)]);
+}
+
+/** The ★ road cams of `corridors`, one corridor at a time: c1[0], c2[0] …, c1[1], c2[1] … */
+function interleave(corridors: readonly Corridor[]): CamDef[] {
+  const lists = corridors.map((c) => defs(CORRIDORS[c].briefingCams));
+  const longest = Math.max(0, ...lists.map((l) => l.length));
+  return Array.from({ length: longest }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat();
+}
+
+const ALL_CORRIDORS = Object.keys(CORRIDORS) as Corridor[];
+
+/**
+ * What tops up a short wall page (a set with few cams, the stakes set, a canyon set at night): every ★ road cam,
+ * one corridor at a time, the set's own corridors first.
+ */
+export function roadFill(set: WallSet): CamDef[] {
+  const own = WALL_SET_DEFS[set].corridors;
+  return interleave([...own, ...ALL_CORRIDORS.filter((c) => !own.includes(c))]);
+}
+
+/** `list` topped up from `fill` to `n` cams, none twice. */
+export function topUp(list: readonly CamDef[], fill: readonly CamDef[], n: number): CamDef[] {
+  return uniq([...list, ...fill]).slice(0, Math.max(n, 0));
+}
+
+/**
+ * Cells 1–5 on cam page `page`: that page of the fixed `list` (pageOf, so page boundaries never move), each cam in
+ * `skip` (what the featured cell shows this turn) swapped in place for the next cam that is not on the page (★ road
+ * cams outside the list first, then the list after the page), and a short page topped up the same way.
+ */
+export function wallPage(
+  list: readonly CamDef[],
+  page: number,
+  size: number,
+  skip: ReadonlySet<string>,
+  fill: readonly CamDef[],
+): CamDef[] {
+  const base = pageOf(list, page, size);
+  const onPage = new Set(base.map((d) => d.id));
+  const inList = new Set(list.map((d) => d.id));
+  const start = list.length <= size ? 0 : (Math.max(0, Math.floor(page)) % pageCount(list.length, size)) * size;
+  const after = [...list.slice(start + size), ...list.slice(0, start)];
+  const spare = uniq([...fill.filter((d) => !inList.has(d.id)), ...after]).filter(
+    (d) => !onPage.has(d.id) && !skip.has(d.id),
+  );
+  const out = base.flatMap((d) => (skip.has(d.id) ? (spare.shift() ?? []) : d));
+  while (out.length < size && spare.length > 0) out.push(spare.shift() as CamDef);
+  return out;
 }
 
 /** Cells 1–5: the rotating stills. */

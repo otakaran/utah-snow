@@ -55,6 +55,12 @@ export function shownCam(def: CamDef, states: States, nowMs: number): CamDef {
   return pictured.find((cam) => !isDown(states.get(cam.id))) ?? pictured[0] ?? def;
 }
 
+/** The URL a tile of `def` requests at nowMs (its shownCam's still), or null: what the wall preloads. */
+export function tileStillUrl(def: CamDef, states: States, variant: Variant, nowMs: number): string | null {
+  const shown = shownCam(def, states, nowMs);
+  return stillUrl(shown, states.get(shown.id), variant, nowMs);
+}
+
 /** What a tap on the cam opens, or null (still-only kind, offline, or no known stream). */
 export function liveSource(def: CamDef, state: CamApiState | undefined): LiveSource | null {
   const player = KINDS[def.kind].player;
@@ -132,12 +138,25 @@ export function ageLabel(
   const asOf = isoToMs(state?.asOf);
   const passed = (state?.status === 'ok' || state?.status === 'live') && freshAtCheck(state.asOf, state.checkedAt);
   if (asOf !== null && !passed) return ageText((nowMs - asOf) / 60_000);
+  // An offline cam with no known asOf: the picture the browser just loaded can be hours old (HDRelay's /snapshot
+  // keeps the last frame), so its load time would say "just now".
+  if (asOf === null && (state?.online === false || state?.status === 'offline')) return DASH;
   if (stillUrl(def, state, 'card', nowMs) === null) return DASH; // no picture to date
   if (loadedAt === null) return failed ? DASH : 'loading…'; // a first picture that failed has no age to wait for
   const cadence = KINDS[def.kind].cadenceMin(def, url ?? '');
   const min = (nowMs - loadedAt) / 60_000 + cadence;
   return cadence > 0 ? `≤ ${ageText(Math.max(1, min))}` : ageText(min);
 }
+
+/** Data saver's stake-row refresh (s): Alta's stake is a 458 KB still with no smaller size, so only its cadence saves. */
+export const SAVER_STAKE_S = 600;
+
+/**
+ * Seconds between a stake-row tile's refreshes: the cam's own refreshS, at least every 10 min in data saver (a
+ * 15-min Ski Utah still keeps its slower cadence).
+ */
+export const stakeEveryS = (def: CamDef, saver: boolean): number =>
+  saver ? Math.max(def.refreshS, SAVER_STAKE_S) : def.refreshS;
 
 /** 'Alta' for resort cams, null for road cams (their names already say where they are). */
 export const resortName = (def: CamDef): string | null => (def.resort ? RESORTS[def.resort].name : null);

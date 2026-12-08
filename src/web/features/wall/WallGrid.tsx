@@ -1,17 +1,17 @@
 // The wall's 3x3 cam grid (spec §8.4). Day: row 1 pinned (Alta Collins archive frame, Snowbird and Snowbasin stakes
 // live over HLS within the ?hls cap), cells 1–5 show the current page of stills (paged in Wall.tsx), cell 6 is the
 // one featured YouTube player (loadVideoById on each turn, Solitude stake first). A cell that rotates carries a thin
-// bar filling over its turn. Night: stake stills only, every 120 s.
+// bar filling over its turn. Night: stake stills, then the set's ★ road cams, every 120 s.
 import { useState } from 'preact/hooks';
 import { RESORTS } from '../../../../config/resorts.ts';
 import { WALL_NIGHT_STILL, WALL_NIGHT_STILL_S, WALL_PINNED, WALL_YT_FIRST } from '../../../../config/wall.ts';
 import type { CamDef, ResortId } from '../../../shared/types.ts';
-import { camStates } from '../../data/cams.ts';
+import { type CamApiState, camStates } from '../../data/cams.ts';
 import { serverNow } from '../../data/snapshot.ts';
 import type { WallParams } from '../../router.ts';
 import { CamTile, liveSource, visibleCams, YouTubePlayer } from '../cams/index.ts';
 import { crewPick } from '../pick-card/index.ts';
-import { nightStakes, ytOrder } from './rotation.ts';
+import { nightCams, topUp, ytOrder } from './rotation.ts';
 import { Turn } from './Turn.tsx';
 
 interface Props {
@@ -24,10 +24,17 @@ interface Props {
   /** Rotation steps so far for cells 1–5 (weather pages included: it keys their turn bar) and the featured cell. */
   step: number;
   ytPage: number;
+  /** featuredCams(): what the featured cell rotates through. */
+  yts: readonly CamDef[];
+  /** The ★ road cams that top up a short page (rotation.ts roadFill, visible ones only). */
+  fill: readonly CamDef[];
 }
+type CamStates = ReadonlyMap<string, CamApiState>;
 
+const CELLS = 9;
 const [ALTA, ...LIVE_STAKES] = WALL_PINNED;
-const FEATURE_STILL = WALL_NIGHT_STILL[WALL_YT_FIRST] ?? WALL_YT_FIRST;
+/** The still the featured cell shows while no YouTube stream plays (the rotation leaves it out then). */
+export const FEATURE_STILL: string = WALL_NIGHT_STILL[WALL_YT_FIRST] ?? WALL_YT_FIRST;
 
 /** The featured cell: a YouTube player reused across cams, or the cam's still when it cannot play. */
 function Featured({ cam, turn, pick }: { cam: CamDef | null; turn: number; pick: ResortId | null }) {
@@ -63,17 +70,33 @@ function Featured({ cam, turn, pick }: { cam: CamDef | null; turn: number; pick:
   );
 }
 
-export function WallGrid({ params, night, paused, stills, paging, step, ytPage }: Props) {
+/** The cams the featured cell can play now (YouTube with a known stream); none means it shows FEATURE_STILL. */
+export function featuredCams(set: WallParams['set'], states: CamStates, now: number): CamDef[] {
+  return visibleCams(ytOrder(set), states, 'wall', now).filter(
+    (d) => liveSource(d, states.get(d.id))?.type === 'youtube',
+  );
+}
+
+/** The featured cell's cam for turn `ytPage`, or null (it then shows FEATURE_STILL). */
+export const featuredAt = (yts: readonly CamDef[], ytPage: number): CamDef | null =>
+  yts.length > 0 ? (yts[ytPage % yts.length] ?? null) : null;
+
+/** What the featured cell shows this turn: its cam and that cam's -still twin, or FEATURE_STILL. Cells 1–5 skip them. */
+export const featuredIds = (yt: CamDef | null): ReadonlySet<string> =>
+  new Set(yt ? [yt.id, ...(yt.fallback?.slice(0, 1) ?? [])] : [FEATURE_STILL]);
+
+export function WallGrid({ params, night, paused, stills, paging, step, ytPage, yts, fill }: Props) {
   const states = camStates.value;
   const pick = crewPick.value?.pick ?? null;
   const now = serverNow.value;
-  const shown = (list: readonly CamDef[]) => visibleCams(list, states, 'wall', now);
 
   if (night) {
+    // Stakes first, then the set's ★ road cams one corridor at a time, topped up from every other corridor's, so all
+    // 9 cells hold a picture before 06:30 whatever the set.
     return (
       <ul class="wall-grid" data-testid="wall-grid">
-        {shown(nightStakes()).map((d) => (
-          <li key={d.id} class="wall-cell" data-testid="wall-tile" data-slot="stake">
+        {topUp(visibleCams(nightCams(params.set), states, 'wall', now), fill, CELLS).map((d) => (
+          <li key={d.id} class="wall-cell" data-testid="wall-tile" data-slot={d.isStake ? 'stake' : 'road'}>
             <CamTile cam={d} variant="wall" pick={pick} archive={d.id === ALTA} everyS={WALL_NIGHT_STILL_S} />
           </li>
         ))}
@@ -81,8 +104,7 @@ export function WallGrid({ params, night, paused, stills, paging, step, ytPage }
     );
   }
 
-  const yts = shown(ytOrder(params.set)).filter((d) => liveSource(d, states.get(d.id))?.type === 'youtube');
-  const yt = yts.length > 0 ? (yts[ytPage % yts.length] ?? null) : null;
+  const yt = featuredAt(yts, ytPage);
   // A turn key changes whenever the matching ticker restarts its period (Wall.tsx useTicker): step, set, seconds.
   const stillTurn = !paused && paging ? `${params.set}:${params.rotate}:${step}` : null;
   const ytTurn = !paused && yts.length > 1 ? `${params.set}:${params.yt}:${ytPage}` : null;

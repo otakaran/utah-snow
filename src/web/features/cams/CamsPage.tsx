@@ -46,6 +46,7 @@ export function CamsPage({ pick = null }: Props) {
   const snap = snapshot.value;
   return (
     <>
+      <h1 class="sr-only">Cams</h1>
       <JumpBar items={jumpItems(pick)} />
       {RESORT_IDS.map((id, i) => {
         const cams = resortGallery(id);
@@ -62,7 +63,7 @@ export function CamsPage({ pick = null }: Props) {
             sub={
               <>
                 {isPick ? "Today's pick · " : ''}
-                {n} cams{off > 0 ? ` · ${off} off-season` : ''} ·{' '}
+                {n} cams{off > 0 ? ` · ${off} more not streaming` : ''} ·{' '}
                 <a class="cams-sub-link" href={`#/resort/${id}`}>
                   Resort page
                 </a>

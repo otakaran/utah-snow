@@ -116,7 +116,8 @@ function Tile(p: CamTileProps & { def: CamDef }) {
   const name = p.label ?? shown.name;
   const title = resort ? `${resort} – ${name}` : name;
   const star = p.star ?? (p.pick != null && def.resort === p.pick);
-  const age = ageLabel(shown, state, still.src, still.loadedAt, now, still.failed);
+  // A playing stream has no picture age (its still never loads, so it would say "loading…"); the LIVE plate says it.
+  const age = mode.m === 'live' ? '' : ageLabel(shown, state, still.src, still.loadedAt, now, still.failed);
   const inTile = mode.m === 'live' && !mode.inBox;
   const ytInTile = inTile && live?.type === 'youtube'; // no overlays on a YouTube player (§8.3)
   const status = mode.m === 'live' ? 'live' : tileStatus(state, still.failed);
@@ -199,7 +200,7 @@ function Tile(p: CamTileProps & { def: CamDef }) {
           ) : mode.m === 'scrub' ? (
             <Scrubber camId={def.id} title={title} />
           ) : (
-            <Zoom def={shown} src={mode.m === 'zoom' ? mode.src : null} title={title} />
+            <Zoom def={shown} src={mode.m === 'zoom' ? mode.src : null} title={title} age={age} />
           )}
         </Lightbox>
       ) : null}

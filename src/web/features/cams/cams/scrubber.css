@@ -6,6 +6,7 @@
 }
 
 .scrub-view {
+  position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 16 / 9;
@@ -30,6 +31,14 @@
   text-align: center;
 }
 
+/* a frame still on its way: the same dim word the tiles' captions use, over the empty view */
+.scrub-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
 /* Track: the native range, with marker dots above it placed by frame index */
 .scrub-track {
   position: relative;
@@ -37,6 +46,8 @@
 }
 
 .scrub-range {
+  position: relative;
+  z-index: 0; /* below the marker dots (z-index 1) wherever a tap area meets the slider */
   display: block;
   width: 100%;
   min-height: var(--tap);
@@ -55,6 +66,26 @@
   background: var(--off);
   transform: translateX(-50%);
   cursor: pointer;
+}
+
+/* a 44 px wide tap area around the 12 px dot, growing upwards only so it never takes a drag from the slider; a
+   "Before clear" dot grows left and a "Cleared" dot right, so the pair a frame apart never cover each other */
+.scrub-mark {
+  z-index: 1;
+}
+
+.scrub-mark::before {
+  content: "";
+  position: absolute;
+  inset: -16px -16px 0;
+}
+
+.scrub-pre-clear::before {
+  inset: -16px 0 0 -32px;
+}
+
+.scrub-clear::before {
+  inset: -16px -32px 0 0;
 }
 
 .scrub-clear {
@@ -80,10 +111,39 @@
   font-feature-settings: var(--num-features);
 }
 
+/* On a phone a marker's name wraps the frame count to a second line; the centred Lightbox then moved the whole
+   scrubber up by half a line, so the next tap meant for a dot landed on the slider (WebKit, 2026-12-07). Two lines
+   are reserved from the start, so nothing moves under the finger. */
+@media (max-width: 599px) {
+  .scrub-meta {
+    align-content: flex-start;
+    min-height: calc(2lh + var(--space-1));
+  }
+}
+
 .scrub-when {
   color: var(--text);
   font: 800 var(--fs-body) / 1.2 var(--font-display);
   letter-spacing: 0.04em;
+}
+
+/* the marker the slider rests on, named beside the time in its dot's color */
+.scrub-here {
+  font: 800 var(--fs-caption) / 1.2 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.scrub-here-clear {
+  color: var(--ok);
+}
+
+.scrub-here-pre-clear {
+  color: var(--warn);
+}
+
+.scrub-here-last-snow {
+  color: var(--snow);
 }
 
 .scrub-mp4 {

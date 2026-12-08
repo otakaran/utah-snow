@@ -2,8 +2,10 @@
 // is no longer in the tracker) and the tracker has people; also while the tracker is still loading and me is unset,
 // so the chip holds its header slot from the first paint (iam-state.ts). Choosing sets `me`; skip stores '' (crew
 // only). The select always reads "choose…", so CSS fixes its width instead of letting it follow the names.
+// "Not listed? Add me…" opens the tracker's Crew section with the name input focused (ADD_ME_HREF).
 import { me, setMe } from '../../data/settings.ts';
 import { people, trackerStatus } from '../../data/tracker.ts';
+import { ADD_ME, ADD_ME_LABEL, goAddMe } from '../../lib/add-me.ts';
 import { iamState } from './iam-state.ts';
 import './settings.css';
 
@@ -21,7 +23,8 @@ export function IAmChip() {
           disabled={state === 'wait'}
           onChange={(e) => {
             const id = e.currentTarget.value;
-            if (id) setMe(id);
+            if (id === ADD_ME) goAddMe(e.currentTarget, '');
+            else if (id) setMe(id);
           }}
         >
           {/* selected: with no person options yet (the 'wait' state) nothing else would show "choose…" */}
@@ -33,6 +36,7 @@ export function IAmChip() {
               {p.name}
             </option>
           ))}
+          {state === 'ask' ? <option value={ADD_ME}>{ADD_ME_LABEL}</option> : null}
         </select>
         <span class="iam-caret" aria-hidden="true">
           ▾

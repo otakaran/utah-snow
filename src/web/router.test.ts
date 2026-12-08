@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseHash, WALL_DEFAULTS, wallHref, wallParams, weatherHref } from './router.ts';
+import { ADD_ME_HREF, parseHash, WALL_DEFAULTS, wallHref, wallParams, weatherHref } from './router.ts';
 
 describe('parseHash', () => {
   it('maps every route and redirects unknown paths', () => {
@@ -78,5 +78,20 @@ describe('weather route', () => {
     expect(weatherHref()).toBe('#/weather');
     expect(weatherHref(null)).toBe('#/weather');
     expect(parseHash(weatherHref('alta'))).toEqual({ name: 'weather', resort: 'alta' });
+  });
+});
+
+describe('route flags', () => {
+  it("'#/tracker?add' asks the Crew section to focus its name input", () => {
+    expect(parseHash(ADD_ME_HREF)).toEqual({ name: 'tracker', add: true });
+    expect(parseHash('#/tracker?x=1')).toEqual({ name: 'tracker' });
+  });
+
+  it("'#/wall?force=1' opens the wall under WALL_MIN_WIDTH and round-trips through wallHref", () => {
+    const r = parseHash('#/wall?force=1');
+    expect(r).toEqual({ name: 'wall', params: { ...WALL_DEFAULTS, force: true } });
+    if (r?.name !== 'wall') throw new Error('wall');
+    expect(parseHash(wallHref(r.params))).toEqual(r);
+    expect(wallHref(WALL_DEFAULTS)).not.toContain('force');
   });
 });

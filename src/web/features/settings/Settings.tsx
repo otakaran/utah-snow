@@ -83,8 +83,8 @@ function DataSaverSection() {
         ]}
       />
       <p class="field-note">
-        On: no auto-refresh except the stake row, live video only when tapped, smallest images. Auto turns it on when
-        the browser asks to save data or the connection is 2G/3G.
+        On: the stake row refreshes every 10 min and nothing else by itself, live video only when tapped, smallest
+        images. Auto works where the browser reports a slow connection (Android/Chrome); on an iPhone choose On.
       </p>
     </div>
   );

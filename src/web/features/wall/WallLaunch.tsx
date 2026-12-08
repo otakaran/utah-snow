@@ -1,9 +1,10 @@
 // #/wall under WALL_MIN_WIDTH (a phone, a tablet, a narrow window): the wall would not fit, so the route shows what
 // it is for, the countdown to the trip and the ways out instead. No timers, players, wake lock or kiosk keys.
+// "Open anyway" ('?force=1') shows the wall zoomed to fit (an iPad in landscape driving the TV).
 // main.tsx still sets the wall's dark theme and type scale; wall.css scales the launcher back to phone size.
 import { WALL_MIN_WIDTH, WALL_SET_DEFS } from '../../../../config/wall.ts';
 import { localDate } from '../../../shared/time.ts';
-import type { WallParams } from '../../router.ts';
+import { type WallParams, wallHref } from '../../router.ts';
 import { Countdown } from '../../ui/Countdown.tsx';
 
 export function WallLaunch({ params, now }: { params: WallParams; now: number }) {
@@ -29,6 +30,9 @@ export function WallLaunch({ params, now }: { params: WallParams; now: number })
         </a>
         <a class="btn" href="#/settings">
           Wall defaults
+        </a>
+        <a class="btn" href={wallHref({ ...params, force: true })} data-testid="wall-force">
+          Open anyway
         </a>
       </p>
     </section>
