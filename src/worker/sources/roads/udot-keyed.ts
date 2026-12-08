@@ -8,7 +8,7 @@ import { num, range, text } from '../../../shared/num.ts';
 import { isoUtc } from '../../../shared/time.ts';
 import { str } from './raw.ts';
 import type { SignRow } from './signs.ts';
-import { normRoute, type PassRow, type Segment, type TrafficEvent } from './udot-list.ts';
+import { eventRoute, type PassRow, type Segment, type TrafficEvent } from './udot-list.ts';
 
 const API = 'https://www.udottraffic.utah.gov/api/v2/get';
 export const KEYED_ENDPOINTS = ['roadconditions', 'mountainpasses', 'messagesigns', 'event'] as const;
@@ -83,7 +83,7 @@ export function eventKeyed(o: Record<string, unknown>): TrafficEvent {
   const where = str(o.Location);
   return {
     id: `udot-event:${str(o.ID)}`,
-    route: normRoute(str(o.RoadwayName)),
+    route: eventRoute(str(o.RoadwayName), where, str(o.Description)),
     layer: LAYER[type] ?? type,
     full: o.IsFullClosure === true,
     startMs: unixMs(o.StartDate),

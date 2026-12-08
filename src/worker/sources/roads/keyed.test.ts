@@ -108,6 +108,8 @@ describe('roads keyed (real api/v2 payload)', () => {
     const kev = listRows(kl.traffic)?.find((o) => o.id === 39259);
     expect(ev && eventKeyed(ev)).toEqual(kev && trafficRow(kev));
     expect(ev && eventKeyed(ev)).toMatchObject({ route: 'SR-224', layer: 'Construction', full: false });
+    const culvert = (keyed().events as Record<string, unknown>[]).find((e) => e.ID === 38068);
+    expect(culvert && eventKeyed(culvert)).toMatchObject({ route: 'SR-190', layer: 'Construction', full: false });
   });
 
   it('gate: an empty keyed body is no list; with no WP feed either, the run fails', () => {

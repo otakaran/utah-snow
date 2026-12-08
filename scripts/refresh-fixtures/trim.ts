@@ -4,7 +4,7 @@
 import { CORRIDORS, SIGN_NAMES } from '../../config/roads.ts';
 import { arr, isObj, type Obj, obj } from '../../src/shared/json.ts';
 import { TRAFFIC_TERMS } from '../../src/worker/sources/roads/fetch.ts';
-import { normRoute } from '../../src/worker/sources/roads/udot-list.ts';
+import { eventRoute, normRoute } from '../../src/worker/sources/roads/udot-list.ts';
 import { altaPage, cleanHtml, each, ends, keep, type Shape, tail } from './shape.ts';
 import { trimSnowbasin } from './snowbasin.ts';
 
@@ -144,7 +144,11 @@ function udotRows(list: unknown, keyed: (row: Obj) => boolean, keyless: (row: Ob
   const body = Array.isArray(list) ? list[0] : undefined;
   return Array.isArray(body) ? [body.filter((r) => isObj(r) && keyed(r))] : listRows(list, keyless);
 }
-const keyedRoute = (o: Obj) => ROUTES.has(normRoute(String(o.RoadwayName ?? '')));
+const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+// The same route the parse gives each event (udot-list.ts eventRoute), so road-named events are kept.
+const keyedRoute = (o: Obj) => ROUTES.has(eventRoute(text(o.RoadwayName), text(o.Location), text(o.Description)));
+const keylessRoute = (o: Obj) =>
+  ROUTES.has(eventRoute(text(o.roadwayName), text(o.locationDescription), text(o.description)));
 
 export const TRIM: Readonly<Record<string, (raw: unknown) => unknown>> = {
   alta: (raw) => altaPage(raw, (root) => keep(root, ALTA)),
@@ -198,7 +202,7 @@ export const TRIM: Readonly<Record<string, (raw: unknown) => unknown>> = {
         (o) => SIGN_NAME_SET.has(o.Name),
         (o) => SIGNS.has(o.DT_RowId) || SIGN_NAME_SET.has(o.name),
       ),
-      traffic: listRows(r.traffic, (o) => ROUTES.has(normRoute(String(o.roadwayName ?? '')))), // corridor routes
+      traffic: listRows(r.traffic, keylessRoute), // corridor routes
       ...(Array.isArray(r.events) ? { events: r.events.filter((o) => isObj(o) && keyedRoute(o)) } : {}),
     };
   },
