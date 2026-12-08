@@ -104,11 +104,12 @@ export const RESORTS = {
     },
     liftHours: {
       day: [
-        { lifts: ['Tram'], open: '09:00', close: '15:45' },
+        { lifts: ['Tram', 'Little Cloud'], open: '09:00', close: '15:45' },
         { lifts: 'all', open: '09:00', close: '16:00' },
+        { lifts: ['Wilbere'], open: '09:00', close: '16:30' },
         { lifts: ['Chickadee'], open: '09:00', close: '17:00' },
       ],
-      source: 'historic (26/27 unpublished); live lifts[].hours wins',
+      source: 'live lifts[].hours (api.snowbird.com, 2026-12-07); the live rows win',
     },
     projectedOpen: '2026-11-27',
   },
@@ -133,7 +134,7 @@ export const RESORTS = {
         lifts: ['Explorer', 'Majestic', 'Crest 6', 'Milly Express', 'Snake Creek'],
         open: '16:00',
         close: '21:00',
-        noWeekdays: [2], // Wed-Mon only
+        noWeekdays: [1, 2, 3, 4], // brightonresort.com/hours on 2026-12-07: Mon-Thu 9-4, Fri-Sun 9-9; recheck Dec 20
         noDates: ['2026-12-24', '2026-12-25', '2026-12-31'],
       },
       source: 'resort page',
@@ -157,14 +158,15 @@ export const RESORTS = {
     uacZone: 1738,
     openMeteo: { lat: 40.5989, lon: -111.6064, elevM: 3051 },
     snowArea: 'MidMountainArea',
-    links: { conditions: 'https://www.solitudemountain.com/mountain-and-village/webcams' },
+    links: { conditions: 'https://www.solitudemountain.com/mountain-and-village/conditions-and-maps' },
     liftHours: {
       day: [
         { lifts: ['Apex', 'Moonbeam', 'Link'], open: '08:00', close: '16:00' },
         { lifts: ['Powderhorn II', 'Sunrise', 'Eagle'], open: '09:00', close: '16:00' },
         { lifts: ['Summit', 'Honeycomb Return'], open: '09:00', close: '15:30' },
       ],
-      early: { lifts: 'all', open: '09:00', close: '16:00' }, // before mid-December
+      // Until the 8 AM start ('expected start: mid-December', hours page on 2026-12-07) these three open at 9:00 too.
+      early: { lifts: ['Apex', 'Moonbeam', 'Link'], open: '09:00', close: '16:00' },
       source: 'resort page',
     },
     projectedOpen: '2026-11-20',
@@ -186,7 +188,7 @@ export const RESORTS = {
     uacZone: 1738,
     openMeteo: { lat: 40.6124, lon: -111.5275, elevM: 2911 },
     snowArea: 'MidMountainArea', // Summit is stored too
-    links: { conditions: 'https://www.deervalley.com/explore-the-mountain/webcams' },
+    links: { conditions: 'https://www.deervalley.com/explore-the-mountain/mountain-report' },
     liftHours: { day: NINE_TO_FOUR, source: 'FAQ' },
     projectedOpen: '2026-12-05',
   },

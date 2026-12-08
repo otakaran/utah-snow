@@ -65,6 +65,12 @@ describe('resorts', () => {
   });
 });
 
+describe('resort links', () => {
+  it('the conditions link is a report page, never a webcam page', () => {
+    for (const id of resorts.RESORT_IDS) expect(resorts.RESORTS[id].links.conditions).not.toMatch(/webcam/);
+  });
+});
+
 describe('cams', () => {
   it('ids are unique and every UDOT cam is in CAMS', () => {
     expect(camIds.size).toBe(CAMS.length);

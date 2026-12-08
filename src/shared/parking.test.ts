@@ -11,16 +11,19 @@ interface Row {
   busy: boolean; // Snowbird tier Fri–Sun+Hol, Snowbasin Earl's A–E
   night: boolean;
 }
-const WEEKEND = { alta: true, brighton: true, solitude: true, busy: true, night: true };
+const WEEKEND = { alta: true, brighton: true, solitude: true, busy: true };
+
+// Brighton night riding: Fri-Sun as posted on 2026-12-07 (config/resorts.ts), never Dec 24, 25 or 31.
+const nightOn = (date: string, dow: number): boolean =>
+  (dow === 5 || dow === 6 || dow === 0) && !['2026-12-24', '2026-12-25', '2026-12-31'].includes(date);
 
 function expected(date: string): Row {
   const dow = weekday(date);
-  if (date >= '2026-12-27' && date <= '2027-01-03') {
-    return { ...WEEKEND, night: date !== '2026-12-29' && date !== '2026-12-31' };
-  }
-  if (dow === 5 || dow === 6 || dow === 0 || date === '2027-01-18') return WEEKEND;
-  if (date === '2027-01-19') return { alta: false, brighton: true, solitude: false, busy: false, night: false };
-  return { alta: false, brighton: false, solitude: false, busy: false, night: dow !== 2 };
+  const night = nightOn(date, dow);
+  if (date >= '2026-12-27' && date <= '2027-01-03') return { ...WEEKEND, night };
+  if (dow === 5 || dow === 6 || dow === 0 || date === '2027-01-18') return { ...WEEKEND, night };
+  if (date === '2027-01-19') return { alta: false, brighton: true, solitude: false, busy: false, night };
+  return { alta: false, brighton: false, solitude: false, busy: false, night };
 }
 
 function tripDates(): string[] {

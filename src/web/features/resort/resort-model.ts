@@ -57,9 +57,12 @@ export function hm12(hm: string | null | undefined): string {
   return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-/** '9:15 AM–4:30 PM'; '' when both ends are missing. */
-export const span12 = (open: string | null | undefined, close: string | null | undefined): string =>
-  open || close ? `${hm12(open) || '?'}–${hm12(close) || '?'}` : '';
+/** '9:15 AM–4:30 PM', 'until 12:00 PM' or 'from 9:00 AM' with one end; '' when both ends are missing. */
+export function span12(open: string | null | undefined, close: string | null | undefined): string {
+  if (open && close) return `${hm12(open)}–${hm12(close)}`;
+  if (close) return `until ${hm12(close)}`;
+  return open ? `from ${hm12(open)}` : '';
+}
 
 export interface HoursLine {
   label: string;
@@ -70,6 +73,15 @@ export interface HoursLine {
 const liftNames = (w: LiftWindow): string => (w.lifts === 'all' ? 'All lifts' : w.lifts.join(', '));
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+/** The weekdays night riding runs, as one span ('Fri–Sun', 'Wed–Mon'); '' when nightly; a list if not a span. */
+function nightDays(off: readonly number[]): string {
+  const on = [0, 1, 2, 3, 4, 5, 6].filter((d) => !off.includes(d));
+  if (on.length === 7 || on.length === 0) return '';
+  const start = on.find((d) => !on.includes((d + 6) % 7)) ?? 0;
+  const span = on.every((_, i) => on.includes((start + i) % 7));
+  return span ? `${WEEKDAY[start]}–${WEEKDAY[(start + on.length - 1) % 7]}` : on.map((d) => WEEKDAY[d]).join(', ');
+}
+
 /** Appendix C.8 hours as display lines: day windows, early season, night riding with its exceptions. */
 export function hoursLines(id: ResortId): HoursLine[] {
   const h: LiftHours = RESORTS[id].liftHours;
@@ -77,8 +89,12 @@ export function hoursLines(id: ResortId): HoursLine[] {
   if (h.early) out.push({ label: `Early season: ${liftNames(h.early)}`, hours: span12(h.early.open, h.early.close) });
   if (h.night) {
     const dates = h.night.noDates.map((d) => formatLocalDate(d, 'md'));
-    const no = [...h.night.noWeekdays.map((d) => `${WEEKDAY[d] ?? d}s`), ...dates].join(', ');
-    out.push({ label: `Night: ${liftNames(h.night)}`, hours: span12(h.night.open, h.night.close), note: `not ${no}` });
+    const note = [nightDays(h.night.noWeekdays), dates.length ? `not ${dates.join(', ')}` : ''].filter(Boolean);
+    out.push({
+      label: `Night: ${liftNames(h.night)}`,
+      hours: span12(h.night.open, h.night.close),
+      note: note.join('; '),
+    });
   }
   return out;
 }

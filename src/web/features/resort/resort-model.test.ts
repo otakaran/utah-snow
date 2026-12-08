@@ -19,10 +19,11 @@ describe('resort page helpers', () => {
     expect(hm12('09:15')).toBe('9:15 AM');
     expect(hm12('16:30')).toBe('4:30 PM');
     expect(hm12('12:00')).toBe('12:00 PM');
-    expect(span12(null, '15:45')).toBe('?–3:45 PM');
+    expect(span12(null, '12:00')).toBe('until 12:00 PM'); // Brighton's Crest 6 has no opening time
+    expect(span12('09:00', null)).toBe('from 9:00 AM');
     expect(span12(null, null)).toBe('');
     const brighton = hoursLines('brighton');
-    expect(brighton.at(-1)).toMatchObject({ hours: '4:00 PM–9:00 PM', note: 'not Tues, Dec 24, Dec 25, Dec 31' });
+    expect(brighton.at(-1)).toMatchObject({ hours: '4:00 PM–9:00 PM', note: 'Fri–Sun; not Dec 24, Dec 25, Dec 31' });
     expect(hoursLines('alta')[0]).toEqual({ label: 'Collins, Sunnyside', hours: '9:15 AM–4:30 PM' });
   });
 
