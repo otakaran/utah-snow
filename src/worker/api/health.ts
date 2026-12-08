@@ -7,7 +7,7 @@
 // network-class failure (timeout, connection, HTTP 5xx/429) with a success in the last UPSTREAM_GRACE_MIN is an
 // `upstream:` warning, not a failure (health/upstream.ts): a red run means something here needs fixing. The row
 // stays red in `sources` and the client. `udot`: the UDOT mode and travel-sign canary (health/udot.ts: a key
-// fallback and a sign older than 3 h warn, older than 6 h fails). Also arms the Scheduler alarm chain.
+// fallback and a sign older than 3 h warn, older than 6 h fails). Also arms the Scheduler alarm chain (not locally).
 import { CAMS } from '../../../config/cams/index.ts';
 import { CPU_SUSPECT_FAIL, CRON_STALE_MIN } from '../../../config/schedule.ts';
 import { camFresh } from '../../shared/cam-fresh.ts';

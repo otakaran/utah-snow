@@ -4,6 +4,8 @@
 // - /tick?t=<scheduledTime>: `scheduled` (the cron trigger) and POST /api/debug/tick (tick.yml) call it, and the
 //   alarm chain runs the same code. One tick at a time, and none while cron:last started < 4 min ago, so the
 //   three triggers never double up; the caller gets a TickOutcome.
+// - A local Worker (DEV=1: pnpm dev, vite preview, e2e) never keeps a chain: a page load (/api/health) armed one
+//   and ~6.5 min later a real tick overwrote the seeded rows mid-run. Explicit local ticks still run.
 // - /ensure arms the alarm chain when it is idle (/api/health calls it; /tick arms too). alarm() re-arms FIRST, so
 //   any throw keeps the chain. Alarms land 90 s after each 5-minute boundary, so a live cron trigger ticks first.
 import { DurableObject } from 'cloudflare:workers';
@@ -27,11 +29,14 @@ export function nextAlarmAt(now: number): number {
   return (Math.floor(now / STEP_MS) + 1) * STEP_MS + OFFSET_MS;
 }
 
+/** DEV=1 (`.dev.vars`): no alarm chain; production has no DEV var. */
+export const isLocal = (env: Pick<Env, 'DEV'>): boolean => env.DEV === '1';
+
 const main = (env: Env) => env.SCHEDULER.get(env.SCHEDULER.idFromName('main'));
 
-/** Arms the chain if it is idle; resolves to the DO's `{ alarmAt }` response. */
-export function ensureScheduler(env: Env): Promise<Response> {
-  return main(env).fetch('https://scheduler/ensure');
+/** Arms the chain if it is idle; resolves to the DO's `{ alarmAt }` response (null on a local Worker). */
+export async function ensureScheduler(env: Env): Promise<Response | null> {
+  return isLocal(env) ? null : main(env).fetch('https://scheduler/ensure');
 }
 
 /** Runs one tick inside the Scheduler (none while one runs or cron:last is fresh) and arms the chain. */
@@ -59,6 +64,7 @@ export class Scheduler extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
+    if (isLocal(this.env)) return; // a chain left in local state ends here, without a tick
     const now = Date.now();
     await this.ctx.storage.setAlarm(nextAlarmAt(now));
     try {
@@ -78,8 +84,9 @@ export class Scheduler extends DurableObject<Env> {
     return run;
   }
 
-  /** Sets the next alarm when none is pending; returns the pending one's time. */
-  private async arm(): Promise<number> {
+  /** Sets the next alarm when none is pending; returns the pending one's time (null: a local Worker never arms). */
+  private async arm(): Promise<number | null> {
+    if (isLocal(this.env)) return null;
     let alarmAt = await this.ctx.storage.getAlarm();
     if (alarmAt === null) {
       alarmAt = nextAlarmAt(Date.now());
