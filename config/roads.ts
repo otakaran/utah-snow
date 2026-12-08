@@ -22,8 +22,11 @@ export interface CorridorDef {
 export const WASATCH_BACK_LON = -111.7;
 
 // SR-190 at or beyond this milepost is Guardsman Pass Rd, closed every winter and never the way to Brighton or
-// Solitude (the Brighton RWIS sits at MP 16; UDOT's seasonal gate event is at MP 20). Used by roads/traffic.ts.
+// Solitude (the Brighton RWIS sits at MP 16; UDOT's seasonal gate event is at MP 20). Used by roads/traffic.ts, pass.ts.
 export const GUARDSMAN_MP = 17;
+// SR-224 between these mileposts is Empire Pass / Marsac Ave above Deer Valley (UDOT event 39781: 'SR-224 MP 2 - 5
+// (Empire Pass)'); Deer Valley Dr sits at MP 5.3. Used by roads/pass.ts.
+export const EMPIRE_MP = { from: 2, to: 5 } as const;
 
 export const CORRIDORS = {
   lcc: {

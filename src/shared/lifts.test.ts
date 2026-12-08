@@ -35,6 +35,11 @@ describe('dayWindow', () => {
     const early = { lifts: 'all', open: '09:30', close: '16:30' } as const;
     expect(dayWindow({ day, early, source: 'test' })).toEqual({ open: '08:45', close: '16:30' });
   });
+
+  it('Solitude opens at 9:00 until its 8 AM schedule has a posted start date (early season, Dec 2026)', () => {
+    expect(dayWindow(RESORTS.solitude.liftHours)).toEqual({ open: '09:00', close: '16:00' });
+    expect(RESORTS.solitude.liftHours.day.every((w) => w.open === '09:00')).toBe(true);
+  });
 });
 
 describe('liftsRunning (closed is red only in season, during C.8 lift hours)', () => {

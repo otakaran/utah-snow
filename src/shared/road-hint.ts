@@ -6,20 +6,35 @@ import type { RoadState } from './types.ts';
 
 const INTERLODGE_RE = /\binterlodge\b/i;
 const SENTENCE_RE = /[.!?;\n]+/;
+// A current interlodge: 'in effect' / 'in place', 'under interlodge', 'currently in interlodge', '… until 9 AM'.
 const NOW_RE =
-  /\binterlodge\s+(?:is\s+)?(?:now\s+)?(?:in effect|in place|on)\b|\b(?:now|currently)\s+(?:in\s+)?interlodge\b/i;
-// A future word next to 'interlodge', but not the end of a current one ('expected to lift at 8 AM').
+  /\binterlodge\s+(?:is\s+)?(?:now\s+)?(?:in effect|in place|on)\b|\b(?:now|currently)\s+(?:in\s+)?interlodge\b|\bunder\s+interlodge\b|\buntil\s+(?:about\s+|around\s+|roughly\s+|approximately\s+)?\d/i;
+// A future word next to 'interlodge', unless it is about a current one's end ('may lift', 'expected to remain').
 const FUTURE =
-  '(?:possible|possibly|expected|likely|may|could|will be|anticipated|potential)(?!\\s+to\\s+(?:lift|end|reopen|open|be lifted))';
+  '(?:possible|possibly|expected|likely|may|could|will be|anticipated|potential)(?!\\s+(?:to\\s+)?(?:be\\s+)?(?:lift(?:ed)?|end(?:ed)?|remain|continue|extend(?:ed)?|re-?open(?:ed)?|open(?:ed)?)\\b)';
 const FUTURE_RE = new RegExp(
   `\\binterlodge\\b[^.!?;\\n]{0,25}\\b${FUTURE}|\\b${FUTURE}\\b[^.!?;\\n]{0,25}\\binterlodge\\b`,
   'i',
 );
+const LATER_RE = /\b(?:tonight|tomorrow|this (?:evening|afternoon)|later today)\b/i;
 
-/** Some sentence says interlodge is on (or just 'Interlodge'), not only that it may come. */
+// 'Interlodge has been lifted', 'Alta lifted interlodge'; never 'will be lifted at 8 AM' (still on until then).
+const LIFTED_RE =
+  /\b(?:interlodge|traction law|restrictions?|closure)\b[^.\n]{0,40}\b(?<!will be )(?:lifted|has ended)\b|\blifted (?:the )?interlodge\b/i;
+
+/**
+ * Some sentence says interlodge is on now (or just 'Interlodge'): not lifted, and not only that it may come. A
+ * future word makes a sentence future unless it also says the interlodge is on or until when ('likely until 9 AM'),
+ * outside tonight or tomorrow ('possible tonight until 2 AM' stays future). Sentence by sentence, so 'Snowbird
+ * remains under interlodge' wins over 'The Town of Alta lifted interlodge' in the same alert.
+ */
 const interlodgeNow = (text: string): boolean =>
-  text.split(SENTENCE_RE).some((s) => INTERLODGE_RE.test(s) && (NOW_RE.test(s) || !FUTURE_RE.test(s)));
-const LIFTED_RE = /\b(?:interlodge|traction law|restrictions?|closure)\b[^.\n]{0,40}\b(?:lifted|has ended)\b/i;
+  text
+    .split(SENTENCE_RE)
+    .some(
+      (s) =>
+        INTERLODGE_RE.test(s) && !LIFTED_RE.test(s) && (!FUTURE_RE.test(s) || (NOW_RE.test(s) && !LATER_RE.test(s))),
+    );
 const SCHEDULED_RE = /\bwill (?:be )?(?:temporarily )?clos(?:e|ed)\b/i;
 const CLOSED_RE = /\bclosed\b|\bfull (?:canyon )?closure\b/i;
 const NO_TRACTION_RE =
@@ -29,8 +44,8 @@ const OPEN_RE = /\bopen\b/i;
 
 /** 'Interlodge in effect' -> interlodge, 'Closed: avalanche control' -> closed, '4x4 or Chains Req' -> traction. */
 export function roadHintState(text: string): RoadState {
+  if (interlodgeNow(text)) return 'interlodge'; // a current interlodge anywhere in the alert wins
   const lifted = LIFTED_RE.test(text);
-  if (interlodgeNow(text) && !lifted) return 'interlodge';
   if (SCHEDULED_RE.test(text)) return 'unknown';
   if (CLOSED_RE.test(text)) return 'closed';
   if (lifted || NO_TRACTION_RE.test(text)) return 'open';

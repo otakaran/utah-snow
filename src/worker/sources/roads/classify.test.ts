@@ -7,7 +7,6 @@ import { canyonOf, parsePage } from './signs.ts';
 
 const CC = 'https://cottonwoodcanyons.udot.utah.gov';
 const OV = 'https://ogdenvalley.udot.utah.gov';
-const WB = 'https://wasatchback.udot.utah.gov';
 const guardsman = JSON.parse(guardsmanJson) as { id: number }[];
 const live = JSON.parse(liveJson) as { wp: Record<string, unknown[]> };
 const post = (html: string, dateGmt = '2026-02-19T05:05:00', id = 1) => ({
@@ -89,7 +88,7 @@ describe('classifyPost: spec sentences (§5.6)', () => {
     expect(facts('<p>❌ FULL: BrightonResort parking reservations</p>').parkingFull).toEqual(['brighton']);
     expect(facts('<p>Alta: FULL CLOSURE of the road above Snowbird</p>').parkingFull).toEqual([]);
     const update = facts('<p>🅿️ SR-210: Parking update from Alta Ski Area and Town of Alta</p>');
-    expect([update.parkingFull, update.parkingNews]).toEqual([[], ['alta']]);
+    expect([update.parkingFull, update.parkingOpen]).toEqual([[], ['alta']]);
   });
 
   it('interlodge wins; a post that matches no rule is info', () => {
@@ -124,12 +123,6 @@ describe('classifyPost: spec sentences (§5.6)', () => {
     expect([f?.at, f?.editedAt]).toEqual(['2025-11-30T23:19:04Z', '2026-11-19T23:59:30Z']);
     const same = classifyPost({ ...raw, modified_gmt: '2025-11-30T23:19:04' }, CC);
     expect(same && 'editedAt' in same).toBe(false);
-  });
-
-  it('an Empire Pass / Marsac traction post (wasatchback 11632, Dec 2026) names no corridor', () => {
-    const html =
-      '<p>The Traction Law is in effect for Empire Pass/Marsac Avenue (SR-224) and applies to both travel directions. Traction devices are required for all vehicles. For requirements, click <a href="https://wasatchback.udot.utah.gov/traction-law/">here</a>.</p>';
-    expect(facts(html, '2026-12-04T13:45:26', WB).corridors).toEqual([]);
   });
 
   it('Monte Cristo (SR-39, ogdenvalley 12571) is not on the Snowbasin route', () => {

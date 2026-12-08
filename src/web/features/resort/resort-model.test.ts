@@ -34,6 +34,7 @@ describe('resort page helpers', () => {
     const brighton = hoursLines('brighton');
     expect(brighton.at(-1)).toMatchObject({ hours: '4:00 PM–9:00 PM', note: 'Fri–Sun; not Dec 24, Dec 25, Dec 31' });
     expect(hoursLines('alta')[0]).toEqual({ label: 'Collins, Sunnyside', hours: '9:15 AM–4:30 PM' });
+    expect(hoursLines('solitude').map((l) => l.hours)).toEqual(['9:00 AM–4:00 PM', '9:00 AM–3:30 PM']); // no 8 AM row
   });
 
   it('the snowpack line: SWE and its % of median (SNOTEL)', () => {

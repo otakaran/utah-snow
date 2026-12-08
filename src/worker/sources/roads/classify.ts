@@ -1,5 +1,5 @@
-// UDOT WordPress post -> facts (spec §5.6). Pure. Rules run on S, the uppercased non-Guardsman sentences;
-// advisory tests run on U, the whole uppercased text, and corridor tests too unless the post has Guardsman sentences.
+// UDOT WordPress post -> facts (spec §5.6). Pure. Rules run on S, the uppercased sentences that are not about a
+// seasonal pass only; corridor and advisory tests run on U, the whole uppercased text (headings included).
 // 'Guardsman' covers both seasonal roads over the ridge: Guardsman Pass (SR-190) and Empire Pass / Marsac (SR-224). The WP title is a timestamp and is ignored.
 // O4: the winter wording is unverified, so every result keeps the raw text for display.
 import { CORRIDORS } from '../../../../config/roads.ts';
@@ -19,6 +19,8 @@ import {
   zonedToUtc,
 } from '../../../shared/time.ts';
 import type { Corridor, ResortId, RoadState, RoadStatus } from '../../../shared/types.ts';
+import { parkingIn, parkingOpenIn } from './parking.ts';
+import { namesRoad, passOnly } from './pass.ts';
 import { str } from './raw.ts';
 
 export interface PostFacts {
@@ -39,13 +41,12 @@ export interface PostFacts {
   eto: string | null;
   reason: RoadStatus['reason'];
   parkingFull: ResortId[];
-  parkingNews: ResortId[]; // resorts named on a parking line, full or not: the newest such post decides (assemble.ts)
+  parkingOpen: ResortId[]; // lots said to have room again: with parkingFull, the newest post decides (assemble.ts)
   guardsman: string | null; // 'Guardsman Pass: …' for an info post with Guardsman sentences
   advisory: { text: string; until: string; route: string | null } | null; // standing advisory: never bears state
 }
 
 const SPLIT_RE = /(?<=[.!?])\s+|(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{203C}\u{2049}]|\u{FE0F})+|\n/u;
-export const GUARDSMAN_RE = /\bGUARDSMAN\b|\bEMPIRE PASS\b|\bMARSAC\b/;
 // Extension of §5.6 step 4: a bare heading ('🚧Road Closure Alert🚧') in a post with Guardsman sentences announces the
 // pass closure, so it is dropped from S too (seen live 2026-10-12: it closed BCC for a Guardsman-only post).
 const HEADING_RE = /^(?:\S+ ){0,4}(?:ALERT|UPDATE):?$/;
@@ -72,12 +73,6 @@ const REASONS: readonly [RegExp, NonNullable<RoadStatus['reason']>][] = [
 const CLOSES_RE = /\bCLOS(E|ING)\b[^.\n]*?\bAT (\d{1,2}(:\d{2})?\s?(AM|PM))/;
 const ETO_RE = /\bETO\b[^:\n]*:\s*([^\n]+)/;
 const ETO_OPENING_RE = /\bESTIMATED (TIME OF )?OPENING( AT)?\s*([0-9: ]+(AM|PM))/;
-// 'PARKING IN ALTA IS NOW FULL', 'BRIGHTONRESORT PARKING LOT IS FULL'; never 'ALTA: FULL CLOSURE OF THE ROAD'.
-const PARK_RE = /\b(ALTA|SNOWBIRD|BRIGHTON|SOLITUDE)(?:RESORT)?\b(?=[^.\n]{0,60}\bFULL\b(?! (?:CANYON )?CLOSURE))/g;
-// UDOT's 2026 format: '❌ FULL: ALTA SKI AREA AND TOWN OF ALTA PARKING'.
-const PARK_REV_RE =
-  /\bFULL\b(?! (?:CANYON )?CLOSURE)[^.\n]{0,40}?\b(ALTA|SNOWBIRD|BRIGHTON|SOLITUDE)(?:RESORT)?\b(?=[^\n]*\b(?:PARKING|LOTS?)\b)/g;
-const RESORT_RE = /\b(ALTA|SNOWBIRD|BRIGHTON|SOLITUDE)(?:RESORT)?\b/g;
 const ADV_WORK_RE = /\b(CONSTRUCTION|BRIDGE REPLACEMENT|LANE CLOSURE)\b/;
 const ADV_END_RE = /\b(THROUGH|UNTIL|COMPLETE (IN )?(LATE )?(SPRING|SUMMER|[A-Z]{3,9} \d{1,2}))\b/;
 const ADV_DATE_RE =
@@ -85,19 +80,6 @@ const ADV_DATE_RE =
 const ROUTE_RE = /\b(I|SR|US)-?\s?(\d{1,3})\b/;
 const ADVISORY_DEFAULT_DAYS = 60;
 const EDIT_MIN = 10;
-
-const resorts = (ms: Iterable<RegExpMatchArray>): ResortId[] =>
-  [...ms].map((m) => (m[1] ?? '').toLowerCase() as ResortId);
-
-/** Resorts reported FULL in uppercased text ('PARKING IN ALTA IS NOW FULL', 'FULL: ALTA … PARKING'). */
-export const parkingIn = (upper: string): ResortId[] => [
-  ...new Set([...resorts(upper.matchAll(PARK_RE)), ...resorts(upper.matchAll(PARK_REV_RE))]),
-];
-
-/** Resorts named on a line that mentions parking ('SR-210: PARKING UPDATE FROM ALTA SKI AREA …'). */
-const parkingNews = (upper: string): ResortId[] => [
-  ...new Set(upper.split('\n').flatMap((l) => (/\bPARKING\b/.test(l) ? resorts(l.matchAll(RESORT_RE)) : []))),
-];
 
 /** content.rendered -> display text: img alt kept, block ends become newlines, tags stripped, entities decoded. */
 export function postText(html: string): string {
@@ -166,10 +148,14 @@ export function classifyPost(post: unknown, site: string): PostFacts | null {
   const text = postText(html);
   const U = text.toUpperCase();
   const all = sentences(text);
-  const guard = all.filter((s) => GUARDSMAN_RE.test(s.toUpperCase()));
-  const keep = all.filter(
-    (s) => !GUARDSMAN_RE.test(s.toUpperCase()) && !(guard.length && HEADING_RE.test(s.toUpperCase())),
-  );
+  const up = all.map((s) => s.toUpperCase());
+  const guard = all.filter((_, i) => passOnly(up[i] ?? ''));
+  // A post that names a pass and no corridor road anywhere is about the pass (wasatchback 11632: 'Traction Law is in
+  // effect for Empire Pass/Marsac Avenue (SR-224). Traction devices are required…'): no sentence bears state.
+  const aboutPass = guard.length > 0 && !up.some(namesRoad);
+  const keep = aboutPass
+    ? []
+    : all.filter((_, i) => !passOnly(up[i] ?? '') && !(guard.length && HEADING_RE.test(up[i] ?? '')));
   const S = keep.map((s) => s.toUpperCase()).join('\n');
 
   const lifted = TRACTION_LIFT_RE.test(S);
@@ -190,10 +176,9 @@ export function classifyPost(post: unknown, site: string): PostFacts | null {
   const eto = ETO_RE.exec(S)?.[1]?.trim() ?? ETO_OPENING_RE.exec(S)?.[3]?.replace(/\s+/g, '') ?? null;
 
   const siteDefs = (Object.keys(CORRIDORS) as Corridor[]).filter((c) => CORRIDORS[c].wpSite === site);
-  const corridors = siteDefs.filter((c) => CORRIDORS[c].postRe.test(guard.length ? S : U)); // 'Marsac (SR-224)'
+  const corridors = siteDefs.filter((c) => CORRIDORS[c].postRe.test(U));
   if (guard.length && state === null && siteDefs.includes('bcc') && !corridors.includes('bcc')) corridors.push('bcc');
   const parkingFull = parkingIn(S);
-  const news = parkingNews(S);
 
   return {
     id,
@@ -213,7 +198,7 @@ export function classifyPost(post: unknown, site: string): PostFacts | null {
     eto: eto ? eto.slice(0, 80) : null,
     reason: firstMatch(S, REASONS)?.[1] ?? null,
     parkingFull,
-    parkingNews: [...new Set([...parkingFull, ...news])],
+    parkingOpen: parkingOpenIn(S),
     guardsman: guard.length && state === null ? `Guardsman Pass: ${joinSentences(guard)}`.slice(0, 300) : null,
     advisory: isAdvisory
       ? {

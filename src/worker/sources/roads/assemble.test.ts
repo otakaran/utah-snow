@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { RoadStatus } from '../../../shared/types.ts';
-import parkingJson from '../fixtures/roads/20261206-parking.json?raw';
+import parkingJson from '../fixtures/roads/20261207-live.json?raw';
 import { roads } from '../roads.ts';
 import type { RoadsRaw } from './raw.ts';
 
-// The cottonwoodcanyons feed of 2026-12-06 (Traction Law lifted, Expect delays!, FULL: Alta, FULL: Brighton, the
-// 1:45 pm 'Parking update from Alta' that reopened it), replayed through the corridor assembly.
+// The cottonwoodcanyons feed of 2026-12-06 as captured on Dec 7 (Traction Law lifted, Expect delays!, FULL: Alta,
+// FULL: Brighton, the 1:45 pm 'Parking update from Alta' that reopened it), replayed through the corridor assembly.
 const CC = 'https://cottonwoodcanyons.udot.utah.gov';
 type Post = { id: number; date_gmt: string };
 const DEC6 = (JSON.parse(parkingJson) as { posts: Post[] }).posts;

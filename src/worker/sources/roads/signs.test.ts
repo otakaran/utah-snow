@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RoadStatus } from '../../../shared/types.ts';
 import liveJson from '../fixtures/roads/20261012-live.json?raw';
-import reissuedJson from '../fixtures/roads/20261207-reissued.json?raw';
+import reissuedJson from '../fixtures/roads/20261207-live.json?raw';
 import { roads } from '../roads.ts';
 import type { RoadsRaw } from './raw.ts';
 import { signSignal } from './signs.ts';
@@ -43,6 +43,14 @@ describe('roads signs: rows match their configured alias by UDOT name (ids re-is
     expect(bcc?.signs.map((s) => [s.id, s.travel, s.at])).toEqual([
       ['6019', [{ dest: 'BIG COTTONWOOD CANYON TOP', min: 22 }], '2026-12-07T07:03:00.000Z'],
     ]);
+  });
+
+  it('a short or partly failed full pull is not authoritative: signs it lacks are carried', () => {
+    const ids = (signs: unknown[]) => run(raw(signs), october)['roads:bcc']?.signs.map((s) => s.id);
+    const other = { DT_RowId: '6999', name: 'I-15 NB @ 600 N, SLC', message: 'DRIVE SAFE', lastUpdated: '' };
+    expect(ids([page(3, [SIGN_6587, other])])).toEqual(['6019', '6040', '2440']); // 2 of 3 rows
+    expect(ids([page(3, [SIGN_6587, other]), null])).toEqual(['6019', '6040', '2440']); // page 2 failed
+    expect(ids([page(2, [SIGN_6587, other])])).toEqual(['6019']); // complete: 6040 and 2440 are gone
   });
 
   it('a search-only tick keeps the previous views of the signs it did not return', () => {
