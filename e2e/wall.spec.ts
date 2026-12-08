@@ -155,44 +155,67 @@ test('a new X-Build on /api/snapshot reloads the wall exactly once', async ({ pa
   expect(loads).toBe(2);
 });
 
-// Review cams#10: two-line reasons were cut through the glyphs (45 px for two lines) or clipped to nothing before the
-// trip; the countdown repeated the preview band.
-test('pick reasons are one line each and drop whole; no countdown on a trip day', async ({ page }) => {
-  // Every row fresh at the pinned clock, as on a real trip day (the seed's rows are weeks old by then, and stale
-  // road chips crowd the column).
-  const fresh = (body: { forecast: Record<string, { data: unknown }> }) => {
-    const ok = new Date(Date.parse(DAY) - 5 * 60_000).toISOString();
-    const walk = (o: unknown): void => {
-      if (!o || typeof o !== 'object') return;
-      const m = o as Record<string, unknown>;
-      if ('okAt' in m && 'staleAfterMin' in m) Object.assign(m, { okAt: ok, fetchedAt: ok });
-      for (const v of Object.values(m)) walk(v);
+// Review cams#10: two-line reasons were cut through the glyphs or clipped to nothing; CI 2026-12-08: Linux WebKit's
+// wider text hid every reason. The first reason always shows (one line, else two, else shortened at a word with …),
+// any other whole on one line or not at all, never cut mid-word. "squeezed" stands in for a wider TV text on macOS.
+for (const squeezed of [false, true]) {
+  test(`pick reasons: the first always shows, none is cut (${squeezed ? 'squeezed' : 'as drawn'})`, async ({
+    page,
+  }) => {
+    // Every row fresh at the pinned clock, as on a real trip day (the seed's rows are weeks old by then).
+    const fresh = (body: { forecast: Record<string, { data: unknown }> }) => {
+      const ok = new Date(Date.parse(DAY) - 5 * 60_000).toISOString();
+      const walk = (o: unknown): void => {
+        if (!o || typeof o !== 'object') return;
+        const m = o as Record<string, unknown>;
+        if ('okAt' in m && 'staleAfterMin' in m) Object.assign(m, { okAt: ok, fetchedAt: ok });
+        for (const v of Object.values(m)) walk(v);
+      };
+      walk(body);
     };
-    walk(body);
-  };
-  await wallAt(page, DAY, { snapshot: fresh });
-  await page.goto('/#/wall?wx=0');
-  const why = page.getByTestId('wall-why');
-  await expect(why.locator('li').first()).toBeAttached();
-  // What the reader sees: the list as clipped by the pick block (overflow hidden), each reason whole or not at all.
-  const cut = await why.evaluate((ul) => {
-    const clip = (ul.closest('.wall-pick') as Element).getBoundingClientRect();
-    const box = ul.getBoundingClientRect();
-    const bottom = Math.min(box.bottom, clip.bottom);
-    const right = Math.min(box.right, clip.right);
-    const lis = [...ul.querySelectorAll('li')].filter((li) => {
-      const r = li.getBoundingClientRect();
-      return r.left < right - 1 && r.top < bottom - 1 && r.height > 0;
+    if (squeezed) {
+      await page.addInitScript(() =>
+        addEventListener('DOMContentLoaded', () => {
+          const style = document.createElement('style');
+          style.textContent = '.wall-why { letter-spacing: 0.8px; max-width: 150px; }';
+          document.head.append(style);
+        }),
+      );
+    }
+    await wallAt(page, DAY, { snapshot: fresh });
+    await page.goto('/#/wall?wx=0');
+    const why = page.getByTestId('wall-why');
+    await expect(why.locator('li').first()).toBeVisible();
+    await page.waitForTimeout(300); // the observer refits a frame after layout
+    const got = await why.evaluate((ul) => {
+      const clip = Math.min(
+        ul.getBoundingClientRect().bottom,
+        (ul.closest('.wall-pick') as Element).getBoundingClientRect().bottom,
+      );
+      const lis = [...ul.querySelectorAll('li')].filter((li) => !li.hidden);
+      const lineH = Number.parseFloat(getComputedStyle(ul).lineHeight);
+      const bad = lis.flatMap((li, i) => {
+        const shown = li.textContent ?? '';
+        const full = li.dataset.full ?? '';
+        const prefix = shown.endsWith('…') ? shown.slice(0, -1) : null;
+        const whole =
+          shown === full ||
+          (i === 0 && prefix !== null && full.startsWith(prefix) && /^[\s,;:·]/.test(full.slice(prefix.length)));
+        const fits =
+          i === 0 && li.classList.contains('is-wrap')
+            ? li.getBoundingClientRect().height <= 2 * lineH + 1
+            : li.scrollWidth <= li.clientWidth + 1;
+        const inside = i === 0 || li.getBoundingClientRect().bottom <= clip + 0.5;
+        return whole && fits && inside ? [] : [`${i}: ${shown}`];
+      });
+      return { shown: lis.length, firstShown: lis[0] === ul.querySelector('li'), bad };
     });
-    const cut = lis.filter(
-      (li) => li.getBoundingClientRect().bottom > bottom + 0.5 || li.scrollWidth > li.clientWidth + 1,
-    );
-    return { shown: lis.length, partial: cut.length };
+    expect(got.shown).toBeGreaterThanOrEqual(1);
+    expect(got.firstShown).toBe(true);
+    expect(got.bad).toEqual([]);
+    await expect(page.locator('.wall-side [data-testid="countdown"]')).toHaveCount(0); // a trip day: no countdown
   });
-  expect(cut.shown).toBeGreaterThanOrEqual(1);
-  expect(cut.partial).toBe(0);
-  await expect(page.locator('.wall-side [data-testid="countdown"]')).toHaveCount(0); // a trip day: no countdown
-});
+}
 
 test('no countdown beside the preview band before the trip', async ({ page }) => {
   await wallAt(page, '2026-12-20T19:00:00Z'); // a week before the trip: the crew pick is the preview

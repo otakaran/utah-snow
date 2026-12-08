@@ -1,18 +1,18 @@
 // The pick card's six ridge names on phones, the one set of ridge-name checks (reviews 2026-11-01, 2026-12-07/08):
 // below 460 px every second name sits a line lower (ridge.css), so names on one line are two columns apart. Every
 // name stays whole on one line, any two on one line keep 6 px plus 8 px of slack (Linux Chromium draws ~8 px wider
-// per pair than macOS, and CI runs Linux), and none runs past the ridge. At 320 px the check also runs with the
-// webfont blocked (the fallback face) and with +0.4 px letter-spacing. Measured 2026-12-08 (macOS Chromium and
-// WebKit), smallest same-line gap: 320 px 34 / 25 / 27 px (webfont / fallback / +0.4 px), 375 px 57 / 49 / 51,
-// 393 px 64 / 56 / 58; outer names 15-18 px inside the ridge. At 320 px the card heads keep one height.
+// per pair than macOS, and CI runs Linux), and none runs past the ridge. At 320 px the check also runs with +0.8 px
+// letter-spacing, the macOS stand-in for Linux's wider text (the Barlow webfont is self-hosted: a fallback face shows
+// for a flash at most, so it is not checked). Measured 2026-12-08 (macOS Chromium and WebKit), smallest same-line
+// gap with the webfont / +0.8 px: 320 px 41 / 28, 375 px 62 / 46, 393 px 66 / 53; outer names 8 px inside the ridge.
+// At 320 px the card heads keep one height.
 import { expect, pinTime, test } from './fixtures.ts';
 
 const AT = '2026-10-12T15:00:00Z'; // pre-season: the trip-start preview
 const SLACK = 8;
-type Mode = 'webfont' | 'fallback' | 'spaced';
+type Mode = 'webfont' | 'spaced';
 const CASES: [number, Mode][] = [
   [320, 'webfont'],
-  [320, 'fallback'],
   [320, 'spaced'],
   [375, 'webfont'],
   [393, 'webfont'],
@@ -20,19 +20,12 @@ const CASES: [number, Mode][] = [
 ];
 
 for (const [width, mode] of CASES) {
-  test(`ridge names at ${width} px (${mode}): whole, apart on a line, inside the ridge`, async ({
-    page,
-    allowErrors,
-  }) => {
+  test(`ridge names at ${width} px (${mode}): whole, apart on a line, inside the ridge`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await pinTime(page, AT);
-    if (mode === 'fallback') {
-      allowErrors.push(/Failed to load resource|ERR_FAILED|woff/); // the blocked font files
-      await page.route(/\.woff2?(\?|$)/, (r) => r.abort());
-    }
     await page.goto('/');
     await expect(page.getByTestId('pick-ridge')).toBeVisible();
-    if (mode === 'spaced') await page.addStyleTag({ content: '.ridge-name { letter-spacing: 0.4px !important; }' });
+    if (mode === 'spaced') await page.addStyleTag({ content: '.ridge-name { letter-spacing: 0.8px !important; }' });
     const got = await page.evaluate(async () => {
       await document.fonts.ready;
       const box = (document.querySelector('[data-testid="pick-ridge"]') as HTMLElement).getBoundingClientRect();
