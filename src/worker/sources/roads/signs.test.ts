@@ -85,7 +85,7 @@ describe('roads signs: rows match their configured alias by UDOT name (ids re-is
     const sign = {
       Id: 'ADX--99001',
       Name: '9400 S / SR-209 @ 1700 E, SND',
-      Messages: ['<MSG>BIG  COTTONWOOD<BR/>CANYON  TOP<BR/>29MIN</MSG>'],
+      Messages: ['BIG  COTTONWOOD\nCANYON  TOP\n29min'],
       LastUpdated: NOW / 1000 - 120,
     };
     r.signs = [[sign, { ...sign, Id: 'ADX--99002', Name: 'I-15 NB @ 600 N' }]];

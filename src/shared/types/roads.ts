@@ -52,3 +52,13 @@ export interface RoadStatus {
   parkingFull: ResortId[];
   crossChecks: { source: string; raw: string; state: RoadState }[];
 }
+
+/**
+ * source_state 'udot:roads' (written by the roads job, read by /api/health): how the run read UDOT and the newest
+ * `at` among the configured travel-time signs (the freshness canary).
+ */
+export interface UdotRoadsState {
+  mode: 'keyed' | 'keyless' | 'keyed-fallback'; // keyed-fallback: a keyed list failed and came from the keyless List
+  reason: string | null; // keyed-fallback only: '<endpoint> <why>' per list, e.g. 'messagesigns 400'
+  signsAt: string | null; // ISO
+}

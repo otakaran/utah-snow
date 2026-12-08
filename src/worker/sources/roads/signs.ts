@@ -1,5 +1,6 @@
-// UDOT message signs (spec §5.6 "Message signs", C.10). Pure. Keyless pages are message/message2/message3;
-// keyed Messages[] entries are '<MSG>LINE<BR/>LINE</MSG>'. Canyon times are keyed by text, never by page order.
+// UDOT message signs (spec §5.6 "Message signs", C.10). Pure. Keyless pages are message/message2/message3; keyed
+// Messages[] entries arrive in the same markup (udot-keyed.ts keyedPage). Canyon times are keyed by text, never by
+// page order.
 import { decodeEntities, stripHtml } from '../../../shared/num.ts';
 import type { Corridor, RoadStatus } from '../../../shared/types.ts';
 import { GUARDSMAN_RE } from './classify.ts';
@@ -7,7 +8,7 @@ import type { Signal } from './raw.ts';
 
 export type SignView = RoadStatus['signs'][number];
 export interface SignRow {
-  id: string; // keyless DT_RowId
+  id: string; // keyless DT_RowId, keyed 'ADX--' Id; the configured alias once parse.ts matched the name
   name: string;
   pages: string[]; // raw page markup
   at: string | null;
@@ -25,7 +26,6 @@ const LCC_RE = /LITTLE\s+COTTONWOOD|\bLCC\b/i;
 
 const pageLines = (page: string): string[] =>
   page
-    .replace(/<\/?MSG>/gi, '')
     .split(/<br\s*\/?>/i)
     .map((s) => decodeEntities(stripHtml(s)).replace(/\s+/g, ' ').trim())
     .filter(Boolean);
@@ -50,13 +50,6 @@ export function parsePage(page: string): { lines: string[]; travel: SignView['tr
   if (!travel.length) advisory.push(...header);
   return { lines, travel, advisory };
 }
-
-/** Keyed Messages[] entry -> pages (one per <MSG> block). */
-export const keyedPages = (entry: string): string[] =>
-  entry
-    .split(/<\/MSG>/i)
-    .map((s) => s.replace(/<MSG>/gi, '').trim())
-    .filter(Boolean);
 
 export function canyonOf(dest: string): 'lcc' | 'bcc' | null {
   if (BCC_RE.test(dest)) return 'bcc';

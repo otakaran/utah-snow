@@ -77,7 +77,8 @@ export const CORRIDORS = {
 } as const satisfies Record<Corridor, CorridorDef>;
 
 // UDOT name of each configured sign. The sign ids in CORRIDORS are aliases: the Oct 2026 DT_RowIds. UDOT re-issued
-// every sign id after Nov 5 (6019 became 6587) and keeps the names, so roads/parse.ts matches rows by name first.
+// every sign id after Nov 5 (6019 became 6587) and keeps the names, so roads/parse.ts matches rows by name first;
+// keyed api rows ('ADX--' Ids) match by name only.
 export const SIGN_NAMES = {
   '6019': '6200 S / SR-190 @ 3200 E, HDY',
   '6040': '9400 S / SR-209 @ 1700 E, SND',
@@ -96,17 +97,6 @@ export const SIGN_NAMES = {
   '6120': 'Legacy Pkwy / SR-67 NB @ 1100 N / MP 5.36, WBN',
   '6125': 'I-84 / Weber Canyon EB @ MP 86.68, SWE',
   '6093': 'I-84 / Weber Canyon WB @ Milepost 91.35, MN',
-} as const satisfies Record<string, string>;
-
-// Keyed API Ids for the keyless sign DT_RowIds, where known (C.10).
-export const SIGN_KEYED_IDS = {
-  '6019': 'ADX--73247',
-  '6040': 'ADX--73246',
-  '6014': 'ADX--71918',
-  '2440': 'ADX--71712',
-  '3687': 'ADX--71972',
-  '3688': 'ADX--71974',
-  '3707': 'ADX--73248',
 } as const satisfies Record<string, string>;
 
 // Targeted `search.value` queries on the keyless sign list (C.10).
