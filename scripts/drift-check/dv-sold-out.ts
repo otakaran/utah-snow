@@ -1,7 +1,8 @@
 // Deer Valley sold-out banner vs config/ikon.ts LIFT_RESERVATION['deer-valley'].soldOut (review parking#01). The
 // Ikon pass page's site alert reads "... Ikon Pass reservations are sold out for December 29-31, 2026. ...". The
 // spans the banner names must equal the config spans: a new sold-out date, or a banner gone while the config still
-// lists dates, is drift. The page sits behind Imperva, so a blocked runner only reports it unreachable.
+// lists dates, is drift. The page sits behind Imperva, so a blocked runner (an error, or a 200 script-only page
+// without the page's own text) only reports it unreachable.
 import { LIFT_RESERVATION } from '../../config/ikon.ts';
 import { monthNum } from '../../src/shared/time.ts';
 import { newSite, type SiteResult } from './diff.ts';
@@ -36,11 +37,18 @@ export function soldOutSpans(html: string): string[] {
   return out;
 }
 
+/** The real Ikon pass page names the pass in its text; an Imperva script-only 200 page does not. */
+const REAL_PAGE_RE = /Ikon Pass/i;
+
 export async function checkDvSoldOut(): Promise<SiteResult> {
   const r = newSite('Deer Valley Ikon sold-out banner', URL);
   const page = await get(URL);
   if (!page.ok) return pageFailed(r, 'the Ikon pass page', page);
   const live = soldOutSpans(page.text);
+  if (live.length === 0 && !REAL_PAGE_RE.test(page.text.replace(/<script[\s\S]*?<\/script>/gi, ''))) {
+    r.unreachable = `the Ikon pass page: HTTP ${page.status} without the page text (bot wall?)`;
+    return r;
+  }
   if (live.length === 0) r.notes.push('no "sold out for <dates>" banner on the page');
   r.checks.push({ what: 'sold-out date spans', expected: LIFT_RESERVATION['deer-valley'].soldOut, live });
   return r;
