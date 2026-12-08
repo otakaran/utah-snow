@@ -3,7 +3,7 @@ import { RESORT_CAMS, UDOT_CAMS } from '../../../../config/cams/index.ts';
 import { isoUtc as iso, MIN } from '../../../shared/time.ts';
 import type { CamDef } from '../../../shared/types.ts';
 import type { CamApiState } from '../../data/cams.ts';
-import { ageLabel, leadCam, shownCam, stillUrl, visibleCams } from './cam-view.ts';
+import { ageLabel, CAM_BY_ID, leadCam, shownCam, stakeEveryS, stillUrl, visibleCams } from './cam-view.ts';
 
 const NOW = Date.parse('2027-01-05T13:30:00Z');
 const LIVE = 'deer-valley-ontario-snowstake-live';
@@ -68,6 +68,27 @@ describe('ageLabel', () => {
     expect(ageLabel(peak, night, null, NOW - MIN, NOW)).toBe('4 h ago');
     const archived = state('alta-collins-stake', { asOf: iso(NOW - 6 * MIN) }); // no checkedAt: the frame's time
     expect(ageLabel(superior, archived, null, NOW - MIN, NOW)).toBe('6 min ago');
+  });
+
+  // 2026-12-07: Snowbird Little Cloud (HDRelay, offline, asOf null) captioned "just now" over a 7.5 h old frame.
+  it('an offline cam shows the age of its picture when known, else a dash, never its load time', () => {
+    const cloud = CAM_BY_ID.get('snowbird-little-cloud');
+    if (!cloud) throw new Error('fixture');
+    const url = 'https://b15.hdrelay.com/snapshot?t=1';
+    const offline = state(cloud.id, { status: 'offline', online: false });
+    expect(ageLabel(cloud, offline, url, NOW, NOW)).toBe('—');
+    const known = state(cloud.id, { status: 'offline', online: false, asOf: iso(NOW - 450 * MIN) });
+    expect(ageLabel(cloud, known, url, NOW, NOW)).toBe('7 h ago');
+  });
+});
+
+// 2026-12-07: in data saver the 458 KB Alta stake still was downloaded again every 2 min.
+describe('stakeEveryS', () => {
+  it('refreshes the stake row every 10 min in data saver, else at the cam cadence', () => {
+    const alta = CAM_BY_ID.get('alta-collins-stake');
+    if (!alta) throw new Error('fixture');
+    expect(stakeEveryS(alta, true)).toBe(600);
+    expect(stakeEveryS(alta, false)).toBe(alta.refreshS);
   });
 });
 

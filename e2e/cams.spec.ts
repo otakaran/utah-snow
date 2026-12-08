@@ -3,6 +3,7 @@
 // picture-less tile whose tap says so, message signs are captioned, every resort section leads with a stake hero
 // tile, and the jump buttons and resort links go where they say.
 import { expect, test } from './fixtures.ts';
+import { patchCams } from './wall-at.ts';
 
 const RESORTS = ['alta', 'snowbird', 'brighton', 'solitude', 'deer-valley', 'snowbasin'] as const;
 const DV_LIVE = 'deer-valley-ontario-snowstake-live';
@@ -79,4 +80,20 @@ test('jump bars scroll to their section; resort chips link to the other resorts'
   await page.getByTestId('jumpbar').getByRole('link', { name: 'Snowbird' }).click();
   await expect(page).toHaveURL(/#\/resort\/snowbird$/);
   await expect(page.getByTestId('head')).toContainText('Snowbird');
+});
+
+// 2026-12-07: open resorts read "1 off-season" (a seasonal YouTube slot not streaming), and the resort page counted
+// every registry cam ("8 cams" over 6 tiles).
+test('cam counts are the tiles shown, and a seasonal slot reads "not streaming"', async ({ page }) => {
+  await patchCams(page, (c) => (c.id === 'brighton-great-western' ? { ...c, status: 'seasonal-off', live: null } : c));
+  await page.goto('/#/cams');
+  const sub = page.getByTestId('cams-brighton').locator('.sec-sub');
+  await expect(sub).toContainText(/\d+ not streaming/);
+  await expect(sub).not.toContainText('off-season');
+
+  await page.goto('/#/resort/brighton');
+  const cams = page.getByTestId('cams');
+  await expect(cams.getByTestId('cam-tile').first()).toBeVisible();
+  const n = Number((await cams.locator('.sec-sub').textContent())?.match(/^(\d+) cams/)?.[1]);
+  await expect(cams.getByTestId('cam-tile')).toHaveCount(n);
 });

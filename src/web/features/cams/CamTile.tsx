@@ -200,7 +200,7 @@ function Tile(p: CamTileProps & { def: CamDef }) {
           ) : mode.m === 'scrub' ? (
             <Scrubber camId={def.id} title={title} />
           ) : (
-            <Zoom def={shown} src={mode.m === 'zoom' ? mode.src : null} title={title} />
+            <Zoom def={shown} src={mode.m === 'zoom' ? mode.src : null} title={title} age={age} />
           )}
         </Lightbox>
       ) : null}

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { framesUrl, isFramesBody, keyMove, lookahead, markerSpot, scrubStep, stepIndex } from './scrubber.ts';
+import {
+  frameGapMin,
+  framesUrl,
+  isFramesBody,
+  keyMove,
+  lookahead,
+  markerSpot,
+  scrubStep,
+  stepIndex,
+} from './scrubber.ts';
 
 const none: ReadonlySet<number> = new Set();
 
@@ -37,6 +46,23 @@ describe('scrubber helpers', () => {
     expect(markerSpot(frames, 60 * 60_000)).toEqual({ i: 3, pct: 100 });
     expect(markerSpot(frames, 61 * 60_000)).toBeNull();
     expect(markerSpot([], 0)).toBeNull();
+  });
+
+  // 2026-12-07: Alta's 4:00 "Cleared" snapped to the 3:58 frame, the same dot and board as "Before clear".
+  it('a clear marker takes the first frame at or after its time; the others stay nearest', () => {
+    const frames = [{ t: Date.UTC(2027, 0, 5, 10, 58) }, { t: Date.UTC(2027, 0, 5, 11, 3) }];
+    const four = Date.UTC(2027, 0, 5, 11, 0);
+    expect(markerSpot(frames, four, 'clear')?.i).toBe(1);
+    expect(markerSpot(frames, four, 'pre-clear')?.i).toBe(0);
+  });
+
+  // 2026-12-07: "every 5 min" over a list whose frames were 10 min apart (Snowbird) or hourly (Snowbasin).
+  it('frameGapMin is the median spacing of the frames, null under two frames', () => {
+    const at = (mins: number[]) => mins.map((m) => ({ t: m * 60_000 }));
+    expect(frameGapMin(at([0, 10, 20, 30]))).toBe(10);
+    expect(frameGapMin(at([0, 60, 120]))).toBe(60);
+    expect(frameGapMin(at([0, 15, 30, 135]))).toBe(15); // one long gap does not move it
+    expect(frameGapMin(at([0]))).toBeNull();
   });
 
   it('isFramesBody accepts the wire shape and rejects anything else', () => {

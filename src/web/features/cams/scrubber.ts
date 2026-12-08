@@ -71,11 +71,32 @@ export function nearestIndex(frames: readonly { t: number }[], t: number): numbe
   return best;
 }
 
-/** Where a marker sits: the nearest frame (the slider is index-based) and its place on the track in percent. */
-export function markerSpot(frames: readonly { t: number }[], t: number): { i: number; pct: number } | null {
+/**
+ * Where a marker sits: the nearest frame (the slider is index-based) and its place on the track in percent. A 'clear'
+ * marker takes the first frame at or after its time instead: the nearest one is often the last frame before Alta
+ * cleared the board, so "Cleared" opened the uncleared board on the same frame as "Before clear".
+ */
+export function markerSpot(
+  frames: readonly { t: number }[],
+  t: number,
+  kind?: string,
+): { i: number; pct: number } | null {
   const first = frames[0]?.t;
   const last = frames.at(-1)?.t;
   if (first === undefined || last === undefined || t < first || t > last) return null;
-  const i = nearestIndex(frames, t);
+  const i = kind === 'clear' ? frames.findIndex((f) => f.t >= t) : nearestIndex(frames, t);
   return { i, pct: frames.length > 1 ? (i / (frames.length - 1)) * 100 : 100 };
+}
+
+/** The median gap between consecutive frames in whole minutes (the real spacing, not the requested step); null < 2. */
+export function frameGapMin(frames: readonly { t: number }[]): number | null {
+  if (frames.length < 2) return null;
+  const gaps = frames
+    .slice(1)
+    .map((f, i) => f.t - (frames[i] as { t: number }).t)
+    .sort((a, b) => a - b);
+  const mid = gaps.length / 2;
+  const median =
+    gaps.length % 2 ? (gaps[Math.floor(mid)] as number) : ((gaps[mid - 1] as number) + (gaps[mid] as number)) / 2;
+  return Math.round(median / 60_000);
 }

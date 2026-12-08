@@ -111,9 +111,10 @@ export function LivePlayer({ source, camId, title, poster, unlimited, rewind, on
 
 /**
  * The enlarged still in the Lightbox, with the provider credit and a link to its page. A cam without a picture (an
- * offline YouTube stream) says so, so the box is never just a credit line.
+ * offline YouTube stream) says so, so the box is never just a credit line. The tile's age rides on the credit line.
  */
-export function Zoom({ def, src, title }: { def: CamDef; src: string | null; title: string }) {
+export function Zoom({ def, src, title, age }: { def: CamDef; src: string | null; title: string; age: string }) {
+  const known = src && age && age !== '—' && age !== 'loading…' ? age : null;
   return (
     <div class="cam-zoom">
       {src ? (
@@ -122,7 +123,7 @@ export function Zoom({ def, src, title }: { def: CamDef; src: string | null; tit
         <p class="cam-zoom-none">{NOTE.noPicture}</p>
       )}
       <p class="cam-credit">
-        © {def.credit} ·{' '}
+        {known ? <span class="cam-zoom-age">{known} · </span> : null}© {def.credit} ·{' '}
         <a href={def.pageUrl} target="_blank" rel="noreferrer">
           Source page
         </a>

@@ -57,6 +57,13 @@
   cursor: pointer;
 }
 
+/* a 44 px wide tap area around the 12 px dot, growing upwards only so it never takes a drag from the slider */
+.scrub-mark::before {
+  content: "";
+  position: absolute;
+  inset: -16px -16px 0;
+}
+
 .scrub-clear {
   background: var(--ok);
 }
@@ -84,6 +91,25 @@
   color: var(--text);
   font: 800 var(--fs-body) / 1.2 var(--font-display);
   letter-spacing: 0.04em;
+}
+
+/* the marker the slider rests on, named beside the time in its dot's color */
+.scrub-here {
+  font: 800 var(--fs-caption) / 1.2 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.scrub-here-clear {
+  color: var(--ok);
+}
+
+.scrub-here-pre-clear {
+  color: var(--warn);
+}
+
+.scrub-here-last-snow {
+  color: var(--snow);
 }
 
 .scrub-mp4 {

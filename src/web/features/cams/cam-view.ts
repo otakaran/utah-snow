@@ -138,12 +138,21 @@ export function ageLabel(
   const asOf = isoToMs(state?.asOf);
   const passed = (state?.status === 'ok' || state?.status === 'live') && freshAtCheck(state.asOf, state.checkedAt);
   if (asOf !== null && !passed) return ageText((nowMs - asOf) / 60_000);
+  // An offline cam with no known asOf: the picture the browser just loaded can be hours old (HDRelay's /snapshot
+  // keeps the last frame), so its load time would say "just now".
+  if (asOf === null && (state?.online === false || state?.status === 'offline')) return DASH;
   if (stillUrl(def, state, 'card', nowMs) === null) return DASH; // no picture to date
   if (loadedAt === null) return failed ? DASH : 'loading…'; // a first picture that failed has no age to wait for
   const cadence = KINDS[def.kind].cadenceMin(def, url ?? '');
   const min = (nowMs - loadedAt) / 60_000 + cadence;
   return cadence > 0 ? `≤ ${ageText(Math.max(1, min))}` : ageText(min);
 }
+
+/** Data saver's stake-row refresh (s): Alta's stake is a 458 KB still with no smaller size, so only its cadence saves. */
+export const SAVER_STAKE_S = 600;
+
+/** Seconds between a stake-row tile's refreshes: every 10 min in data saver, else the cam's own refreshS. */
+export const stakeEveryS = (def: CamDef, saver: boolean): number => (saver ? SAVER_STAKE_S : def.refreshS);
 
 /** 'Alta' for resort cams, null for road cams (their names already say where they are). */
 export const resortName = (def: CamDef): string | null => (def.resort ? RESORTS[def.resort].name : null);

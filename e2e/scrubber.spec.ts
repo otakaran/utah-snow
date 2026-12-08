@@ -50,4 +50,49 @@ test('a stake tile opens its timelapse; the scrubber lists every frame and ← m
   await expect(scrubber).toHaveAttribute('data-index', '0');
   await page.keyboard.press('ArrowRight');
   await expect(scrubber).toHaveAttribute('data-index', '1');
+  await expect(scrubber.getByText('every 15 min')).toBeVisible(); // the frames' real spacing, whatever the step
 });
+
+// 2026-12-07: a slow frame (Roundshot's pre-sunrise 404s take 10 s) kept the previous picture under the new time.
+test('a frame that is still loading never shows the previous frame under its time', async ({ page }) => {
+  await page.route(
+    (url) => url.pathname === '/api/cams',
+    async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as { cams: { id: string; timelapse: unknown }[] };
+      for (const c of body.cams) if (c.id === CAM) c.timelapse = { provider: 'hdrelay', available: true };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    },
+  );
+  await page.route(
+    (url) => /^\/api\/stake\/[^/]+\/frames$/.test(url.pathname),
+    (route) => route.fulfill({ json: { camId: CAM, provider: 'hdrelay', frames: FRAMES, markers: [] } }),
+  );
+  const slow = FRAMES[N - 2]?.thumb ?? '';
+  await page.route(
+    (url) => url.href === slow,
+    async (route) => {
+      await new Promise((r) => setTimeout(r, 5000));
+      await route.fulfill({ contentType: 'image/gif', body: GIF });
+    },
+  );
+  await page.goto('/');
+  await page
+    .getByTestId('stakes')
+    .locator(`[data-cam="${CAM}"]`)
+    .getByRole('button', { name: /^Timelapse/ })
+    .click();
+  const scrubber = page.getByTestId('cam-lightbox').getByTestId('scrubber');
+  const img = scrubber.locator('.scrub-img');
+  await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await img.evaluate((el) => {
+    el.dataset.prev = '1';
+  });
+  await scrubber.getByRole('slider', { name: 'Timelapse frame' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(scrubber).toHaveAttribute('data-index', String(N - 2));
+  await expect(scrubber.locator('.scrub-img[data-prev]')).toHaveCount(0);
+  expect(await img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(0);
+});
+
+const GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64');
