@@ -115,7 +115,7 @@ function RoadCams({ corridor, cams }: { corridor: Corridor; cams: (c: Corridor) 
 export function RoadRow({ corridor: c, block, now, units, cams }: Props) {
   const r = roadData(block);
   const v = roadView(block, now);
-  const mins = travelMin(c, r?.signs);
+  const mins = travelMin(c, r?.signs, now);
   const name = CORRIDOR_NAME[c];
   return (
     <li

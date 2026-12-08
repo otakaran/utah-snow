@@ -1,6 +1,7 @@
 // Keyed UDOT developer API (spec §5.4, Appendix B udot-api): api/v2/get/{endpoint}?key=…&format=json, 10 calls/60 s.
 // Field names follow the documented schema (research 2026-10-12); no keyed payload has been captured yet, so the
-// readers accept number-or-string values. Sign Ids ('ADX--…') map to keyless DT_RowIds via SIGN_KEYED_IDS.
+// readers accept number-or-string values. Signs match their alias by Name in parse.ts, else their 'ADX--…' Id
+// through SIGN_KEYED_IDS.
 import { SIGN_KEYED_IDS } from '../../../../config/roads.ts';
 import { obj } from '../../../shared/json.ts';
 import { num, range, text } from '../../../shared/num.ts';
@@ -60,10 +61,9 @@ export function passKeyed(o: Record<string, unknown>): PassRow {
   };
 }
 
-/** Null for signs whose 'ADX--' Id has no keyless DT_RowId in SIGN_KEYED_IDS (they are skipped in keyed mode). */
-export function signKeyed(o: Record<string, unknown>): SignRow | null {
-  const id = KEYLESS_SIGN.get(str(o.Id));
-  if (!id) return null;
+/** id = the alias SIGN_KEYED_IDS gives the 'ADX--' Id, else the Id itself (parse.ts then matches by Name only). */
+export function signKeyed(o: Record<string, unknown>): SignRow {
+  const id = KEYLESS_SIGN.get(str(o.Id)) ?? str(o.Id);
   const msgs = Array.isArray(o.Messages) ? o.Messages.map(str) : [];
   return { id, name: str(o.Name), pages: msgs.flatMap(keyedPages), at: unixIso(o.LastUpdated) };
 }

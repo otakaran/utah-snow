@@ -1,5 +1,6 @@
 // UDOT WordPress post -> facts (spec §5.6). Pure. Rules run on S, the uppercased non-Guardsman sentences;
-// corridor and advisory tests run on U, the whole uppercased text. The WP title is a timestamp and is ignored.
+// advisory tests run on U, the whole uppercased text, and corridor tests too unless the post has Guardsman sentences.
+// 'Guardsman' covers both seasonal roads over the ridge: Guardsman Pass (SR-190) and Empire Pass / Marsac (SR-224). The WP title is a timestamp and is ignored.
 // O4: the winter wording is unverified, so every result keeps the raw text for display.
 import { CORRIDORS } from '../../../../config/roads.ts';
 import { obj } from '../../../shared/json.ts';
@@ -43,12 +44,12 @@ export interface PostFacts {
 }
 
 const SPLIT_RE = /(?<=[.!?])\s+|(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{203C}\u{2049}]|\u{FE0F})+|\n/u;
-export const GUARDSMAN_RE = /\bGUARDSMAN\b/;
+export const GUARDSMAN_RE = /\bGUARDSMAN\b|\bEMPIRE PASS\b|\bMARSAC\b/;
 // Extension of §5.6 step 4: a bare heading ('🚧Road Closure Alert🚧') in a post with Guardsman sentences announces the
 // pass closure, so it is dropped from S too (seen live 2026-10-12: it closed BCC for a Guardsman-only post).
 const HEADING_RE = /^(?:\S+ ){0,4}(?:ALERT|UPDATE):?$/;
-const TRACTION_RE = /\b(TRACTION (DEVICES|LAW)|CHAINS|4X4|4WD|3PMSF|M\+S)\b/;
-const REQUIRED_RE = /\b(REQUIRED|IN EFFECT)\b/;
+export const TRACTION_RE = /\b(TRACTION (DEVICES|LAW)|CHAINS|4X4|4WD|3PMSF|M\+S)\b/;
+export const REQUIRED_RE = /\b(REQUIRED|IN EFFECT)\b/;
 const DELAY_RE = /\b(DELAYS?|STOPPED TRAFFIC|SLIDE[- ]?OFFS?|CRASH)\b/;
 // O4 extension (not in §5.6): 'Traction Law LIFTED' / 'Interlodge lifted' is an open post, checked before rule 1.
 const LIFT_RE = /\b(INTERLODGE|TRACTION LAW|RESTRICTIONS?|CLOSURE)\b[^.\n]{0,40}\b(LIFTED|HAS ENDED)\b/;
@@ -175,7 +176,7 @@ export function classifyPost(post: unknown, site: string): PostFacts | null {
   const eto = ETO_RE.exec(S)?.[1]?.trim() ?? ETO_OPENING_RE.exec(S)?.[3]?.replace(/\s+/g, '') ?? null;
 
   const siteDefs = (Object.keys(CORRIDORS) as Corridor[]).filter((c) => CORRIDORS[c].wpSite === site);
-  const corridors = siteDefs.filter((c) => CORRIDORS[c].postRe.test(U));
+  const corridors = siteDefs.filter((c) => CORRIDORS[c].postRe.test(guard.length ? S : U)); // 'Marsac (SR-224)'
   if (guard.length && state === null && siteDefs.includes('bcc') && !corridors.includes('bcc')) corridors.push('bcc');
   const parkingFull = parkingIn(S);
 

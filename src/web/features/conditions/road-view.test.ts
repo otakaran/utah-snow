@@ -65,9 +65,15 @@ describe('travelMin', () => {
   ] as unknown as RoadStatus['signs'];
 
   it('takes the first sign that times the resort end of the corridor', () => {
-    expect(travelMin('parleys', signs)).toBe(14);
-    expect(travelMin('lcc', signs)).toBeNull();
-    expect(travelMin('bcc', null)).toBeNull();
+    expect(travelMin('parleys', signs, NOW)).toBe(14);
+    expect(travelMin('lcc', signs, NOW)).toBeNull();
+    expect(travelMin('bcc', null, NOW)).toBeNull();
+  });
+
+  it('skips a frozen sign: its `at` is over 3 h old', () => {
+    const at = (iso: string) => [{ travel: [{ dest: 'TIME TO PARK CITY', min: 14 }], at: iso }] as RoadStatus['signs'];
+    expect(travelMin('parleys', at('2026-10-19T06:00:00Z'), NOW)).toBeNull();
+    expect(travelMin('parleys', at('2026-12-28T12:00:00Z'), NOW)).toBe(14);
   });
 });
 

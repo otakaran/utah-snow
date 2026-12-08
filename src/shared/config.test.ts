@@ -114,6 +114,12 @@ describe('roads', () => {
     expect(CORRIDORS.parleys.signs.travel).toContain(bases.SIGN_RULE['deer-valley']);
     for (const b of bases.SIGN_BASELINES) expect(CORRIDORS[b.corridor].signs.travel).toContain(b.sign);
   });
+
+  it('every configured sign has one UDOT name (parse matches re-issued ids by name)', () => {
+    const ids = new Set(Object.values(CORRIDORS).flatMap((c) => [...c.signs.travel, ...c.signs.advisory]));
+    expect(new Set(Object.keys(roads.SIGN_NAMES))).toEqual(ids);
+    expect(new Set(Object.values(roads.SIGN_NAMES)).size).toBe(ids.size);
+  });
 });
 
 describe('strategy', () => {

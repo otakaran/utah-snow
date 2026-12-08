@@ -15,6 +15,7 @@ import {
 import { RESORT_IDS, RESORTS } from '../../config/resorts.ts';
 import { WASATCH_BACK_LON } from '../../config/roads.ts';
 import { usable } from './freshness.ts';
+import { HOUR, isoToMs } from './time.ts';
 import type { Corridor, DriveLeg, ResortId, Snapshot } from './types.ts';
 
 export interface Point {
@@ -151,16 +152,28 @@ export function destMatches(signDest: string, baselineDest: string): boolean {
   return words(baselineDest).every((w) => have.has(w));
 }
 
-/** Minutes the live sign adds over its baseline; null without a sign, a usable road row or a matching line. */
+const SIGN_FROZEN_MS = 3 * HOUR;
+/**
+ * A travel sign restamps every few minutes, so a sign whose `at` is over 3 h old is frozen (a carried row, or UDOT
+ * re-issued its id). No `at` says nothing, so it counts as current.
+ */
+export function signCurrent(at: string | null | undefined, nowMs: number): boolean {
+  const ms = isoToMs(at);
+  return ms === null || nowMs - ms <= SIGN_FROZEN_MS;
+}
+
+/** Minutes the live sign adds over its baseline; null without a current sign, a usable road row or a matching line. */
 export function liveDelayMin(snap: Snapshot | null, resort: ResortId, base: Point, nowMs: number): number | null {
   const sign = signFor(resort, base);
   const corridor = RESORTS[resort].corridor;
   const row = SIGN_BASELINES.find((s) => s.sign === sign && s.corridor === corridor);
   const block = row ? snap?.roads?.[row.corridor] : undefined;
   if (!row || !block?.data || !block.meta || !usable(block.meta, nowMs)) return null;
-  const t = block.data.signs
-    ?.find((s) => s.id === row.sign)
-    ?.travel?.find((x) => typeof x.dest === 'string' && destMatches(x.dest, row.dest));
+  const view = block.data.signs?.find((s) => s.id === row.sign);
+  const t =
+    view && signCurrent(view.at, nowMs)
+      ? view.travel?.find((x) => typeof x.dest === 'string' && destMatches(x.dest, row.dest))
+      : undefined;
   return t && Number.isFinite(t.min) ? Math.max(0, Math.round(t.min - row.min)) : null;
 }
 

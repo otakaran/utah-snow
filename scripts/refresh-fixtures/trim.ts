@@ -1,7 +1,7 @@
 // Per-folder trims for payloads over 30 KB: keep the fields each parse() reads, drop rows it never looks at, cap
 // long arrays. Folders not listed are written as fetched. Trims get a private copy, so they may mutate it.
 // refresh-fixtures re-parses every written file and reports where its output differs from the full payload's.
-import { CORRIDORS } from '../../config/roads.ts';
+import { CORRIDORS, SIGN_NAMES } from '../../config/roads.ts';
 import { arr, isObj, type Obj, obj } from '../../src/shared/json.ts';
 import { TRAFFIC_TERMS } from '../../src/worker/sources/roads/fetch.ts';
 import { normRoute } from '../../src/worker/sources/roads/udot-list.ts';
@@ -127,6 +127,7 @@ const PASSES = new Set<unknown>(
   defs.flatMap((d) => d.passes.flatMap((p) => [p.name, p.rowId, String(p.rowId), p.apiId, String(p.apiId)])),
 );
 const SIGNS = new Set<unknown>(defs.flatMap((d) => [...d.signs.travel, ...d.signs.advisory]));
+const SIGN_NAME_SET = new Set<unknown>(Object.values(SIGN_NAMES)); // UDOT re-issues sign ids; parse matches by name
 const ROUTES = new Set<unknown>(TRAFFIC_TERMS.map(normRoute));
 
 /** Keyless list pages with only the rows parse() looks up, and only the fields it reads (null = no call). */
@@ -176,7 +177,7 @@ export const TRIM: Readonly<Record<string, (raw: unknown) => unknown>> = {
       ...r,
       conditions: listRows(r.conditions, (o) => ROADWAYS.has(o.roadway)),
       passes: listRows(r.passes, (o) => PASSES.has(o.name) || PASSES.has(o.DT_RowId) || PASSES.has(o.mountainPassId)),
-      signs: listRows(r.signs, (o) => SIGNS.has(o.DT_RowId)),
+      signs: listRows(r.signs, (o) => SIGNS.has(o.DT_RowId) || SIGN_NAME_SET.has(o.name)),
       traffic: listRows(r.traffic, (o) => ROUTES.has(normRoute(String(o.roadwayName ?? '')))), // corridor routes
     };
   },

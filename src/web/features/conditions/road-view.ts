@@ -3,6 +3,7 @@
 // chips. No DOM, no signals.
 import { RESORT_IDS, RESORTS } from '../../../../config/resorts.ts';
 import { ageMin, badge } from '../../../shared/freshness.ts';
+import { signCurrent } from '../../../shared/geo.ts';
 import type { Block, Corridor, RoadStatus } from '../../../shared/types.ts';
 import { clockRel } from '../../lib/format.ts';
 import { ROAD_STATUS, type StatusWord } from '../../ui/status.ts';
@@ -58,9 +59,10 @@ export function roadView(block: Block<RoadStatus> | null | undefined, nowMs: num
   return { chip: stateChip(r, nowMs), stale, ageMin: age };
 }
 
-/** Travel minutes to the resort end of the corridor from the first UDOT sign that shows them; null if none. */
-export function travelMin(c: Corridor, signs: RoadStatus['signs'] | null | undefined): number | null {
+/** Travel minutes to the resort end of the corridor from the first current UDOT sign that shows them; else null. */
+export function travelMin(c: Corridor, signs: RoadStatus['signs'] | null | undefined, nowMs: number): number | null {
   for (const s of signs ?? []) {
+    if (!signCurrent(s.at, nowMs)) continue;
     for (const t of s.travel) {
       if (Number.isFinite(t.min) && TRAVEL_RE[c].test(t.dest.toUpperCase())) return t.min;
     }

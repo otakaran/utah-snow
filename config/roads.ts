@@ -12,7 +12,7 @@ export interface CorridorDef {
   postRe: RegExp; // run on UPPERCASED post text
   roadways: readonly string[]; // UDOT RoadConditions `roadway`
   passes: readonly MountainPass[]; // first = the RoadStatus.pass
-  signs: { travel: readonly string[]; advisory: readonly string[] }; // keyless DT_RowIds
+  signs: { travel: readonly string[]; advisory: readonly string[] }; // aliases: keys of SIGN_NAMES
   vmsCams?: readonly string[];
   crossChecks: readonly string[]; // resort feeds that hint at road state (parsed in the resort adapters)
   briefingCams: readonly [string, string, string];
@@ -75,6 +75,28 @@ export const CORRIDORS = {
     briefingCams: ['udot-171492', 'udot-172087', 'udot-172091'],
   },
 } as const satisfies Record<Corridor, CorridorDef>;
+
+// UDOT name of each configured sign. The sign ids in CORRIDORS are aliases: the Oct 2026 DT_RowIds. UDOT re-issued
+// every sign id after Nov 5 (6019 became 6587) and keeps the names, so roads/parse.ts matches rows by name first.
+export const SIGN_NAMES = {
+  '6019': '6200 S / SR-190 @ 3200 E, HDY',
+  '6040': '9400 S / SR-209 @ 1700 E, SND',
+  '3687': 'Little Cottonwood Canyon Rd / SR-210 EB @ Little Cottonwood Rd / SR-209, SL',
+  '3688': 'Little Cottonwood Rd / 3335 E / SR-209 EB @ Old Wasatch Blvd / 9710 S, SL',
+  '3707': 'Wasatch Blvd / 3650 E / SR-210 @ 7700 S, CWH',
+  '2440': 'Big Cottonwood Canyon Rd / SR-190 EB @ Mouth of Big Cottonwood Canyon, CWH',
+  '6014': "I-80 EB @ Mouth of Parley's Canyon / MP 128.87, SL",
+  '6036': 'I-215 E NB @ 3100 S / MP 1.62, MCK',
+  '6075': 'I-80 EB @ 1900 E / MP 126, SLC',
+  '5991': 'I-80 EB @ Jeremy Ranch / MP 142.61, SU',
+  '6032': "I-80 WB @ Mouth of Parley's Canyon / MP 129.64, SL",
+  '3395': 'Deer Valley Dr / SR-224 NB @ Milepost 5.38, PKC',
+  '3685': 'Deer Valley Dr / SR-224 SB @ Milepost 5.27, PKC',
+  '6060': 'US-89 NB @ 1700 N / MP 402.6, LTN',
+  '6120': 'Legacy Pkwy / SR-67 NB @ 1100 N / MP 5.36, WBN',
+  '6125': 'I-84 / Weber Canyon EB @ MP 86.68, SWE',
+  '6093': 'I-84 / Weber Canyon WB @ Milepost 91.35, MN',
+} as const satisfies Record<string, string>;
 
 // Keyed API Ids for the keyless sign DT_RowIds, where known (C.10).
 export const SIGN_KEYED_IDS = {

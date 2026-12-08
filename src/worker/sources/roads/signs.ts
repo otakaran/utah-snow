@@ -2,6 +2,7 @@
 // keyed Messages[] entries are '<MSG>LINE<BR/>LINE</MSG>'. Canyon times are keyed by text, never by page order.
 import { decodeEntities, stripHtml } from '../../../shared/num.ts';
 import type { Corridor, RoadStatus } from '../../../shared/types.ts';
+import { GUARDSMAN_RE } from './classify.ts';
 import type { Signal } from './raw.ts';
 
 export type SignView = RoadStatus['signs'][number];
@@ -86,7 +87,8 @@ export function signView(row: SignRow, corridor: Corridor): SignView {
 
 /**
  * Sign advisory text -> crossCheck signal (interlodge, closed, traction, delays, or recorded only).
- * Text that names the other canyon is skipped on lcc/bcc.
+ * Text that names the other canyon is skipped on lcc/bcc. A seasonal pass (Guardsman, Empire Pass / Marsac) is
+ * the road ahead, never the corridor: sign 6633 on Deer Valley Dr reads 'TRACTION DEVICES REQ / EMPIRE PASS'.
  */
 export function signSignal(view: SignView, corridor: Corridor): Signal | null {
   const t = view.advisory;
@@ -94,6 +96,7 @@ export function signSignal(view: SignView, corridor: Corridor): Signal | null {
   const canyon = canyonOf(t);
   if (canyon && (corridor === 'lcc' || corridor === 'bcc') && canyon !== corridor) return null;
   const source = `UDOT sign ${view.id}`;
+  if (GUARDSMAN_RE.test(t.toUpperCase())) return { source, raw: t, state: 'unknown' };
   if (/INTERLODGE/i.test(t)) return { source, raw: t, state: 'interlodge' };
   if (SIGN_CLOSED_RE.test(t)) return { source, raw: t, state: 'closed' };
   if (SIGN_TRACTION_RE.test(t)) return { source, raw: t, state: 'traction' };

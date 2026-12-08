@@ -146,10 +146,13 @@ describe('roads: in-season Wayback feeds', () => {
     expect(rows['roads:lcc']?.latestPost?.id).toBe(posts(inseason1205)[0]?.id);
   });
 
-  it('2026-01-04 Wasatch Back: SR-224 traction law alert -> Parleys traction, gone 12 h later', () => {
+  it('2026-01-04 Wasatch Back: Empire Pass traction stays off Parleys; on I-80 it is traction, gone 12 h later', () => {
     const list = posts(inseason0105);
     const evening = run(wpOnly({ [WB]: upTo(list, '2026-01-05T00:30:00Z') }), '2026-01-05T00:30:00Z');
-    expect([evening['roads:parleys']?.state, evening['roads:parleys']?.tractionLaw]).toEqual(['traction', true]);
+    expect([evening['roads:parleys']?.state, evening['roads:parleys']?.tractionLaw]).toEqual(['open', false]);
+    const i80 = JSON.parse(JSON.stringify(list).replaceAll('Empire Pass/Marsac Ave', 'I-80 Parleys Canyon')) as Post[];
+    const moved = run(wpOnly({ [WB]: upTo(i80, '2026-01-05T00:30:00Z') }), '2026-01-05T00:30:00Z')['roads:parleys'];
+    expect([moved?.state, moved?.tractionLaw]).toEqual(['traction', true]);
     const morning = run(wpOnly({ [WB]: list }), '2026-01-05T14:40:00Z')['roads:parleys'];
     expect([morning?.state, morning?.headline]).toEqual(['open', '']);
   });
