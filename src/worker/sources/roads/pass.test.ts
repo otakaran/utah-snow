@@ -87,6 +87,38 @@ describe('seasonal passes as landmarks: a closure of the canyon below the pass c
     expect(trafficFor('parleys', [ev(pass)], now).signals[0]?.state).toBe('unknown');
   });
 
+  it('Big Cottonwood Canyon closed, then a seasonal Guardsman note: BCC closed', () => {
+    const html = '<p>Big Cottonwood Canyon is closed. Guardsman Pass remains closed for the season.</p>';
+    expect(facts(html, CC)).toMatchObject({ corridors: ['bcc'], state: 'closed' });
+  });
+
+  it('seasonal pass notices that name a place or the route stay notes (posts and events)', () => {
+    for (const html of [
+      '<p>SR-190 closed from Brighton to Guardsman Pass for the season.</p>',
+      '<p>Guardsman Pass (SR-190) is closed for the season at the gate near Brighton.</p>',
+    ]) {
+      expect(facts(html, CC), html).toMatchObject({ corridors: ['bcc'], state: null });
+    }
+    expect(facts('<p>Marsac Ave (SR-224) above Deer Valley is closed for the winter.</p>', WB).state).toBeNull();
+    const empire =
+      '<p>Traction Law in effect for Empire Pass/Marsac Avenue (SR-224) from Deer Valley to Guardsman Pass</p>';
+    expect(facts(empire, WB)).toMatchObject({ state: null, traction: false });
+    const now = Date.parse('2026-12-28T13:00:00Z');
+    const text = 'Seasonal closure SR-190 from Brighton to Guardsman Pass';
+    const e = {
+      id: 'udot-event:4',
+      route: 'SR-190',
+      layer: 'Incidents',
+      full: true,
+      startMs: now - 60_000,
+      endMs: null,
+      text,
+    };
+    expect(trafficFor('bcc', [e], now).signals).toEqual([
+      { source: 'UDOT event (Guardsman Pass)', raw: text, state: 'unknown' },
+    ]);
+  });
+
   it('a place named after the pass only locates it', () => {
     expect(sign('GUARDSMAN PASS CLOSED AT BRIGHTON', 'bcc')).toBe('unknown');
     expect(facts('<p>Guardsman Pass is closed above Brighton for the season.</p>', CC).state).toBeNull();

@@ -15,13 +15,15 @@ const NAME_FULL_RE = new RegExp(`\\b${NAME}\\b(?=.{0,60}\\b${FULL})`, 'g');
 const FULL_NAME_RE = new RegExp(`\\b${FULL}.{0,40}?\\b${NAME}\\b`, 'g');
 const NAME_RE = new RegExp(`\\b${NAME}\\b`, 'g');
 const LOT_RE = /\bPARKING\b|\bLOTS?\b/;
-// A lot with room again.
+// A lot with room again, unless negated ('no parking available', 'not available').
 const OPEN_RE =
   /\bAVAILABLE\b|\bRE-?OPEN(?:ED|S)?\b|\bOPEN AGAIN\b|\bHAS (?:SPACE|ROOM)\b|\bNO LONGER (?:FULL|AT CAPACITY)\b/;
-// UDOT's reopen notice, only in a post with no full or capacity wording anywhere: on 2026-12-06 'SR-210: Parking
-// update from Alta Ski Area and Town of Alta' carried 'Parking is now available' only in its image.
+const NEGATED_RE = /\b(?:NO|NOT|NONE)\b[^.;\n]{0,25}\b(?:AVAILABLE|OPEN)\b/;
+// UDOT's reopen notice, only in a post with no other lot status anywhere (full, capacity, sold out, limited, none
+// available): on 2026-12-06 'SR-210: Parking update from Alta Ski Area and Town of Alta' carried 'Parking is now
+// available' only in its image. 'Sold out' and 'limited' never set the chip themselves.
 const UPDATE_RE = /\bPARKING UPDATE\b/;
-const FULL_WORD_RE = /\bFULL\b|\bCAPACITY\b/;
+const STATUS_RE = /\bFULL\b|\bCAPACITY\b|\bSOLD OUT\b|\bLIMITED\b/;
 
 const names = (ms: Iterable<RegExpMatchArray>): ResortId[] =>
   [...ms].map((m) => (m[1] ?? '').toLowerCase() as ResortId);
@@ -38,14 +40,14 @@ export const parkingIn = (upper: string): ResortId[] => [...new Set(upper.split(
 
 /**
  * Resorts whose lots a post (uppercased) reports open again or with room ('ALTA PARKING AVAILABLE'), and not full.
- * 'PARKING UPDATE' counts only when nothing in the post says full or capacity ('Lots remain at capacity').
+ * 'PARKING UPDATE' counts only when nothing in the post gives another lot status ('Lots remain at capacity').
  */
 export function parkingOpenIn(upper: string): ResortId[] {
   const full = new Set(parkingIn(upper));
-  const update = !FULL_WORD_RE.test(upper);
+  const update = !STATUS_RE.test(upper) && !NEGATED_RE.test(upper);
   const open = upper
     .split(CLAUSE_RE)
-    .filter((c) => LOT_RE.test(c) && (OPEN_RE.test(c) || (update && UPDATE_RE.test(c))))
+    .filter((c) => LOT_RE.test(c) && !NEGATED_RE.test(c) && (OPEN_RE.test(c) || (update && UPDATE_RE.test(c))))
     .flatMap((c) => names(c.matchAll(NAME_RE)));
   return [...new Set(open)].filter((r) => !full.has(r));
 }

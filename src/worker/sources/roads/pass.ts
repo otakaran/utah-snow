@@ -1,49 +1,68 @@
 // Seasonal roads over the ridge, closed or chained all winter and never the way to a resort: Guardsman Pass (SR-190
 // above GUARDSMAN_MP) and Empire Pass / Marsac Ave (SR-224 between EMPIRE_MP). Pure; read by classify.ts (posts),
-// signs.ts and traffic.ts (events), so one rule decides everywhere which text bears corridor state. Where a text
-// could mean the canyon or the pass, it counts as the canyon: a false closure costs a pick, a missed one a drive
-// into a closed canyon.
+// signs.ts and traffic.ts (events), so one rule decides everywhere which text bears corridor state.
+//
+// Text (a sentence, a sign page, an event) that names a pass is about the corridor's canyon when, in this order:
+// 1. it states a milepost: below GUARDSMAN_MP on SR-190, outside EMPIRE_MP on SR-224 (else it is the pass);
+// 2. not when it marks the pass segment: 'from|between <Brighton|Deer Valley|the gate|pass> to|and <pass|…>', or
+//    '<pass> … at|near|above|beyond|past <the gate|Brighton|Deer Valley>';
+// 3. not when it uses season wording ('for the season|winter', 'seasonal closure', 'winter closure');
+// 4. when it names the corridor as such (I-80, Parleys, SR-210, Big/Little Cottonwood, …) or a closure point
+//    'closed|closure at|above|below|near|from <place>' ('closed at Solitude…, no access to Guardsman Pass'); not
+//    when the pass is the subject ('Guardsman Pass is closed');
+// 5. when it still names a place on the corridor (ambiguous: a missed closure sends the crew into a closed canyon,
+//    a false one only costs a pick). With none of these it is the pass ('Empire Pass/Marsac Avenue (SR-224)').
 import { EMPIRE_MP, GUARDSMAN_MP } from '../../../../config/roads.ts';
 
-const GUARDSMAN_RE = /\bGUARDSMAN\b|\bEMPIRE PASS\b|\bMARSAC\b/;
-// Corridor roads a message may name beside a pass.
+const PASS = '(?:GUARDSMAN|EMPIRE PASS|MARSAC)';
+const PASS_RE = new RegExp(`\\b${PASS}\\b`);
+// Corridor roads named as such.
 const ROAD_RE =
   /\bI-?\s?80\b|PARLEY|KIMBALL|\bUS-?\s?40\b|\bSR-?\s?248\b|\bSR[-\s]?2(?:09|10)\b|HIGHWAY 210|(?:LITTLE|BIG) COTTONWOOD|\b[LB]CC\b|\bBOTH CANYONS\b|\bI-?\s?84\b|WEBER|\bSR-?\s?167\b|TRAPPERS|\bSR-?\s?226\b|SNOWBASIN|\bUS-?\s?89\b/;
-// Places on a corridor below a pass: Big Cottonwood up to Brighton, Park City and Deer Valley under Empire Pass.
-const PLACE_RE =
-  /\bSOLITUDE\b|\bBRIGHTON\b|\bSILVER FORK\b|\bSPRUCES\b|\bCARDIFF\b|\bSTORM MOUNTAIN\b|\bMOUTH\b|\bPARK CITY\b|\bDEER VALLEY\b/;
-// The pass routes themselves: SR-190 (Big Cottonwood, then Guardsman Pass Rd), SR-224 (Marsac, then Empire Pass).
-const PASS_ROUTE_RE = /\bSR[-\s]?(?:190|224)\b/;
+// Where the canyon road meets the pass road (Brighton's loop, Deer Valley under Marsac), and places below them.
+const GATE = '(?:THE GATE|GATE|BRIGHTON|DEER VALLEY)';
+const PLACE = '(?:SOLITUDE|BRIGHTON|SILVER FORK|SPRUCES|CARDIFF|STORM MOUNTAIN|MOUTH|PARK CITY|DEER VALLEY)';
+const PLACE_RE = new RegExp(`\\b${PLACE}\\b`);
+const SPAN_RE = new RegExp(
+  `\\b(?:FROM|BETWEEN)\\s+(?:THE\\s+)?(?:${GATE}|${PASS})\\b[^.\\n]{0,40}?\\b(?:TO|AND)\\s+(?:THE\\s+)?(?:${PASS}|${GATE})\\b`,
+);
+const LOCATED_RE = new RegExp(`\\b${PASS}\\b[^.\\n]{0,60}?\\b(?:AT|NEAR|ABOVE|BEYOND|PAST)\\s+(?:THE\\s+)?${GATE}\\b`);
+const SEASON_RE = /\bFOR THE (?:SEASON|WINTER)\b|\bSEASONAL(?:LY)? CLOS|\bWINTER CLOSURE\b/;
+const CLOSURE_AT_RE = new RegExp(
+  `\\b(?:CLOSED|CLOSURE|CLOSES|CLOSING)\\b[^.\\n]{0,20}?\\b(?:AT|ABOVE|BELOW|NEAR|FROM)\\s+(?:THE\\s+)?${PLACE}\\b`,
+);
+const SUBJECT_RE = new RegExp(`^[^A-Z0-9]*(?:(?:SR|I|US)[-\\s]?\\d+\\s*[:–-]\\s*)?(?:THE\\s+)?${PASS}\\b`);
 const SR190_RE = /\bSR[-\s]?190\b/;
 const MP_RE =
   /\bSR[-\s]?(190|224)\b[^.\n]{0,40}?\b(?:MP|MILE ?POSTS?)\s*(\d+(?:\.\d+)?)(?:\s*(?:-|TO)\s*(\d+(?:\.\d+)?))?/;
 
-/** The route's stated milepost (range) lies below Guardsman Pass on SR-190, or outside Empire Pass on SR-224. */
-function corridorMilepost(upper: string): boolean {
+/** Rule 1: a stated SR-190 / SR-224 milepost (range) says canyon (true) or pass (false); null without one. */
+function milepost(upper: string): boolean | null {
   const m = MP_RE.exec(upper);
-  if (!m) return false;
+  if (!m) return null;
   const mps = [m[2], m[3]].filter((v): v is string => v !== undefined).map(Number);
   if (m[1] === '190') return Math.min(...mps) < GUARDSMAN_MP;
   return mps.some((mp) => mp < EMPIRE_MP.from || mp > EMPIRE_MP.to);
 }
 
-/**
- * Uppercased text names a corridor road of its own: 'I-80 PARLEYS CANYON'; SR-190 or a place without a pass
- * ('SR-190 UPDATE'); at a corridor milepost ('SR-190 MP 12'); with a place below the pass ('SR-190 IS CLOSED AT
- * SOLITUDE, NO ACCESS TO GUARDSMAN PASS'); or such a place named before the pass ('THE ROAD IS CLOSED ABOVE SOLITUDE
- * TO BRIGHTON AND GUARDSMAN PASS'). A place after the pass only locates it ('GUARDSMAN PASS CLOSED AT BRIGHTON').
- */
-export function namesRoad(upper: string): boolean {
-  if (ROAD_RE.test(upper)) return true;
-  const pass = upper.search(GUARDSMAN_RE);
-  if (pass < 0) return SR190_RE.test(upper) || PLACE_RE.test(upper); // a bare 'SR-224' heading stays neutral
-  const place = upper.search(PLACE_RE);
-  if (place >= 0 && (place < pass || PASS_ROUTE_RE.test(upper))) return true;
-  return corridorMilepost(upper);
+/** Rules 1-5 for uppercased text that names a pass: true = it is about the corridor's canyon. */
+function canyon(upper: string): boolean {
+  const mp = milepost(upper);
+  if (mp !== null) return mp;
+  if (SPAN_RE.test(upper) || LOCATED_RE.test(upper) || SEASON_RE.test(upper)) return false;
+  if (ROAD_RE.test(upper) || CLOSURE_AT_RE.test(upper)) return true;
+  if (SUBJECT_RE.test(upper.trim())) return false;
+  return PLACE_RE.test(upper);
 }
 
 /**
- * Uppercased text (a sentence, a sign page, an event) is about a seasonal pass only: it names Guardsman, Empire Pass
- * or Marsac and no corridor road of its own. Such text never bears corridor state.
+ * Uppercased text names a corridor road of its own. With a pass named, the rules above decide; without one, any
+ * corridor road, SR-190 ('SR-190 UPDATE') or corridor place counts, and a bare 'SR-224' heading stays neutral.
  */
-export const passOnly = (upper: string): boolean => GUARDSMAN_RE.test(upper) && !namesRoad(upper);
+export function namesRoad(upper: string): boolean {
+  if (PASS_RE.test(upper)) return canyon(upper);
+  return ROAD_RE.test(upper) || SR190_RE.test(upper) || PLACE_RE.test(upper);
+}
+
+/** Uppercased text names a seasonal pass and is not about the corridor (rules above): it never bears state. */
+export const passOnly = (upper: string): boolean => PASS_RE.test(upper) && !canyon(upper);
