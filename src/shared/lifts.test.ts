@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { RESORTS } from '../../config/resorts.ts';
 import {
   afterLastChair,
-  closureNotice,
   dayWindow,
   LAST_CHAIR_FALLBACK,
   lastChair,
@@ -127,8 +126,11 @@ describe('lastChair (the evening switch)', () => {
     expect(lastChair(bird, now)).toBe('16:30');
     expect(afterLastChair(bird, at('2027-01-05 16:29'))).toBe(false);
     expect(afterLastChair(bird, at('2027-01-05 16:30'))).toBe(true);
-    const odd = { snowbird: block('open', [named('Gadzoom', '19:45')]) }; // one bad row: clamped to 60 min
-    expect(lastChair(odd, now)).toBe('17:30');
+    const odd = { snowbird: block('open', [named('Gadzoom', '19:45')]) }; // one bad row: the posted close
+    expect(lastChair(odd, now)).toBe('16:30');
+    // re-check 2026-12-08: a lone 12:00 lift on a wind day reads the posted first chair, not the 60-min clamp edge
+    const wind = lifts(0, [{ ...row('scheduled', '12:00', '16:00'), name: 'Gadzoom' }]);
+    expect(liftDay('snowbird', wind, at('2027-01-05 08:00')).opens).toBe('09:00');
   });
 
   it('falls back to 16:30 without in-season rows (the e2e seed stores {})', () => {
@@ -155,30 +157,5 @@ describe('liftsRunning (closed is red only in season, inside the lift day)', () 
     expect(liftsRunning('alta', d('open'), off(open, -HOUR / 2))).toBe(false);
     const night = { season: 'open', lifts: lifts(3, [row('open', '16:00', '21:00')]) } as Partial<ResortSnapshot>;
     expect(liftsRunning('brighton', night, at('2027-01-08 19:30'))).toBe(false);
-  });
-});
-
-describe('closureNotice (explicit whole-resort closure in a staff banner)', () => {
-  it('reads the resort, the mountain or all lifts closed today, never one lift or area', () => {
-    const yes = [
-      'Alta is closed today due to avalanche danger.',
-      'Brighton will not open today due to high winds.',
-      'The resort will remain closed today.',
-      'We are closed today. Stay safe!',
-      'No lifts will operate today.',
-      'Closed today: interlodge in effect.',
-      'All lifts are closed for the day.',
-    ];
-    for (const a of yes) expect(closureNotice([a], a.startsWith('Brighton') ? 'Brighton' : 'Alta'), a).toBe(true);
-    const no = [
-      'Collins is closed today for avalanche work.',
-      'Mineral Basin remains closed.',
-      'Powderhorn chairlift is now open along with all trails in Wanderer Bowl.',
-      'The resort is closed to uphill traffic until further notice.',
-      'All lifts are on a weather hold.',
-      'Parking is closed today after 10 AM.',
-    ];
-    for (const a of no) expect(closureNotice([a], 'Alta'), a).toBe(false);
-    expect(closureNotice(undefined, 'Alta')).toBe(false);
   });
 });

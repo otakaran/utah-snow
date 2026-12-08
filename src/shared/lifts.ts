@@ -94,9 +94,9 @@ export function liftDay(id: ResortId, lifts: Lifts, now: When): LiftDay {
   const hours: LiftHours = RESORTS[id].liftHours;
   const cfg = dayWindow(hours);
   const live = liveWindow(lifts?.list, hours);
-  // One odd row can never move first or last chair far: the live window stays within CLAMP_MIN of the config's.
-  const near = (v: string, c: string) =>
-    v < hmPlus(c, -CLAMP_MIN) ? hmPlus(c, -CLAMP_MIN) : v > hmPlus(c, CLAMP_MIN) ? hmPlus(c, CLAMP_MIN) : v;
+  // One odd row can never move first or last chair far: a live time more than CLAMP_MIN from the posted one gives
+  // way to the posted time itself (a lone 12:00 lift on a wind day read "Opens 10:00 AM", a time nobody posted).
+  const near = (v: string, c: string) => (v < hmPlus(c, -CLAMP_MIN) || v > hmPlus(c, CLAMP_MIN) ? c : v);
   const w = live ? { open: near(live.open, cfg.open), close: near(live.close, cfg.close) } : cfg;
   const hm = localHM(now);
   const night = hm >= w.close && nightRuns(hours.night, lifts, now);
@@ -120,27 +120,6 @@ export function liftsRunning(id: ResortId, data: Partial<ResortSnapshot> | null 
 
 /** After first chair, nothing turning yet is a slow start (amber Holds) for this long, then a closure (red). */
 export const START_GRACE_MIN = 45;
-
-const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
- * Whole-resort closure wording in a staff banner ('The resort is closed today', 'Alta will not open today due to
- * avalanche danger', 'No lifts will operate today'). A lift, run or area that is closed is not it: the subject must
- * be the resort itself ('the resort', 'the mountain', 'we', 'all lifts' or its own name).
- */
-export function closureNotice(alerts: readonly string[] | null | undefined, resortName: string): boolean {
-  const subject = `(?:the\\s+)?(?:resort|mountain|ski\\s+area|we|all\\s+(?:lifts|terrain)|${esc(resortName)}(?:\\s+(?:ski\\s+area|resort|mountain))?)`;
-  const res = [
-    new RegExp(
-      `\\b${subject}\\s+(?:is|are|will\\s+be|remains?|will\\s+remain)\\s+closed\\b(?!\\s+(?:to|for)\\s+(?:uphill|hiking|sledding))`,
-      'i',
-    ),
-    new RegExp(`\\b${subject}\\s+(?:will\\s+not|won['’]t|cannot|can['’]t)\\s+(?:open|operate)\\b`, 'i'),
-    /\bno\s+lifts?\s+(?:will\s+)?(?:operate|run|open)\b/i,
-    /^\s*(?:the\s+resort\s+is\s+)?closed\s+(?:today|for\s+the\s+day)\b/i,
-  ];
-  return (alerts ?? []).some((a) => typeof a === 'string' && res.some((re) => re.test(a)));
-}
 
 /** With no resort in season (or no rows yet) the evening switch falls back to this local time. */
 export const LAST_CHAIR_FALLBACK = '16:30';
