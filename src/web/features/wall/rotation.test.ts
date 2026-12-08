@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { HEROES } from '../../../../config/cams/index.ts';
+import { CAM_BY_ID, HEROES } from '../../../../config/cams/index.ts';
 import { CORRIDORS } from '../../../../config/roads.ts';
-import { WALL_PINNED } from '../../../../config/wall.ts';
+import { WALL_PINNED, WALL_YT_FIRST } from '../../../../config/wall.ts';
 import type { CamDef } from '../../../shared/types.ts';
 import { WALL_SETS } from '../../router.ts';
-import { nightStakes, pageCount, pageOf, setCams, stepSet, wxSequence, ytOrder } from './rotation.ts';
+import { nightCams, nightStakes, pageCount, pageOf, setCams, stepSet, wxSequence, ytOrder } from './rotation.ts';
 
 const ids = (list: readonly { id: string }[]) => list.map((c) => c.id);
 
@@ -67,6 +67,17 @@ describe('setCams', () => {
     expect(lcc.every((c) => c.resort === 'alta' || c.resort === 'snowbird' || c.corridor === 'lcc')).toBe(true);
     expect(ids(lcc).slice(-3)).toEqual([...CORRIDORS.lcc.briefingCams]);
   });
+  // 2026-12-07: page 2 showed the Solitude stake three times (live, -still, featured) and DV Ontario twice.
+  it('shows each stake once: no featured-cell cam and no stake beside its -still twin', () => {
+    for (const set of WALL_SETS) {
+      const cams = setCams(set);
+      const has = new Set(ids(cams));
+      expect(has.has(WALL_YT_FIRST)).toBe(false);
+      const twins = cams.filter((c) => c.isStake && c.fallback?.[0] && has.has(c.fallback[0]));
+      expect(twins.filter((c) => CAM_BY_ID.get(c.fallback?.[0] ?? '')?.isStake)).toEqual([]);
+    }
+    expect(ids(setCams('all'))).toEqual(expect.arrayContaining(['alta-albion-basin', 'solitude-snowstake-still']));
+  });
   it('shows stakes only for the stakes set', () => {
     const stakes = setCams('stakes');
     expect(stakes.length).toBeGreaterThan(0);
@@ -93,6 +104,20 @@ describe('nightStakes', () => {
     expect(night.slice(0, 3)).toEqual([...WALL_PINNED]);
     expect(night).toContain('solitude-snowstake-still');
     expect(night).not.toContain('solitude-snowstake');
+  });
+
+  // 2026-12-07: the night wall filled 5 of 9 cells and showed no road cam before 06:30.
+  it('nightCams: the stakes, then the ★ road cams one corridor at a time', () => {
+    const stakes = ids(nightStakes());
+    const all = ids(nightCams('all'));
+    expect(all.slice(0, stakes.length)).toEqual(stakes);
+    expect(all.slice(stakes.length, stakes.length + 4)).toEqual(
+      (['lcc', 'bcc', 'parleys', 'snowbasin'] as const).map((c) => CORRIDORS[c].briefingCams[0]),
+    );
+    expect(all[6]).toBe('udot-171387');
+    expect(all.length).toBeGreaterThanOrEqual(9);
+    expect(ids(nightCams('lcc')).slice(stakes.length)).toEqual([...CORRIDORS.lcc.briefingCams]);
+    expect(ids(nightCams('stakes'))).toEqual(stakes);
   });
 });
 

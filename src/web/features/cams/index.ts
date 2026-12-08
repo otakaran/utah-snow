@@ -8,6 +8,7 @@ export {
   CAM_BY_ID,
   type LiveSource,
   liveSource,
+  tileStillUrl,
   type Variant as CamVariant,
   visibleCams,
 } from './cam-view.ts';

@@ -169,6 +169,15 @@
   pointer-events: none;
 }
 
+/* the tiles' "Play" / "Watch live" tap hints follow the controls: nobody taps the TV */
+.wall .cam-play {
+  transition: opacity 0.3s;
+}
+
+.wall-idle .cam-play {
+  opacity: 0;
+}
+
 /* night: stakes, roads and the forecast only, under the dimming veil */
 .wall-night::after {
   content: "";

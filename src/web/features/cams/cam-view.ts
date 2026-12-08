@@ -55,6 +55,12 @@ export function shownCam(def: CamDef, states: States, nowMs: number): CamDef {
   return pictured.find((cam) => !isDown(states.get(cam.id))) ?? pictured[0] ?? def;
 }
 
+/** The URL a tile of `def` requests at nowMs (its shownCam's still), or null: what the wall preloads. */
+export function tileStillUrl(def: CamDef, states: States, variant: Variant, nowMs: number): string | null {
+  const shown = shownCam(def, states, nowMs);
+  return stillUrl(shown, states.get(shown.id), variant, nowMs);
+}
+
 /** What a tap on the cam opens, or null (still-only kind, offline, or no known stream). */
 export function liveSource(def: CamDef, state: CamApiState | undefined): LiveSource | null {
   const player = KINDS[def.kind].player;
