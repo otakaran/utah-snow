@@ -112,4 +112,8 @@ describe('roads keyed (real api/v2 payload)', () => {
     raw.passes = [{ Message: 'Invalid Key' }];
     expect(() => run(raw)).toThrow(ValidationError);
   });
+
+  it('the /api/debug/probe list never holds a keyed URL (the probe output is shown in CI logs)', () => {
+    expect(roads.probes.filter((p) => /api\/v2|key=/.test(p.url))).toEqual([]);
+  });
 });
