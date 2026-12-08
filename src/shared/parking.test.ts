@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TRIP } from '../../config/ikon.ts';
-import { inSpans, parkingCal, priceText, weekday } from './parking.ts';
+import { CAR_SLOTS, carOf, inSpans, nextRelease, parkingCal, priceText, weekday } from './parking.ts';
 import { addDays } from './time.ts';
 
 // Appendix C.7, one expectation per table row, checked on every trip date.
@@ -64,17 +64,72 @@ describe('parkingCal (Appendix C.7)', () => {
       cancelBy: '08:00',
       summary: 'Reservation required 08:00–13:00 · $25',
     });
-    expect(parkingCal('alta', '2027-01-09').notes).toContain('Early lot 06:00–08:00: $25');
-    expect(parkingCal('alta', '2027-01-12').notes).toContain('Early lot 06:00–08:00: $15');
     expect(parkingCal('alta', '2027-01-12')).toMatchObject({ window: null, priceUsd: null });
     expect(parkingCal('solitude', '2027-01-08').summary).toBe(
       'Reservation required before 11:00 · $35 (1–3 in car) / free (4+)',
     );
-    expect(parkingCal('snowbird', '2027-01-12').book).toBe('https://www.parkwhiz.com/');
     expect(parkingCal('deer-valley', '2027-01-12')).toMatchObject({
       book: 'https://account.ikonpass.com/en/login',
       cancelBy: '11:00',
     });
+  });
+
+  it('Alta: an Early Morning reservation before 08:00 every day from Dec 11 (parking#02)', () => {
+    const weekday = parkingCal('alta', '2027-01-12');
+    expect(weekday.summary).toBe('No reservation after 08:00 · free');
+    expect(weekday.notes.join(' ')).toContain(
+      'Before 08:00: Early Morning reservation $15 (06:00–08:00; cancel by 06:00)',
+    );
+    expect(parkingCal('alta', '2027-01-09').notes.join(' ')).toContain('Early Morning reservation $25');
+    expect(parkingCal('alta', '2026-12-08').notes.join(' ')).not.toMatch(/Early/);
+    expect(parkingCal('alta', '2026-12-08').summary).toBe('No reservation needed · free');
+  });
+
+  it('Snowbird: Wasatch Parking from $30, cancel by 07:00, carpool spots (parking#03)', () => {
+    const p = parkingCal('snowbird', '2027-01-12');
+    expect(p.book).toBe('https://snowbird.wasatchparking.com/');
+    expect(p.notes.join(' ')).not.toMatch(/ParkWhiz/);
+    expect(p.notes.join(' ')).toContain('from $30, varies by date and lot; cancel by 07:00');
+    expect(p.notes.join(' ')).toMatch(/3\+ in the car: carpool-only/);
+  });
+
+  it('Brighton: the preferred midweek spot and the Dec 4 - Apr 18 season (parking#05)', () => {
+    expect(parkingCal('brighton', '2027-01-05').notes.join(' ')).toMatch(/Preferred midweek/);
+    expect(parkingCal('brighton', '2027-01-09').notes.join(' ')).not.toMatch(/Preferred midweek/);
+    expect(parkingCal('brighton', '2026-11-27').required).toBe(false);
+  });
+
+  it('Solitude: free after 11:00 only on reservation days (parking#07)', () => {
+    expect(parkingCal('solitude', '2027-01-12').notes.join(' ')).not.toMatch(/free after 11/);
+    expect(parkingCal('solitude', '2027-01-09').notes.join(' ')).toMatch(/free after 11/);
+  });
+
+  it('Deer Valley: sold-out dates, overflow parking, the no-reservation ladder (parking#01, #08, #09)', () => {
+    const sold = parkingCal('deer-valley', '2026-12-30');
+    expect(sold.soldOut).toBe(true);
+    expect(sold.notes.join(' ')).toMatch(/sold out \(deervalley\.com, Dec 6\): cancellations only/i);
+    const open = parkingCal('deer-valley', '2026-12-28');
+    expect(open.soldOut).toBe(false);
+    expect(open.notes.join(' ')).not.toMatch(/sold out|baseline|unpublished/i);
+    expect(open.notes.join(' ')).toMatch(/Richardson Flat/);
+    const jan = parkingCal('deer-valley', '2027-01-12').notes.join(' ');
+    expect(jan).toMatch(/Without a reservation: 1st grace/);
+    expect(jan).not.toMatch(/No-shows: 1st grace/);
+    expect(jan).toContain('Late cancel or no-show: penalty (cancel by 11:00)');
+  });
+
+  it('nextRelease: the next weekly drop only, in Denver time (parking#04)', () => {
+    const mon = Date.parse('2026-12-07T07:00:00Z'); // Mon Dec 7 00:00 MST
+    expect(nextRelease('alta', mon)).toBe(Date.parse('2026-12-13T22:00:00Z')); // Sun 15:00 MST
+    expect(nextRelease('brighton', mon)).toBe(Date.parse('2026-12-08T01:00:00Z')); // Mon 18:00 MST, same day
+    expect(nextRelease('brighton', Date.parse('2026-12-08T01:00:00Z'))).toBe(Date.parse('2026-12-15T01:00:00Z'));
+    expect(nextRelease('solitude', mon)).toBe(Date.parse('2026-12-14T01:00:00Z')); // Sun 18:00 MST
+    expect(nextRelease('snowbird', mon)).toBeNull();
+  });
+
+  it('car slots of per-car parking bookings', () => {
+    expect(CAR_SLOTS.map(carOf)).toEqual([1, 2, 3]);
+    expect(carOf('p1')).toBeNull();
   });
 
   it('honours seasons and exceptions outside the trip', () => {

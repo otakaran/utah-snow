@@ -1,10 +1,11 @@
 // Parking and reservation calendar (spec §4.7, Appendix C.7): evaluates config/parking.ts for one resort on one
 // Denver date. Pure. Read by the resort page, the pick (busPen, Snowbird busy) and the tracker bookings row.
-// `required` is the parking reservation only; Deer Valley's Ikon lift reservation is `liftReservation`.
+// `required` is the parking reservation only; Deer Valley's Ikon lift reservation is `liftReservation`. Also the
+// next weekly parking release (tracker hint) and the per-car person ids of parking bookings ('*', '*2', '*3').
 import { LIFT_RESERVATION } from '../../config/ikon.ts';
 import { ASSUMED_HOLIDAYS, PARKING, type ParkingRule, type Price, type Reservation } from '../../config/parking.ts';
 import { type LiftHours, RESORTS } from '../../config/resorts.ts';
-import { daysBetween } from './time.ts';
+import { addDays, daysBetween, formatLocalDate, localParts, zonedToUtc } from './time.ts';
 import type { ResortId } from './types.ts';
 
 export interface ParkingDay {
@@ -13,6 +14,7 @@ export interface ParkingDay {
   weekday: number; // 0 = Sunday
   required: boolean; // a parking reservation is required
   liftReservation: boolean; // Deer Valley: Ikon lift reservation, every day
+  soldOut: boolean; // Deer Valley lists the date's Ikon reservations as sold out (LIFT_RESERVATION.soldOut)
   window: string | null; // when the reservation applies: '08:00–13:00', 'before 12:00'
   priceUsd: Price | null; // per car while required
   busy: boolean; // Fri–Sun or a holiday
@@ -78,30 +80,48 @@ function extra(id: ResortId, rule: ParkingRule, d: ParkingDay): Extra {
   const free = 'No reservation needed · free';
   switch (id) {
     case 'alta': {
-      const e = rule.early;
+      const e = rule.early && inSpans(d.date, [rule.early.season]) ? rule.early : null;
       const hol = isWeekend(d.weekday) || inSpans(d.date, rule.reservation?.holidays ?? []);
-      if (e) notes.push(`Early lot ${e.from}–${e.before}: ${usd(hol ? e.priceUsd.friSunHol : e.priceUsd.monThu)}`);
+      if (e) {
+        const price = usd(hol ? e.priceUsd.friSunHol : e.priceUsd.monThu);
+        notes.push(
+          `Before ${e.before}: Early Morning reservation ${price} (${e.from}–${e.before}; cancel by ${e.cancelBy})`,
+        );
+      }
       if (rule.fines) notes.push(`Fines: ${rule.fines}`);
-      return { summary: d.required ? reqText(rule, d.window) : free, notes, book, cancelBy };
+      const summary = d.required ? reqText(rule, d.window) : e ? 'No reservation after 08:00 · free' : free;
+      return { summary, notes, book, cancelBy };
     }
     case 'brighton':
       if (rule.lotClosed) notes.push(`Lot closed ${rule.lotClosed.replace('-', '–')}`);
       notes.push(d.nightRiding ? 'Night riding 16:00–21:00' : 'No night riding');
+      if (rule.midweek && !d.required && d.weekday >= 1 && d.weekday <= 4) notes.push(rule.midweek);
       return { summary: d.required ? reqText(rule, d.window) : free, notes, book, cancelBy };
     case 'solitude':
-      if (rule.lotOpens) notes.push(`Lot opens ${rule.lotOpens}; free after 11:00`);
+      if (rule.lotOpens) notes.push(`Lot opens ${rule.lotOpens}${d.required ? '; free after 11:00' : ''}`);
       if (d.required) notes.push('4+ in the car is free, but the reservation is still required');
       return { summary: d.required ? reqText(rule, d.window) : free, notes, book, cancelBy };
     case 'snowbird': {
       const p = rule.paid;
-      if (p) notes.push(`Paid ParkWhiz lots before ${p.before}: ${p.prices}; refund until ${p.refundBy}`);
+      if (p) {
+        notes.push(`Paid reservation lots (Wasatch Parking) before ${p.before}: ${p.prices}; cancel by ${p.refundBy}`);
+      }
+      if (rule.carpool) notes.push(rule.carpool);
       const tier = d.busy ? `Fri–Sun+Hol${d.assumedHoliday ? '†' : ''}` : 'Mon–Thu';
       const summary = `Free lots, first-come · ${tier}${d.busy ? ': fill early, arrive before 8' : ''}`;
       return { summary, notes, book: firstUrl(p?.book), cancelBy: null };
     }
     case 'deer-valley': {
       const lift = LIFT_RESERVATION['deer-valley'];
-      notes.push(`Parking: ${rule.parking ?? 'free first-come'}`, `No-shows: ${lift.noShow}`);
+      if (d.soldOut) {
+        const asOf = formatLocalDate(lift.soldOutAsOf, 'md');
+        notes.push(`Ikon reservations sold out (deervalley.com, ${asOf}): cancellations only`);
+      }
+      notes.push(
+        `Parking: ${rule.parking ?? 'free first-come'}`,
+        `Without a reservation: ${lift.noRes}`,
+        `Late cancel or no-show: penalty (cancel by ${lift.cancelBy})`,
+      );
       return {
         summary: 'Ikon lift reservation required · parking free',
         notes,
@@ -130,6 +150,7 @@ export function parkingCal(resort: ResortId, date: string): ParkingDay {
     weekday: dow,
     required: req,
     liftReservation: resort === 'deer-valley',
+    soldOut: resort === 'deer-valley' && inSpans(date, LIFT_RESERVATION['deer-valley'].soldOut),
     window: req ? windowOf(rule.reservation) : null,
     priceUsd: req ? (rule.priceUsd ?? null) : null,
     busy: isWeekend(dow) || holiday,
@@ -141,4 +162,27 @@ export function parkingCal(resort: ResortId, date: string): ParkingDay {
     notes: [],
   };
   return { ...day, ...extra(resort, rule, day) };
+}
+
+/**
+ * Epoch ms of the resort's next weekly parking release (config `release`: Alta Sun 15:00, Brighton Mon 18:00,
+ * Solitude Sun 18:00, Denver time) strictly after `nowMs`; null for resorts without one. Which trip date a release
+ * covers is not published, so only the instant is known.
+ */
+export function nextRelease(resort: ResortId, nowMs: number): number | null {
+  const rel = (PARKING[resort] as ParkingRule).release;
+  const now = localParts(nowMs);
+  if (!rel || !now) return null;
+  let date = addDays(now.date, (rel.dow - now.weekday + 7) % 7);
+  if (date === now.date && now.hm >= rel.at) date = addDays(date, 7);
+  return zonedToUtc(`${date} ${rel.at}`);
+}
+
+/** Tracker person ids of per-car parking bookings: car 1 is '*', then '*2', '*3' (12 people at 5 seats a car). */
+export const CAR_SLOTS = ['*', '*2', '*3'] as const;
+
+/** The car number of a parking booking's person id ('*' -> 1, '*2' -> 2), or null for a person id. */
+export function carOf(personId: string): number | null {
+  const i = (CAR_SLOTS as readonly string[]).indexOf(personId);
+  return i < 0 ? null : i + 1;
 }

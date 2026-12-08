@@ -143,3 +143,13 @@ it('no config string carries an API key parameter', () => {
   expect(all.length).toBeGreaterThan(500);
   expect(all.filter((s) => /[?&]key=/.test(s))).toEqual([]);
 });
+
+it('parking copy carries no internal notes (review parking#06) and every release rule is a weekday + HH:MM', () => {
+  for (const rule of Object.values(parking.PARKING) as parking.ParkingRule[]) {
+    for (const s of [rule.releases ?? '', rule.limits ?? '', rule.parking ?? '']) {
+      expect(s).not.toMatch(/\bO\d{1,3}\b|sources disagree|baseline|unpublished/);
+    }
+    if (rule.release) expect(rule.release.at).toMatch(/^\d{2}:\d{2}$/);
+    if (rule.release) expect(rule.release.dow).toBeLessThan(7);
+  }
+});

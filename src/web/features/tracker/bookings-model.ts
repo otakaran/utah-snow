@@ -33,10 +33,13 @@ export const perPerson = (kind: BookingKind): boolean => kind === 'dv-lift';
 /** Where to book `kind` (the DV Ikon page, or the resort's parking site), or null. */
 export const bookingUrl = (kind: BookingKind, date: string): string | null => parkingCal(RESORT_OF[kind], date).book;
 
-/** 'Required 08:00–13:00' when a reservation is needed on `date` (DV every day), else null. */
+/** 'Required 08:00–13:00' when a reservation is needed on `date` (DV every day; sold-out DV dates say so), else null. */
 export function requiredHint(kind: BookingKind, date: string): string | null {
   const cal = parkingCal(RESORT_OF[kind], date);
-  if (kind === 'dv-lift') return cal.liftReservation ? 'Required every day' : null;
+  if (kind === 'dv-lift') {
+    if (!cal.liftReservation) return null;
+    return cal.soldOut ? 'Sold out – watch Ikon for cancellations' : 'Required every day';
+  }
   return cal.required ? `Required${cal.window ? ` ${cal.window}` : ''}` : null;
 }
 
@@ -82,7 +85,8 @@ export function missingBookings(
     if (who === undefined || d.date < today) continue;
     if (d.resortId === 'deer-valley' && !has.has(`${d.date}|dv-lift|${d.personId}`)) {
       const url = bookingUrl('dv-lift', d.date);
-      out.push({ date: d.date, kind: 'dv-lift', personId: d.personId, who, hint: 'Required every day', url });
+      const hint = requiredHint('dv-lift', d.date) ?? 'Required every day';
+      out.push({ date: d.date, kind: 'dv-lift', personId: d.personId, who, hint, url });
     }
     const kind = PARKING_FOR[d.resortId];
     const hint = kind ? requiredHint(kind, d.date) : null;

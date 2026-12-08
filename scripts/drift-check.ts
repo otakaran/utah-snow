@@ -5,6 +5,7 @@
 import { isoUtc } from '../src/shared/time.ts';
 import { checkAlta } from './drift-check/alta.ts';
 import { newSite, renderReport, type SiteResult } from './drift-check/diff.ts';
+import { checkDvSoldOut } from './drift-check/dv-sold-out.ts';
 import { checkHdrelay } from './drift-check/hdrelay.ts';
 import { checkSnowbasin } from './drift-check/snowbasin.ts';
 import { checkSnowbird } from './drift-check/snowbird.ts';
@@ -20,6 +21,7 @@ const SITES: [string, () => Promise<SiteResult>][] = [
   ['Deer Valley', () => checkYoutube('deer-valley')],
   ['UDOT Cottonwood Canyons', checkUdot],
   ['HDRelay players', checkHdrelay],
+  ['Deer Valley sold-out banner', checkDvSoldOut],
 ];
 
 // Network failures are handled per request; a throw here is a bug or an unexpected page, so it counts as drift.

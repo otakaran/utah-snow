@@ -31,13 +31,22 @@ export const TRACKER_RESORTS = [
   'alta-snowbird',
 ] as const satisfies readonly TrackerResort[];
 
+export interface LiftReservation {
+  book: string;
+  cancelBy: string; // late cancels and no-shows draw a penalty
+  soldOut: readonly string[]; // 'A..B' spans deervalley.com lists as sold out (cancellations reopen spots)
+  soldOutAsOf: string; // when the banner was read; `pnpm drift` compares it weekly
+  noRes: string; // skiing without a reservation (Deer Valley's season-pass policy)
+}
+
 export const LIFT_RESERVATION = {
   'deer-valley': {
     book: 'https://account.ikonpass.com/en/login',
     cancelBy: '11:00',
-    window: 'all 26/27 dates open now, first-come; same-day if space',
-    noShow: '1st grace, 2nd warning, 3rd season suspension',
+    soldOut: ['2026-12-29..2026-12-31'],
+    soldOutAsOf: '2026-12-06',
+    noRes: '1st grace, 2nd warning, 3rd season suspension',
   },
-} as const satisfies Partial<Record<ResortId, { book: string; cancelBy: string; window: string; noShow: string }>>;
+} as const satisfies Partial<Record<ResortId, LiftReservation>>;
 
 export const NO_BLACKOUTS = true; // Full Ikon 26/27
