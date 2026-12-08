@@ -160,13 +160,12 @@ export const RESORTS = {
     snowArea: 'MidMountainArea',
     links: { conditions: 'https://www.solitudemountain.com/mountain-and-village/conditions-and-maps' },
     liftHours: {
+      // Early season as posted on 2026-12-07. The 8 AM start of Apex, Moonbeam and Link has no date yet ('expected
+      // start: mid-December'): once a date is posted, move those three to 08:00 (recheck by Dec 20).
       day: [
-        { lifts: ['Apex', 'Moonbeam', 'Link'], open: '08:00', close: '16:00' },
-        { lifts: ['Powderhorn II', 'Sunrise', 'Eagle'], open: '09:00', close: '16:00' },
+        { lifts: ['Apex', 'Moonbeam', 'Link', 'Eagle', 'Sunrise', 'Powderhorn II'], open: '09:00', close: '16:00' },
         { lifts: ['Summit', 'Honeycomb Return'], open: '09:00', close: '15:30' },
       ],
-      // Until the 8 AM start ('expected start: mid-December', hours page on 2026-12-07) these three open at 9:00 too.
-      early: { lifts: ['Apex', 'Moonbeam', 'Link'], open: '09:00', close: '16:00' },
       source: 'resort page',
     },
     projectedOpen: '2026-11-20',
