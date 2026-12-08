@@ -58,7 +58,7 @@ export const youtube: Source<YtRaw> = {
   },
   probes: [
     { hostId: 'camstreamer', url: 'https://camstreamer.com/embed/M5ToybhwNTDP6Y5Yt6lIr9hylOONXTv892poZIyH' },
-    { hostId: 'ytimg', url: 'https://i.ytimg.com/vi/QozKoFs-hL0/mqdefault_live.jpg' },
+    { hostId: 'ytimg', url: 'https://i.ytimg.com/vi/nJ54gJejVu4/mqdefault_live.jpg' },
     // The probe GETs without a key, and every Data API method 403s unregistered callers, so it reads the 80-byte
     // discovery entry on the same host instead (200 unkeyed); the keyed /videos call is exercised by the tick itself.
     {

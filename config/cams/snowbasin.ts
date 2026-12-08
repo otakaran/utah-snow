@@ -1,4 +1,4 @@
-// Snowbasin cams, spec Appendix A.6 (9). Data only: resolvers live in src/worker/sources/, placeholders expand in
+// Snowbasin cams, spec Appendix A.6 (9) + Top of DeMoisy (on the page since Dec 2026). Data only: resolvers live in src/worker/sources/, placeholders expand in
 // src/shared/cam-url.ts. HDRelay rows: playerGuid -> cameraId; "snapshot" = {hls}/camera/{cid}/snapshot?t={m};
 // "gated" timelapse = scrubber only while frames/info.last < 30 min old. Prism: same conventions as Alta.
 import type { CamDef } from '../../src/shared/types.ts';
@@ -74,6 +74,13 @@ export const SNOWBASIN_CAMS = [
       playerGuid: '61e1c348e73e870b5583f203', cameraId: '61e1c2e0faf0bf0b5629ac59' },
     still: { card: `${HLS}/61e1c2e0faf0bf0b5629ac59/snapshot?t={m}`, detail: `${HLS}/61e1c2e0faf0bf0b5629ac59/snapshot?t={m}`,
       wall: `${HLS}/61e1c2e0faf0bf0b5629ac59/snapshot?t={m}` } },
+  // Panorama ridge cam (player config 2026-12-07: online, record on). No timelapse yet: a frames/info archive would
+  // be a 21st cam-status request.
+  { ...HDRELAY, id: 'snowbasin-top-of-demoisy', name: 'Top of DeMoisy',
+    live: { type: 'hls', url: `${HLS}/64cd66793523045919f02c58/relay/playlist.m3u8`,
+      playerGuid: '64d11bfc3523045919f02c59', cameraId: '64cd66793523045919f02c58' },
+    still: { card: `${HLS}/64cd66793523045919f02c58/snapshot?t={m}`, detail: `${HLS}/64cd66793523045919f02c58/snapshot?t={m}`,
+      wall: `${HLS}/64cd66793523045919f02c58/snapshot?t={m}` } },
   // Prism 00054: timelapse = prism 24 h (cam_init images[].path, §6.3) + MP4.
   { ...PRISM, id: 'snowbasin-mt-ogden', name: 'Mt. Ogden',
     still: { card: `${GCS}/prism-cam-00054/360.jpg?t={m}`, detail: `${GCS}/prism-cam-00054/1080.jpg?t={m}`,

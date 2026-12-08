@@ -3,7 +3,9 @@
 // CamStreamer, so its seeds need not be on the page). Values only on the page get their YouTube title (keyless
 // oEmbed) and the slot whose title regex matches; a video YouTube no longer serves is a note, not drift. Seeds on the
 // page must also be the right camera: the first slot whose regex matches the seed's title has to be the one claiming it.
-// Deer Valley lists most CamStreamer handles only as click-to-play `data-stream-id` buttons.
+// A seed missing from the page whose video still serves under its own slot's title is a note, not drift (Brighton
+// swapped its parking-lot iframe for Majestic Uphill in Dec 2026; the parking stream stayed live). Deer Valley lists
+// most CamStreamer handles only as click-to-play `data-stream-id` buttons.
 import { SLOTS, type YtSlot } from '../../config/youtube.ts';
 import { obj, str, tryJson } from '../../src/shared/json.ts';
 import { newSite, type SiteResult } from './diff.ts';
@@ -50,6 +52,12 @@ export function seedMismatch(slots: readonly YtSlot[], id: string, title: string
   return `\`${id}\` is seeded on ${owner.cam} but its title "${title}" matches ${first.cam}`;
 }
 
+/** A seed off the page is kept when its video still serves a title whose first-matching slot is the seed's own. */
+export function seedStillServes(slots: readonly YtSlot[], id: string, title: string | null): boolean {
+  const owner = slots.find((s) => s.seed === id);
+  return !!owner && title !== null && slots.find((s) => s.re.test(title))?.cam === owner.cam;
+}
+
 /** The YouTube id a CamStreamer handle redirects to (HEAD, redirect manual, as the Worker does). */
 async function resolveHandle(handle: string): Promise<string | null> {
   const got = await get(`https://camstreamer.com/embed/${handle}`, { head: true, manual: true });
@@ -90,6 +98,14 @@ export async function checkYoutube(resort: Resort): Promise<SiteResult> {
     if (v.gone) r.notes.push(`the page embeds ${id}, which YouTube no longer serves; ignored`);
     else ids.push(id);
     labels[id] = videoLabel(slots, v);
+  }
+  if (handles.length === 0) {
+    for (const id of seeds.filter((x) => !ids.includes(x))) {
+      const { title } = await video(id);
+      if (!seedStillServes(slots, id, title)) continue;
+      ids.push(id);
+      r.notes.push(`seed ${id} (${labels[id]}) is not on the page but still serves "${title}"; kept`);
+    }
   }
   const live = pageHandles(page.text);
   for (const h of live.filter((h) => !handles.includes(h))) {

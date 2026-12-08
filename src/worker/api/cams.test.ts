@@ -54,7 +54,7 @@ describe('/api/cams', () => {
     expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
     const b = (await res.json()) as CamsBody;
     expect(b.cams.map((c) => c.id)).toEqual(CAMS.map((c) => c.id));
-    expect(b.cams).toHaveLength(109);
+    expect(b.cams).toHaveLength(110);
     expect(b.unmapped).toEqual([]);
     const cams = new Map(b.cams.map((c) => [c.id, c]));
 

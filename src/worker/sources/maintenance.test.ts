@@ -35,7 +35,7 @@ describe('maintenance', () => {
     const { fx } = mockFetch('image/jpeg');
     const due = (iso: string) => [maintenance.rowsDue?.(at(iso)), maintenance.maxSubrequests(ctxAt(iso, fx))];
     expect(due(HOURS.snotel)).toEqual([['snotel:median'], 1]);
-    expect(due(HOURS.hdrelay)).toEqual([['hdrelay:config'], 12]);
+    expect(due(HOURS.hdrelay)).toEqual([['hdrelay:config'], 13]);
     expect(due(HOURS.udot)).toEqual([['udot:cams'], 17]);
     expect(due('2026-12-29T11:45:00Z')).toEqual([['udot:cams'], 17]);
     expect(due(HOURS.points)).toEqual([['nws:points'], 17]);

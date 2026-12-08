@@ -1,6 +1,6 @@
 // Maintenance job (spec §5.3): slot 9 (:45) at 08-11Z and 16Z plus Mondays 12Z. One job id over four sub-jobs, each
 // with its own row and due gate: snotel-median 08Z (1 subrequest), udot-cam-check 09/10/11Z (17/16/16), nws-points
-// Mondays 12Z (17), hdrelay-config 16Z (12; by day, since some HDRelay cams power down after lift close). A tick spends at most 17. `rowsDue` tells the dispatcher which
+// Mondays 12Z (17), hdrelay-config 16Z (13; by day, since some HDRelay cams power down after lift close). A tick spends at most 17. `rowsDue` tells the dispatcher which
 // rows a run writes, so a failed or deferred sub never marks the other subs' rows. The 08Z D1 prune is store work.
 // check-repo lets this file (and only this file) import those four adapters.
 import { hdrelayConfig, hdrelayConfigDue } from './hdrelay-config.ts';
