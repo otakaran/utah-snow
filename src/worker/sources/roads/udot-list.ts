@@ -96,6 +96,26 @@ export function normRoute(name: string): string | null {
   return m ? `${(m[1] ?? '').toUpperCase()}-${m[2]}` : null;
 }
 
+// Events filed under a road name ('Big Cottonwood Canyon Road', 'Dwight D. Eisenhower Highway', 'Homestead Road')
+// carry no route number: the canyon roads map to theirs, anything else takes the first route its location or
+// description names ('EB I-80 Parleys Canyon MP 130', 'I-80 at Jeremy Ranch', '... on SR-190 at the ...').
+const NAMED: readonly [RegExp, string][] = [
+  [/BIG COTTONWOOD CANYON/i, 'SR-190'],
+  [/LITTLE COTTONWOOD CANYON/i, 'SR-210'],
+];
+const ROUTE_IN_TEXT_RE = /\b(SR|I|US)[\s-]?(\d+)\b/i;
+
+/** An event's route: its roadway name's, else a named canyon road's, else the first route its texts name. */
+export function eventRoute(roadway: string, ...texts: string[]): string | null {
+  const own = normRoute(roadway) ?? NAMED.find(([re]) => re.test(roadway))?.[1];
+  if (own) return own;
+  for (const t of texts) {
+    const m = ROUTE_IN_TEXT_RE.exec(t);
+    if (m) return `${(m[1] ?? '').toUpperCase()}-${m[2]}`;
+  }
+  return null;
+}
+
 export function segmentRow(o: Record<string, unknown>): Segment {
   const isoStamp = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})/.exec(str(o.description))?.[0];
   const ms = isoToMs(isoStamp);
@@ -145,7 +165,7 @@ export function trafficRow(o: Record<string, unknown>): TrafficEvent {
   const where = str(o.locationDescription);
   return {
     id: `udot-event:${str(o.id ?? o.DT_RowId)}`,
-    route: normRoute(str(o.roadwayName)),
+    route: eventRoute(str(o.roadwayName), where, str(o.description)),
     layer: str(o.layerName ?? o.type),
     full: o.isFullClosure === true,
     startMs: udotLocalMs(str(o.startDate)),

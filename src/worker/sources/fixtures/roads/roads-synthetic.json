@@ -1,5 +1,5 @@
 {
- "_note": "SYNTHETIC keyed-mode, in-season composite (no UDOT_API_KEY yet; Wayback has no List/api captures). Post sentences are real winter wording quoted in the research notes (UDOT 2/18/2026 and an Alta 2/18/2026 post); api field names follow the documented schema; values are invented. Moment: 2026-02-19 09:30 MST (16:30Z).",
+ "_note": "SYNTHETIC keyed-mode, in-season composite (written before a key existed; Wayback has no List/api captures). Post sentences are real winter wording quoted in the research notes (UDOT 2/18/2026 and an Alta 2/18/2026 post); api bodies follow the real api/v2 schema (fixtures/roads/20261208-keyed.json); values are invented. Moment: 2026-02-19 09:30 MST (16:30Z).",
  "keyed": true,
  "wp": {
   "https://cottonwoodcanyons.udot.utah.gov": [
@@ -87,33 +87,36 @@
   [
    {
     "Name": "SR-210 Little Cottonwood Canyon",
-    "MountainPassId": 98,
+    "MountainPassId": "98",
     "AirTemperature": "18",
     "WindSpeed": "12",
     "WindGust": "31",
     "SurfaceTemp": "21",
     "SurfaceStatus": "Snow/Ice Warning",
-    "Visibility": "0.4"
+    "Visibility": "0.4",
+    "Id": 13
    },
    {
     "Name": "SR-190 Big Cottonwood Canyon",
-    "MountainPassId": 97,
-    "AirTemperature": 22,
-    "WindSpeed": 5,
-    "WindGust": 14,
-    "SurfaceTemp": 25,
+    "MountainPassId": "97",
+    "AirTemperature": "22",
+    "WindSpeed": "5",
+    "WindGust": "14",
+    "SurfaceTemp": "25",
     "SurfaceStatus": "Wet",
-    "Visibility": 2.1
+    "Visibility": "2.1",
+    "Id": 12
    },
    {
     "Name": "SR-226 Snowbasin",
-    "MountainPassId": 93,
-    "AirTemperature": 27,
-    "WindSpeed": 3,
-    "WindGust": 9,
-    "SurfaceTemp": 30,
+    "MountainPassId": "93",
+    "AirTemperature": "27",
+    "WindSpeed": "3",
+    "WindGust": "9",
+    "SurfaceTemp": "30",
     "SurfaceStatus": "Dry",
-    "Visibility": 10
+    "Visibility": "10",
+    "Id": 8
    }
   ]
  ],
@@ -123,8 +126,8 @@
     "Id": "ADX--73247",
     "Name": "6200 S / SR-190 @ 3200 E, HDY",
     "Messages": [
-     "<MSG>BIG  COTTONWOOD<BR/>CANYON  TOP<BR/>41MIN</MSG>",
-     "<MSG>LITTLE  COTTONWOOD<BR/>CANYON  TOP<BR/>55MIN</MSG>"
+     "BIG  COTTONWOOD\nCANYON  TOP\n41min",
+     "LITTLE  COTTONWOOD\nCANYON  TOP\n55min"
     ],
     "LastUpdated": 1771518600
    },
@@ -132,7 +135,7 @@
     "Id": "ADX--71972",
     "Name": "Little Cottonwood Canyon Rd / SR-210 EB @ Little Cottonwood Rd / SR-209, SL",
     "Messages": [
-     "<MSG>SR-210<BR/>CANYON ROAD CLOSED<BR/>AVALANCHE CONTROL</MSG>"
+     "SR-210\nCANYON ROAD CLOSED\nAVALANCHE CONTROL"
     ],
     "LastUpdated": 1771518600
    },
@@ -140,8 +143,8 @@
     "Id": "ADX--71712",
     "Name": "Big Cottonwood Canyon Rd / SR-190 EB @ Mouth of Big Cottonwood Canyon, CWH",
     "Messages": [
-     "<MSG>TRACTION LAW<BR/>IN EFFECT<BR/>4WD/AWD OR CHAINS</MSG>",
-     "<MSG>SOLITUDE LOTS<BR/>FULL</MSG>"
+     "TRACTION LAW\nIN EFFECT\n4WD/AWD OR CHAINS",
+     "SOLITUDE LOTS\nFULL"
     ],
     "LastUpdated": 1771518600
    },
@@ -149,7 +152,7 @@
     "Id": "ADX--71918",
     "Name": "I-80 EB @ Mouth of Parley's Canyon",
     "Messages": [
-     "<MSG>TIME TO<BR/>PARK CITY 22MIN<BR/>I-84 48MIN</MSG>"
+     "TIME TO\nPARK CITY\t22min\nI-84\t48min"
     ],
     "LastUpdated": 1771518600
    },
@@ -157,55 +160,27 @@
     "Id": "ADX--99999",
     "Name": "I-15 NB @ 600 N",
     "Messages": [
-     "<MSG>DRIVE SAFE</MSG>"
+     "DRIVE SAFE"
     ],
     "LastUpdated": 1771518600
    }
   ]
  ],
- "traffic": [
-  {
-   "recordsTotal": 270,
-   "recordsFiltered": 0,
-   "data": []
-  },
-  {
-   "recordsTotal": 270,
-   "recordsFiltered": 1,
-   "data": [
-    {
-     "DT_RowId": "40001",
-     "id": 40001,
-     "layerName": "Incidents",
-     "roadwayName": "SR 210",
-     "description": "Avalanche control. Road closed in both directions from the mouth to Alta.",
-     "locationDescription": "SR-210 Little Cottonwood Canyon",
-     "startDate": "2/19/26, 12:30 AM",
-     "endDate": "2/19/26, 11:00 AM",
-     "isFullClosure": true
-    }
-   ]
-  },
-  null,
-  null,
-  null,
-  null,
-  null
- ],
+ "traffic": null,
  "events": [
   {
    "ID": 40001,
-   "RoadwayName": "SR-210",
-   "EventType": "closures",
+   "RoadwayName": "SR 210",
+   "EventType": "accidentsAndIncidents",
    "IsFullClosure": true,
    "StartDate": 1771486200,
    "PlannedEndDate": 1771524000,
-   "Description": "Avalanche control.",
+   "Description": "Avalanche control. Road closed in both directions from the mouth to Alta.",
    "Location": "SR-210 Little Cottonwood Canyon"
   },
   {
    "ID": 40002,
-   "RoadwayName": "SR-167",
+   "RoadwayName": "SR 167",
    "EventType": "roadwork",
    "IsFullClosure": true,
    "StartDate": 1771488000,
@@ -242,7 +217,5 @@
    "roadCondition": "Slushy"
   }
  ],
- "errors": {
-  "list:traffic:I-80": "HttpError: HTTP 503 https://www.udottraffic.utah.gov/List/GetData/traffic?query=..."
- }
+ "errors": {}
 }

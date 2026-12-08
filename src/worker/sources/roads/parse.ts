@@ -2,17 +2,20 @@
 // Gates (§5.2): a WP body must be a JSON array, a List page needs recordsTotal > 0, a keyed body a non-empty array.
 // A failed piece falls back to the previous row's piece; the job fails only when no WP feed and no UDOT list passed.
 // Keyless without any List page (UDOT answers 403 to Worker egress) the rows come from the WP feeds and say so.
-import { CORRIDORS, SIGN_KEYED_IDS, SIGN_NAMES } from '../../../../config/roads.ts';
+import { CORRIDORS, SIGN_NAMES } from '../../../../config/roads.ts';
 import { obj } from '../../../shared/json.ts';
+import { isoToMs } from '../../../shared/time.ts';
 import type { Corridor, RoadStatus } from '../../../shared/types.ts';
 import { type Output, type ParseCtx, ValidationError } from '../types.ts';
 import { assembleCorridor } from './assemble.ts';
 import { classifyFeed, type PostFacts } from './classify.ts';
 import { resortSignals } from './cross.ts';
+import { UDOT_ROW, udotState } from './mode.ts';
 import { type RoadsRaw, type Signal, str } from './raw.ts';
+import { type CorridorSigns, carrySigns } from './sign-carry.ts';
 import { type SignRow, signSignal, signView } from './signs.ts';
 import { trafficCarry, trafficFor } from './traffic.ts';
-import { eventKeyed, keyedRows, passKeyed, segmentKeyed, signKeyed } from './udot-keyed.ts';
+import { eventKeyed, isKeyedList, keyedRows, missingSigns, passKeyed, segmentKeyed, signKeyed } from './udot-keyed.ts';
 import {
   asPage,
   type ListPage,
@@ -33,11 +36,11 @@ interface Udot {
   segments: Map<string, Segment> | null;
   passes: PassRow[] | null;
   signs: Map<string, SignRow> | null; // by alias (the configured id)
-  signsFull: boolean; // keyless: this tick's unfiltered pages hold every sign, so a missing one is gone
+  signsFull: boolean; // a keyed body, or keyless unfiltered pages holding every sign: a missing sign is gone
   events: TrafficEvent[] | null; // null = no traffic data this tick
 }
 
-// Keyless lists are statewide (a full sign pull is ~220 rows): keep only the rows the corridors read, before any
+// UDOT lists are statewide (a full sign pull is ~220 rows): keep only the rows the corridors read, before any
 // per-row work (timestamps cost the most). Same keys as the fixture trim in scripts/refresh-fixtures/trim.ts.
 const DEFS = Object.values(CORRIDORS);
 const ROADWAYS = new Set<string>(DEFS.flatMap((d) => d.roadways));
@@ -48,7 +51,13 @@ const PASSES = new Set<string>(
 const SIGNS = new Set<string>(DEFS.flatMap((d) => [...d.signs.travel, ...d.signs.advisory]));
 // UDOT re-issues sign ids (all of them after Nov 5 2026) but keeps the names: a row matches its alias by name first.
 const NAME_TO_ALIAS = new Map<string, string>(Object.entries(SIGN_NAMES).map(([id, name]) => [name, id]));
-const KEYED_IDS = new Set<string>(Object.values(SIGN_KEYED_IDS));
+
+/** Of two rows with one name (a stale blank twin beside the live sign): the newer `at`, on a tie the one with a page. */
+function better(a: SignRow, b: SignRow | undefined): boolean {
+  if (!b) return true;
+  const [ma, mb] = [isoToMs(a.at) ?? Number.NEGATIVE_INFINITY, isoToMs(b.at) ?? Number.NEGATIVE_INFINITY];
+  return ma !== mb ? ma > mb : a.pages.length > b.pages.length;
+}
 
 /** Sign rows by alias: a configured name wins; a configured id counts only for an alias no name claimed. */
 function aliasSigns(rows: SignRow[]): Map<string, SignRow> {
@@ -56,8 +65,8 @@ function aliasSigns(rows: SignRow[]): Map<string, SignRow> {
   const byId: SignRow[] = [];
   for (const r of rows) {
     const alias = NAME_TO_ALIAS.get(r.name);
-    if (alias) out.set(alias, { ...r, id: alias });
-    else if (SIGNS.has(r.id)) byId.push(r);
+    if (alias && better(r, out.get(alias))) out.set(alias, { ...r, id: alias });
+    else if (!alias && SIGNS.has(r.id)) byId.push(r);
   }
   for (const r of byId) if (!out.has(r.id)) out.set(r.id, r);
   return out;
@@ -72,21 +81,26 @@ function signsComplete(pages: unknown[] | null): boolean {
   return full.length > 0 && ids.size >= (full[0]?.recordsTotal ?? Number.POSITIVE_INFINITY);
 }
 
+// Each list is keyed or keyless by its own shape: a keyed list that failed holds its keyless fallback pages.
 function readUdot(raw: RoadsRaw): Udot {
-  const k = raw.keyed;
-  const seg = k
-    ? keyedRows(raw.conditions?.[0])?.map(segmentKeyed)
+  const seg = isKeyedList(raw.conditions)
+    ? keyedRows(raw.conditions?.[0])
+        ?.filter((o) => ROADWAYS.has(str(o.RoadwayName)))
+        .map(segmentKeyed)
     : listRows(raw.conditions)
         ?.filter((o) => ROADWAYS.has(str(o.roadway)))
         .map(segmentRow);
-  const passes = k
-    ? keyedRows(raw.passes?.[0])?.map(passKeyed)
+  const passes = isKeyedList(raw.passes)
+    ? keyedRows(raw.passes?.[0])
+        ?.filter((o) => PASSES.has(str(o.Name)) || PASSES.has(str(o.Id)) || PASSES.has(str(o.MountainPassId)))
+        .map(passKeyed)
     : listRows(raw.passes)
         ?.filter((o) => PASSES.has(str(o.name)) || PASSES.has(str(o.DT_RowId)) || PASSES.has(str(o.mountainPassId)))
         .map(passRow);
-  const signs = k
+  const keyedSigns = isKeyedList(raw.signs);
+  const signs = keyedSigns
     ? keyedRows(raw.signs?.[0])
-        ?.filter((o) => KEYED_IDS.has(str(o.Id)) || NAME_TO_ALIAS.has(str(o.Name)))
+        ?.filter((o) => NAME_TO_ALIAS.has(str(o.Name)))
         .map(signKeyed)
     : listRows(raw.signs)
         ?.filter((o) => SIGNS.has(str(o.DT_RowId)) || NAME_TO_ALIAS.has(str(o.name)))
@@ -101,14 +115,14 @@ function readUdot(raw: RoadsRaw): Udot {
     segments: seg ? new Map(seg.map((s) => [s.name, s])) : null,
     passes: passes ?? null,
     signs: signs ? aliasSigns(signs) : null,
-    signsFull: !k && signsComplete(raw.signs),
+    signsFull: keyedSigns ? missingSigns(raw.signs) === 0 : signsComplete(raw.signs), // a partial keyed list carries
     events,
   };
 }
 
-/** Keyless and no List page passed (refused or down): one crossChecks note per row; it never changes state. */
+/** No List page or keyed list passed (refused or down): one crossChecks note per row; it never changes state. */
 function listAbsence(raw: RoadsRaw, u: Udot): Signal[] {
-  if (raw.keyed || u.segments !== null || u.passes !== null) return [];
+  if (u.segments !== null || u.passes !== null) return [];
   const err = raw.errors?.['list:MountainPasses'] ?? '';
   const why = /HTTP \d{3}|BlockedError/.exec(err)?.[0] ?? 'no page passed the gate';
   return [{ source: 'UDOT list', raw: `unavailable (${why}); WP posts only`, state: 'unknown' }];
@@ -126,18 +140,15 @@ function corridorPass(c: Corridor, u: Udot, prev: RoadStatus | null): RoadStatus
   return hit?.view ?? null;
 }
 
-function corridorSigns(c: Corridor, raw: RoadsRaw, u: Udot, prev: RoadStatus | null): RoadStatus['signs'] {
+function corridorSigns(c: Corridor, u: Udot, prev: RoadStatus | null, now: number): CorridorSigns {
   const def = CORRIDORS[c].signs;
   // A keyed body and a complete keyless pull (slots 0/4/8) are authoritative: a sign missing there is gone. The
-  // three keyless searches miss 9 of the 17 signs, so those ticks keep the previous row's views.
-  const carry = u.signs === null || (!raw.keyed && !u.signsFull);
-  const out: RoadStatus['signs'] = [];
-  for (const id of [...def.travel, ...def.advisory]) {
+  // three keyless searches miss 9 of the 17 signs, so those ticks carry the previous row's views (sign-carry.ts).
+  const fresh = (id: string) => {
     const row = u.signs?.get(id);
-    const view = row ? signView(row, c) : carry ? prev?.signs.find((s) => s.id === id) : undefined;
-    if (view) out.push(view);
-  }
-  return out;
+    return row ? signView(row, c) : undefined;
+  };
+  return carrySigns([...def.travel, ...def.advisory], fresh, u.signs !== null && u.signsFull, prev, now);
 }
 
 export function parseRoads(raw: RoadsRaw, ctx: ParseCtx): Output {
@@ -160,12 +171,13 @@ export function parseRoads(raw: RoadsRaw, ctx: ParseCtx): Output {
     const def = CORRIDORS[c];
     const prev = prevRow(ctx, c);
     const feed = feeds.get(def.wpSite) ?? null;
-    const signs = corridorSigns(c, raw, u, prev);
+    const { signs, seenAt, note } = corridorSigns(c, u, prev, ctx.now);
     const traffic = u.events ? trafficFor(c, u.events, ctx.now) : trafficCarry(prev, ctx.now);
     const signals: Signal[] = [
       ...absent,
       ...traffic.signals,
       ...signs.map((s) => signSignal(s, c)).filter((s): s is Signal => s !== null),
+      ...(note ? [note] : []),
       ...resortSignals(c, raw, ctx.prev, ctx.now),
     ];
     const segments = u.segments
@@ -174,7 +186,7 @@ export function parseRoads(raw: RoadsRaw, ctx: ParseCtx): Output {
           return s ? [s] : [];
         })
       : (prev?.segments ?? []);
-    rows[rowId(c)] = assembleCorridor({
+    const row = assembleCorridor({
       corridor: c,
       now: ctx.now,
       posts: feed ? feed.filter((p) => p.corridors.includes(c)) : null,
@@ -186,6 +198,7 @@ export function parseRoads(raw: RoadsRaw, ctx: ParseCtx): Output {
       advisories: traffic.advisories,
       prev,
     });
+    rows[rowId(c)] = { ...row, signsSeenAt: seenAt };
   }
-  return { rows };
+  return { rows: { ...rows, [UDOT_ROW]: udotState(raw, rows) } };
 }

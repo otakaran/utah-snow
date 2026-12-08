@@ -149,3 +149,41 @@ describe('seasonal passes: signs and events', () => {
     expect(trafficFor('parleys', [e], now).signals).toEqual([{ source: 'UDOT event', raw: text, state: 'traction' }]);
   });
 });
+
+describe('seasonal passes: season wording marks only the clause that names the pass', () => {
+  const now = Date.parse('2026-12-28T13:00:00Z');
+  const event = (route: string, text: string, full: boolean) => ({
+    id: 'udot-event:2',
+    route,
+    layer: 'Incidents',
+    full,
+    startMs: now - 60_000,
+    endMs: null,
+    text,
+  });
+  const p = (t: string, site = CC) => facts(`<p>${t}</p>`, site);
+
+  it('a canyon clause beside a season pass clause keeps the canyon state', () => {
+    const mouth =
+      'SR-190 is CLOSED at the mouth for avalanche control and Guardsman Pass remains closed for the season.';
+    expect(p(mouth)).toMatchObject({ corridors: ['bcc'], state: 'closed' });
+    const toBrighton =
+      'Big Cottonwood Canyon (SR-190) is closed from the mouth to Brighton; Guardsman Pass remains closed for the season.';
+    expect(p(toBrighton)).toMatchObject({ corridors: ['bcc'], state: 'closed' });
+    const law = 'Traction Law in effect for SR-190; Guardsman Pass closed for the season.';
+    expect(p(law)).toMatchObject({ corridors: ['bcc'], state: 'traction' });
+    const sr224 =
+      'Traction Law in effect on SR-224 from Kimball Junction to Park City; Empire Pass closed for the season.';
+    expect(p(sr224, WB)).toMatchObject({ corridors: ['parleys'], state: 'traction' });
+    expect(trafficFor('parleys', [event('SR-224', sr224, false)], now).signals).toEqual([
+      { source: 'UDOT event', raw: sr224, state: 'traction' },
+    ]);
+  });
+
+  it('a seasonal pass event with no milepost stays the Guardsman note', () => {
+    const text = 'Road Closed SR-190 Guardsman Pass Rd (Brighton to Midway), seasonal';
+    expect(trafficFor('bcc', [event('SR-190', text, true)], now).signals).toEqual([
+      { source: 'UDOT event (Guardsman Pass)', raw: text, state: 'unknown' },
+    ]);
+  });
+});

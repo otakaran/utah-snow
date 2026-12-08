@@ -4,7 +4,7 @@
 import type { FetchOpts, FetchX } from '../lib/fetchx.ts';
 
 export type { FetchOpts, FetchResult, FetchX } from '../lib/fetchx.ts';
-export { BlockedError, BudgetError, DeadlineError } from '../lib/fetchx.ts';
+export { BlockedError, BudgetError, DeadlineError, redact } from '../lib/fetchx.ts';
 
 /** Last-good payloads by source_state id. */
 export type PrevRows = Record<string, unknown>;

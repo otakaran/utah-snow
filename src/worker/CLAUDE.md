@@ -14,7 +14,7 @@
 - `MAX_CONN` = 5 fetches (6th slot free for KV). `cron:last` first; `cron/job.ts` writes each job in one batch (failure: `rowsDue` only).
 - `runTick(env, t, { sources, fetchImpl })` -> `{ cron, ext, internal, logs }`; the matrix test (real SOURCES): <= 45 ext, ext + internal <= 50, 0 deferred.
 - `sources/index.ts`: `SOURCES` == `SLOTS` job ids (`index.test.ts`); `staleAfterMin(row)` = `staleByRow[row]` ?? default.
-- `probe-seed.ts` lists only hosts no adapter probes (prism-gcs, roundshot-snowbird, osrm); `probeList()` is the union.
+- `probe-seed.ts` lists only hosts no adapter probes (prism-gcs, roundshot-snowbird, osrm); `probeList()` is the union; never list a keyed URL. Health `udot` = the `udot:roads` row (mode, fallback reason, travel-sign canary): a key fallback, missing or unseen signs, or a newest travel sign over 3 h warn; over 6 h or none fails strict.
 
 ## Storage
 - Only `store/` touches D1 (<= 50 queries per invocation; `batch()`) and KV (`check-repo` flags `env.DB.*`, `env.FRAMES.*`, `.prepare(`).

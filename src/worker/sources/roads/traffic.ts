@@ -8,7 +8,7 @@ import { GUARDSMAN_MP } from '../../../../config/roads.ts';
 import { HOUR, isoToMs, isoUtc } from '../../../shared/time.ts';
 import type { Corridor, RoadStatus } from '../../../shared/types.ts';
 import { REQUIRED_RE, TRACTION_RE } from './classify.ts';
-import { passOnly } from './pass.ts';
+import { corridorPart, passOnly } from './pass.ts';
 import type { Signal } from './raw.ts';
 import type { TrafficEvent } from './udot-list.ts';
 
@@ -51,7 +51,7 @@ function seasonalPass(e: TrafficEvent): string | null {
 }
 
 const incidentState = (e: TrafficEvent): Signal['state'] => {
-  const upper = e.text.toUpperCase();
+  const upper = corridorPart(e.text).toUpperCase();
   return e.full ? 'closed' : TRACTION_RE.test(upper) && REQUIRED_RE.test(upper) ? 'traction' : 'delays';
 };
 

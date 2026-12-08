@@ -94,7 +94,7 @@
 - Open-Meteo is called from the browser only (30 min; 60 on the wall, only if `wx` > 0; visible only, shared cache, 429 backoff).
 - The pick runs in the browser (`src/shared/pick/`): crew pick by default, "as me" per person; the wall shows crew.
 - YouTube works keyless first; `YT_API_KEY` only adds liveness/discovery.
-- Worker secrets: `IP_HASH_SALT`, `PROBE_KEY` (required); `YT_API_KEY`, `UDOT_API_KEY` (optional).
+- Worker secrets: `IP_HASH_SALT`, `PROBE_KEY` (required); `YT_API_KEY`, `UDOT_API_KEY` (optional; CI uploads these two from GitHub secrets after each deploy, only when set).
 - `SITE.origin` in `config/site.ts` is the single source of the public origin (no wrangler var).
 - Link-only, noindex, `Referrer-Policy: no-referrer` site-wide; YouTube iframes override to strict-origin-when-cross-origin.
 - `/api/debug/{probe,tick}` return 404 unless `X-Probe-Key` matches. fetchx never sends Origin or Referer.
@@ -109,7 +109,7 @@
 - MtnPowder sits behind Imperva: `src/web/data/mtnpowder.ts` refetches blocked or red rows in the browser with the same
   parser (`src/shared/mtnpowder.ts`). `blocked` rows are not critical (`isCritical`), so they never fail `?strict=1`.
 - Guardsman (SR-190 from MP 17) and Empire Pass/Marsac (SR-224 MP 2-5) close every winter: pass-only text is a note, never a BCC/Parleys state (the rule is in `roads/pass.ts`); SR-39 is not the Snowbasin route. `/api/drive` routes Brighton/Solitude via the BCC mouth.
-- UDOT re-issues message-sign ids like Cctv ids (all 17 after 2026-11-05): `CORRIDORS` sign ids are aliases matched by `SIGN_NAMES`; a complete full pull is authoritative, search-only ticks carry; a sign over 3 h old gives no minutes.
+- UDOT re-issues message-sign ids like Cctv ids (all 17 after 2026-11-05): `CORRIDORS` sign ids are aliases matched by `SIGN_NAMES`; a complete pull is authoritative, other ticks carry (muted after 60 min unobserved, `roads/sign-carry.ts`); a sign over 3 h old gives no minutes. With `UDOT_API_KEY`: api/v2, 4 calls per roads tick (limit 10 per 60 s); a failing or partial list falls back to the keyless List in the same tick (a bad key is HTTP 400 XML); `fetchx` remembers each `key=` value and `redact()` masks it everywhere.
 - The OSRM demo server allows 1 req/s: `/api/drive` spaces calls 1.1 s, caps 10 lookups/client and 20 misses per day.
 - fetchx sends `cache: 'no-store'`, which workerd turns into `Cache-Control: no-cache`: conditional GETs
   (If-None-Match / If-Modified-Since) must also send `Cache-Control: max-age=0` or they never get a 304.

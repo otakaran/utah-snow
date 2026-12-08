@@ -38,9 +38,12 @@ const upTo = (list: Post[], iso: string) => list.filter((p) => ms(`${p.date_gmt}
 describe('roads: live 2026-10-12 (off-season)', () => {
   const rows = run(live(), '2026-10-13T02:10:00Z');
 
-  it('writes the four corridor rows, all open with no traction law', () => {
-    expect(Object.keys(rows)).toEqual(['roads:lcc', 'roads:bcc', 'roads:parleys', 'roads:snowbasin']);
-    for (const r of Object.values(rows)) expect([r.state, r.tractionLaw]).toEqual(['open', false]);
+  it('writes the four corridor rows, all open with no traction law, and the keyless udot:roads row', () => {
+    const corridors = ['roads:lcc', 'roads:bcc', 'roads:parleys', 'roads:snowbasin'];
+    expect(Object.keys(rows)).toEqual([...corridors, 'udot:roads']);
+    for (const id of corridors) expect([rows[id]?.state, rows[id]?.tractionLaw]).toEqual(['open', false]);
+    const seen = { signsSeenAt: null, signsMissing: null }; // searches only, never a full pull
+    expect(rows['udot:roads']).toEqual({ mode: 'keyless', reason: null, signsAt: '2026-10-13T02:09:00.000Z', ...seen });
     expect(rows['roads:lcc']?.headline).toBe('No active UDOT alerts');
     expect(rows['roads:bcc']).toMatchObject({ headline: '', latestPost: { at: '2026-10-12T16:32:54Z' } });
   });

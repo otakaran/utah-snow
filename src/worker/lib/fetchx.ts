@@ -1,8 +1,11 @@
 // fetchx: every outbound request, from cron or an API route (spec §5.2).
 // One instance per invocation: it owns the external-subrequest budget, the connection semaphore and the deadline.
 // Never sends Origin or Referer, never forwards browser headers, always `cache: 'no-store'` and `redirect: 'manual'`.
+// A `key=` URL parameter is remembered as a secret (lib/log.ts), and every error fx throws carries a redacted message.
 import { BUDGET, MAX_CONN } from '../../../config/schedule.ts';
-import { redact } from './log.ts';
+import { redact, rememberSecret } from './log.ts';
+
+export { redact } from './log.ts'; // adapters reach it through sources/types.ts
 
 export const UA = 'utah-snow/1.0 (+https://utah.otakar.dev; https://github.com/otakaran/utah-snow)';
 // Challenge/WAF markers in the response headers (set-cookie excluded) or the first 2 KB of the body. Imperva marks
@@ -99,6 +102,40 @@ export function looksBlocked(h: Headers, sniff: string): boolean {
   return BLOCKED_RE.test(text) || BLOCKED_RE.test(sniff) || BODY_BLOCKED_RE.test(sniff);
 }
 
+/** The decoded `key=` query value of a URL, or null. */
+function keyParam(url: string): string | null {
+  const v = /[?&]key=([^&#]*)/.exec(url)?.[1];
+  if (!v) return null;
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return v;
+  }
+}
+
+/** The same error with a redacted message (an own data property: DOMException's `message` is a getter). */
+function redactError(err: unknown): unknown {
+  if (!(err instanceof Error)) return err;
+  const message = redact(err.message);
+  if (message !== err.message) {
+    try {
+      Object.defineProperty(err, 'message', { value: message, writable: true, configurable: true });
+    } catch {
+      return new Error(message);
+    }
+  }
+  return err;
+}
+
+/** JSON.parse whose error never quotes the body (V8 quotes its first 10 characters, which may be an echoed key). */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new SyntaxError(`invalid JSON (${text.length} bytes)`);
+  }
+}
+
 const isRedirect = (s: number) => s === 301 || s === 302 || s === 303 || s === 307 || s === 308;
 
 async function readBody(res: Response, kind: BodyKind): Promise<{ data: unknown; bytes: number; sniff: string }> {
@@ -147,6 +184,14 @@ export function createFetchx(o: FetchxOptions = {}): FetchX {
   }
 
   const fx = async <T = unknown>(url0: string, opts: FetchOpts = {}): Promise<FetchResult<T>> => {
+    rememberSecret(keyParam(url0));
+    try {
+      return await send<T>(url0, opts);
+    } catch (err) {
+      throw redactError(err); // a runtime error may quote the URL, a JSON.parse error the body
+    }
+  };
+  const send = async <T>(url0: string, opts: FetchOpts): Promise<FetchResult<T>> => {
     let url = url0;
     if (opts.bust) {
       const u = new URL(url);
@@ -166,7 +211,7 @@ export function createFetchx(o: FetchxOptions = {}): FetchX {
       const blocked = looksBlocked(res.headers, sniff);
       if (blocked && !opts.allowBlocked) throw new BlockedError(`blocked: ${redact(url)}`);
       if (res.status >= 400 && !opts.allowStatus) throw new HttpError(res.status, url);
-      const parsed = kind === 'json' ? JSON.parse(data as string) : data;
+      const parsed = kind === 'json' ? parseJson(data as string) : data;
       return {
         status: res.status,
         url,

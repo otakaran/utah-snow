@@ -1,20 +1,26 @@
-// UDOT message signs (spec §5.6 "Message signs", C.10). Pure. Keyless pages are message/message2/message3;
-// keyed Messages[] entries are '<MSG>LINE<BR/>LINE</MSG>'. Canyon times are keyed by text, never by page order.
+// UDOT message signs (spec §5.6 "Message signs", C.10). Pure. Keyless pages are message/message2/message3; keyed
+// Messages[] entries arrive in the same markup (udot-keyed.ts keyedPage). Canyon times are keyed by text, never by
+// page order.
 import { decodeEntities, stripHtml } from '../../../shared/num.ts';
 import type { Corridor, RoadStatus } from '../../../shared/types.ts';
-import { namesRoad, passOnly } from './pass.ts';
+import { corridorPart, namesRoad, passOnly } from './pass.ts';
 import type { Signal } from './raw.ts';
 
 export type SignView = RoadStatus['signs'][number];
 export interface SignRow {
-  id: string; // keyless DT_RowId
+  id: string; // keyless DT_RowId, keyed 'ADX--' Id; the configured alias once parse.ts matched the name
   name: string;
   pages: string[]; // raw page markup
   at: string | null;
 }
 
-const TRAVEL_LAST_RE = /^(\d+)\s*MIN$/i;
-const TRAVEL_LINE_RE = /^(.+?)\s+(\d+)\s*MIN$/i;
+// A travel time: '13min', '13 MIN', '1hr 5min', '2 HR' (UDOT writes hours from 60 min up: '1hr 25min', '2hr 42min').
+const TIME = String.raw`(?:(\d+)\s*HRS?(?:\s*(\d+)\s*MINS?)?|(\d+)\s*MINS?)`;
+const TRAVEL_LAST_RE = new RegExp(`^${TIME}$`, 'i');
+const TRAVEL_LINE_RE = new RegExp(`^(.+?)\\s+${TIME}$`, 'i');
+/** Minutes of a TIME match's groups (hours, minutes after hours, minutes alone). */
+const minutesOf = (h?: string, hm?: string, m?: string): number =>
+  h === undefined ? Number(m) : Number(h) * 60 + Number(hm ?? 0);
 const SPEED_RE = /^\d+$/;
 export const SIGN_FLAG_RE = /TRACTION|CHAIN|4WD|AWD|CLOSED|AVALANCHE|INTERLODGE|DELAY|CONGESTION|CRASH|ACCIDENT/i;
 const SIGN_TRACTION_RE = /TRACTION|CHAIN|4WD|AWD|4X4/i;
@@ -25,7 +31,6 @@ const LCC_RE = /LITTLE\s+COTTONWOOD|\bLCC\b/i;
 
 const pageLines = (page: string): string[] =>
   page
-    .replace(/<\/?MSG>/gi, '')
     .split(/<br\s*\/?>/i)
     .map((s) => decodeEntities(stripHtml(s)).replace(/\s+/g, ' ').trim())
     .filter(Boolean);
@@ -35,14 +40,18 @@ export function parsePage(page: string): { lines: string[]; travel: SignView['tr
   const lines = pageLines(page);
   const last = TRAVEL_LAST_RE.exec(lines[lines.length - 1] ?? '');
   if (last && lines.length > 1) {
-    return { lines, travel: [{ dest: lines.slice(0, -1).join(' '), min: Number(last[1]) }], advisory: [] };
+    return {
+      lines,
+      travel: [{ dest: lines.slice(0, -1).join(' '), min: minutesOf(last[1], last[2], last[3]) }],
+      advisory: [],
+    };
   }
   const travel: SignView['travel'] = [];
   const header: string[] = [];
   const advisory: string[] = [];
   for (const line of lines) {
     const m = TRAVEL_LINE_RE.exec(line);
-    if (m) travel.push({ dest: [...header, m[1] ?? ''].join(' '), min: Number(m[2]) });
+    if (m) travel.push({ dest: [...header, m[1] ?? ''].join(' '), min: minutesOf(m[2], m[3], m[4]) });
     else if (SPEED_RE.test(line)) continue;
     else if (travel.length) advisory.push(line);
     else header.push(line);
@@ -50,13 +59,6 @@ export function parsePage(page: string): { lines: string[]; travel: SignView['tr
   if (!travel.length) advisory.push(...header);
   return { lines, travel, advisory };
 }
-
-/** Keyed Messages[] entry -> pages (one per <MSG> block). */
-export const keyedPages = (entry: string): string[] =>
-  entry
-    .split(/<\/MSG>/i)
-    .map((s) => s.replace(/<MSG>/gi, '').trim())
-    .filter(Boolean);
 
 export function canyonOf(dest: string): 'lcc' | 'bcc' | null {
   if (BCC_RE.test(dest)) return 'bcc';
@@ -93,7 +95,7 @@ export function signView(row: SignRow, corridor: Corridor): SignView {
 function statePages(t: string): string {
   const pages = t.split(' / ');
   const pass = pages.map((p) => passOnly(p.toUpperCase()));
-  if (!pass.includes(true)) return t;
+  if (!pass.includes(true)) return corridorPart(t);
   if (pages.some((p, i) => pass[i] && !SIGN_FLAG_RE.test(p)) && !namesRoad(t.toUpperCase())) return '';
   return pages.filter((_, i) => !pass[i]).join(' / ');
 }

@@ -51,4 +51,19 @@ export interface RoadStatus {
   } | null;
   parkingFull: ResortId[];
   crossChecks: { source: string; raw: string; state: RoadState }[];
+  // ISO: when a keyed body or a complete keyless pull last observed every sign. Carried sign views older than
+  // 60 min lose their minutes and text (roads/sign-carry.ts). Absent in rows written before 2026-12-08.
+  signsSeenAt?: string | null;
+}
+
+/**
+ * source_state 'udot:roads' (written by the roads job, read by /api/health): how the run read UDOT and the newest
+ * `at` among the configured travel-time signs (the freshness canary).
+ */
+export interface UdotRoadsState {
+  mode: 'keyed' | 'keyless' | 'keyed-fallback'; // keyed-fallback: a keyed list failed and came from the keyless List
+  reason: string | null; // keyed-fallback only: 'messagesigns 429', 'all 400' (bad key)
+  signsAt: string | null; // ISO
+  signsSeenAt?: string | null; // ISO: the last complete sign pull (RoadStatus.signsSeenAt); absent in older rows
+  signsMissing?: number | null; // configured sign names a keyed sign list lacked (null = keyless); absent in older rows
 }

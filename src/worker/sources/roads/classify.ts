@@ -20,7 +20,7 @@ import {
 } from '../../../shared/time.ts';
 import type { Corridor, ResortId, RoadState, RoadStatus } from '../../../shared/types.ts';
 import { parkingIn, parkingOpenIn } from './parking.ts';
-import { namesRoad, passOnly } from './pass.ts';
+import { corridorPart, namesRoad, passOnly } from './pass.ts';
 import { str } from './raw.ts';
 
 export interface PostFacts {
@@ -156,7 +156,7 @@ export function classifyPost(post: unknown, site: string): PostFacts | null {
   const keep = aboutPass
     ? []
     : all.filter((_, i) => !passOnly(up[i] ?? '') && !(guard.length && HEADING_RE.test(up[i] ?? '')));
-  const S = keep.map((s) => s.toUpperCase()).join('\n');
+  const S = keep.map((s) => corridorPart(s).toUpperCase()).join('\n'); // a season pass clause bears no state
 
   const lifted = TRACTION_LIFT_RE.test(S);
   const traction = TRACTION_RE.test(S) && REQUIRED_RE.test(S) && !lifted;

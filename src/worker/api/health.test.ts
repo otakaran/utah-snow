@@ -183,6 +183,28 @@ describe('/api/health', () => {
     expect(((await parse.json()) as { failures: string[] }).failures).toEqual(['red:resort:snowbird']);
   });
 
+  it('udot: the roads run mode shows; a key fallback warns, travel signs frozen past 6 h fail strict', async () => {
+    // Nov 2026: the signs sat frozen for a month while every roads row stayed green
+    const now = Date.now();
+    await runTick(env, now, { sources: [] });
+    const put = env.DB.prepare(
+      "INSERT OR REPLACE INTO source_state (source_id, payload, fetched_at, ok_at, status, fail_count) VALUES ('udot:roads', ?1, ?2, ?2, 'ok', 0)",
+    );
+    const state = (signsAgeMin: number) =>
+      JSON.stringify({ mode: 'keyed-fallback', reason: 'messagesigns 400', signsAt: isoUtc(now - signsAgeMin * MIN) });
+    await put.bind(state(8), now).run();
+    const fresh = await get('/api/health?strict=1');
+    expect(fresh.status).toBe(200);
+    expect(await fresh.json()).toMatchObject({
+      warnings: ['udot:keyed-fallback(messagesigns 400)'],
+      udot: { mode: 'keyed-fallback', reason: 'messagesigns 400', signsAgeMin: 8, ranAt: isoUtc(now) },
+    });
+    await put.bind(state(30 * 24 * 60), now).run();
+    const frozen = await get('/api/health?strict=1');
+    expect(frozen.status).toBe(503);
+    expect(((await frozen.json()) as { failures: string[] }).failures).toEqual(['udot-signs:43200m']);
+  });
+
   it('unknown routes: /api 404 and 405 are no-store JSON, other paths 404 text/plain', async () => {
     const missing = await get('/api/nope');
     expect(missing.status).toBe(404);

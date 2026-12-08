@@ -26,7 +26,9 @@ export interface MetaRow {
 }
 
 const COLS = 'source_id, source_as_of, fetched_at, ok_at, status, error, fail_count';
-const PAYLOAD_ROWS = [CRON_LAST, 'yt:state', 'cams:status', 'nws:points'].map((id) => `'${id}'`).join(', '); // /api/health reads them
+const PAYLOAD_ROWS = [CRON_LAST, 'yt:state', 'cams:status', 'nws:points', 'udot:roads'] // /api/health reads them
+  .map((id) => `'${id}'`)
+  .join(', ');
 
 export function parseCronLast(payload: string | null | undefined): CronLast | null {
   if (!payload) return null;

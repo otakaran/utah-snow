@@ -3,7 +3,7 @@ import { localDate, localHM } from '../../../shared/time.ts';
 import guardsmanJson from '../fixtures/roads/20261012-guardsman.json?raw';
 import liveJson from '../fixtures/roads/20261012-live.json?raw';
 import { classifyPost, postText } from './classify.ts';
-import { canyonOf, keyedPages, parsePage } from './signs.ts';
+import { canyonOf, parsePage } from './signs.ts';
 
 const CC = 'https://cottonwoodcanyons.udot.utah.gov';
 const OV = 'https://ogdenvalley.udot.utah.gov';
@@ -157,6 +157,5 @@ describe('signs', () => {
       { dest: 'TIME TO I-84', min: 39 },
     ]);
     expect(parsePage('SPEED LIMIT<br/>45<br/>CHAINS REQUIRED').advisory).toEqual(['SPEED LIMIT', 'CHAINS REQUIRED']);
-    expect(keyedPages('<MSG>A<BR/>B</MSG><MSG>C</MSG>')).toEqual(['A<BR/>B', 'C']);
   });
 });
