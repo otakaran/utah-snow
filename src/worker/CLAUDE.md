@@ -7,7 +7,7 @@
 - One adapter per source: `sources/<id>.ts` + `<id>.test.ts` + `fixtures/<id>/<YYYYMMDD>-<tag>.<ext>` (+ `<id>/` helpers).
 - `Source` = `{ id, staleAfterMin, rows, reads?, staleByRow?, rowsDue?(now), maxSubrequests(ctx), maxPuts?, probes, fetch, parse }`.
 - Job ids: `resort:<id>` (mtnpowder serves solitude + deer-valley), `avy`, `nws-grid:<resort>:<point>`, else the file name.
-- `sources/maintenance.ts` (slot 9 at 08-11Z + Mondays 12Z) runs `hdrelay-config`, `udot-cam-check`, `nws-points` (only it may import them); `rowsDue` = the due sub's row.
+- `sources/maintenance.ts` (slot 9 at 08-11Z, 16Z + Mondays 12Z) runs `snotel-median` (08Z), `udot-cam-check` (09-11Z), `nws-points` (Mon 12Z), `hdrelay-config` (16Z); only it may import them; `rowsDue` = the due sub's row.
 
 ## Dispatcher and budget (`cron/dispatcher.ts`)
 - Slots and job ids come from `config/schedule.ts`; admit jobs while `sum(maxSubrequests) <= 45` (redirects and `caches.*` count) and fetches + `internalOf(jobs)` (3 + one D1 batch + `maxPuts` per job, the 3 = Scheduler read + tick-start read + cron:last batch) <= 50: the free plan counts D1/KV calls as subrequests.

@@ -108,8 +108,8 @@
 - Snowbird's API returns 500 for any foreign Origin; NWS 403s without a UA; HDRelay needs an explicit UA and never a Referer.
 - MtnPowder sits behind Imperva: `src/web/data/mtnpowder.ts` refetches blocked or red rows in the browser with the same
   parser (`src/shared/mtnpowder.ts`). `blocked` rows are not critical (`isCritical`), so they never fail `?strict=1`.
-- Guardsman Pass (SR-190 from MP `GUARDSMAN_MP` 17) closes every winter: its UDOT posts and events only set the BCC
-  `guardsman` note, never a BCC closure. `/api/drive` routes Brighton/Solitude via the BCC mouth, warns on the rest.
+- Guardsman (SR-190 from MP 17) and Empire Pass/Marsac (SR-224 MP 2-5) close every winter: pass-only text is a note, never a BCC/Parleys state (the rule is in `roads/pass.ts`); SR-39 is not the Snowbasin route. `/api/drive` routes Brighton/Solitude via the BCC mouth.
+- UDOT re-issues message-sign ids like Cctv ids (all 17 after 2026-11-05): `CORRIDORS` sign ids are aliases matched by `SIGN_NAMES`; a complete full pull is authoritative, search-only ticks carry; a sign over 3 h old gives no minutes.
 - The OSRM demo server allows 1 req/s: `/api/drive` spaces calls 1.1 s, caps 10 lookups/client and 20 misses per day.
 - fetchx sends `cache: 'no-store'`, which workerd turns into `Cache-Control: no-cache`: conditional GETs
   (If-None-Match / If-Modified-Since) must also send `Cache-Control: max-age=0` or they never get a 304.
