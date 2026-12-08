@@ -3,7 +3,7 @@
 // page order.
 import { decodeEntities, stripHtml } from '../../../shared/num.ts';
 import type { Corridor, RoadStatus } from '../../../shared/types.ts';
-import { namesRoad, passOnly } from './pass.ts';
+import { corridorPart, namesRoad, passOnly } from './pass.ts';
 import type { Signal } from './raw.ts';
 
 export type SignView = RoadStatus['signs'][number];
@@ -95,7 +95,7 @@ export function signView(row: SignRow, corridor: Corridor): SignView {
 function statePages(t: string): string {
   const pages = t.split(' / ');
   const pass = pages.map((p) => passOnly(p.toUpperCase()));
-  if (!pass.includes(true)) return t;
+  if (!pass.includes(true)) return corridorPart(t);
   if (pages.some((p, i) => pass[i] && !SIGN_FLAG_RE.test(p)) && !namesRoad(t.toUpperCase())) return '';
   return pages.filter((_, i) => !pass[i]).join(' / ');
 }
