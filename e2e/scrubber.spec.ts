@@ -124,10 +124,15 @@ test('both dots of each clear pair take real taps in any order, before and after
 test('a frame that is still loading never shows the previous frame under its time', async ({ page }) => {
   await stubTimelapse(page, FRAMES);
   const slow = FRAMES[N - 2]?.thumb ?? '';
+  // Held until the test lets go: a fixed delay raced the steps below on a loaded machine (the frame is preloaded).
+  let release = (): void => {};
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
   await page.route(
     (url) => url.href === slow,
     async (route) => {
-      await new Promise((r) => setTimeout(r, 5000));
+      await held;
       await route.fulfill({ contentType: 'image/gif', body: GIF });
     },
   );
@@ -151,6 +156,7 @@ test('a frame that is still loading never shows the previous frame under its tim
   expect(await img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(0);
   // 2026-12-07 review: the empty view gave no cue; it says "loading…" (as tile captions do) until the frame lands
   await expect(scrubber.getByTestId('scrub-loading')).toHaveText('loading…');
+  release();
   await expect(scrubber.getByTestId('scrub-loading')).toHaveCount(0, { timeout: 10_000 });
 });
 
