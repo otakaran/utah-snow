@@ -83,6 +83,23 @@ describe('roads fetch plan', () => {
     expect([state.mode, state.reason]).toEqual(['keyed-fallback', 'messagesigns 429']);
   });
 
+  it('keyed: a valid but partial list lacking a configured roadway or pass falls back; partial signs are carried', async () => {
+    const body = JSON.parse(keyedJson) as RoadsRaw;
+    const twenty = (list: unknown[] | null) => ((list?.[0] ?? []) as unknown[]).slice(0, 2); // a truncated answer
+    const keyed = { roadconditions: twenty(body.conditions), mountainpasses: twenty(body.passes), event: body.events };
+    const fetch = (async (url: string) => {
+      const ep = /\/api\/v2\/get\/(\w+)/.exec(url)?.[1];
+      if (ep === 'messagesigns') return ok(url, ((body.signs?.[0] ?? []) as unknown[]).slice(0, 8)); // 2 configured
+      return ok(url, ep ? keyed[ep as keyof typeof keyed] : url.includes('/List/') ? LIST_PAGE : []);
+    }) as unknown as FetchCtx['fetch'];
+    const raw = await fetchRoads(ctxOf(fetch, 2, true));
+    expect(raw.fallback).toEqual({ roadconditions: 'partial', mountainpasses: 'partial' });
+    const rows = parseRoads(raw, { now: Date.parse('2026-12-08T03:44:00Z'), prev: {} }).rows;
+    expect(rows['udot:roads']).toMatchObject({ mode: 'keyed-fallback', signsMissing: 15, signsSeenAt: null });
+    const parleys = rows['roads:parleys'] as RoadStatus; // 6032 and 3395 fresh, the rest carried (none: no prev)
+    expect(parleys.signs.map((s) => s.id)).toEqual(['6032', '3395']);
+  });
+
   it('keyless: a 403 from /List/GetData skips the other List calls; rows come from WP and note it', async () => {
     const urls: string[] = [];
     const fetch = (async (url: string) => {

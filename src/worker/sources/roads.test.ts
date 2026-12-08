@@ -42,8 +42,8 @@ describe('roads: live 2026-10-12 (off-season)', () => {
     const corridors = ['roads:lcc', 'roads:bcc', 'roads:parleys', 'roads:snowbasin'];
     expect(Object.keys(rows)).toEqual([...corridors, 'udot:roads']);
     for (const id of corridors) expect([rows[id]?.state, rows[id]?.tractionLaw]).toEqual(['open', false]);
-    const udot = { mode: 'keyless', reason: null, signsAt: '2026-10-13T02:09:00.000Z', signsSeenAt: null };
-    expect(rows['udot:roads']).toEqual(udot); // signs 1 min before the capture; searches only, never a full pull
+    const seen = { signsSeenAt: null, signsMissing: null }; // searches only, never a full pull
+    expect(rows['udot:roads']).toEqual({ mode: 'keyless', reason: null, signsAt: '2026-10-13T02:09:00.000Z', ...seen });
     expect(rows['roads:lcc']?.headline).toBe('No active UDOT alerts');
     expect(rows['roads:bcc']).toMatchObject({ headline: '', latestPost: { at: '2026-10-12T16:32:54Z' } });
   });

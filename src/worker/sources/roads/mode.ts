@@ -6,7 +6,7 @@ import { CORRIDORS } from '../../../../config/roads.ts';
 import { isoToMs } from '../../../shared/time.ts';
 import type { RoadStatus, UdotRoadsState } from '../../../shared/types.ts';
 import type { RoadsRaw } from './raw.ts';
-import { KEYED_ENDPOINTS } from './udot-keyed.ts';
+import { KEYED_ENDPOINTS, missingSigns } from './udot-keyed.ts';
 
 export const UDOT_ROW = 'udot:roads';
 
@@ -37,5 +37,6 @@ export function udotState(raw: RoadsRaw, rows: Record<string, RoadStatus>): Udot
     reason,
     signsAt,
     signsSeenAt,
+    signsMissing: missingSigns(raw.signs),
   };
 }

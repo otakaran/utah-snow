@@ -4,12 +4,13 @@
 // Keyless: UDOT's /List/GetData has answered 403 to Worker egress, so one MountainPasses call goes first and a 403
 // or block skips every other List call (traffic searches included): the rows then come from the WP feeds.
 // Keyed (UDOT_API_KEY): the four api/v2 lists every tick (4 of the key's 10 calls a minute). A list that fails
-// (HTTP 400 bad key, 401/403, 429, timeout, non-array or empty body) falls back to its keyless List pages in the
+// (HTTP 400 bad key, 401/403, 429, timeout, non-array or empty body, a body lacking a configured roadway or pass)
+// falls back to its keyless List pages in the
 // same tick, so a bad, revoked or throttled key never darkens a row; raw.fallback says which and why.
 import { CORRIDORS, SIGN_SEARCH } from '../../../../config/roads.ts';
 import { BlockedError, BudgetError, DeadlineError, type FetchCtx, type FetchOpts, JSON_GET, redact } from '../types.ts';
 import type { RoadsRaw } from './raw.ts';
-import { KEYED_ENDPOINTS, type KeyedEndpoint, keyedRows, keyedUrl } from './udot-keyed.ts';
+import { KEYED_ENDPOINTS, type KeyedEndpoint, keyedCovers, keyedRows, keyedUrl } from './udot-keyed.ts';
 import { fetchPages, listUrl } from './udot-list.ts';
 
 export const SITES: readonly string[] = [...new Set(Object.values(CORRIDORS).map((d) => d.wpSite))];
@@ -84,8 +85,9 @@ export async function fetchRoads(ctx: FetchCtx): Promise<RoadsRaw> {
   const fallback: Partial<Record<KeyedEndpoint, string>> = {};
   const keyedList = async (ep: KeyedEndpoint, key: string): Promise<{ keyed?: unknown; pages?: unknown[] }> => {
     const { data, why } = await attempt(keyedUrl(ep, key), `api:${ep}`);
-    if (keyedRows(data)) return { keyed: data };
-    fallback[ep] = why ?? 'empty';
+    const rows = keyedRows(data);
+    if (rows && keyedCovers(ep, rows)) return { keyed: data };
+    fallback[ep] = why ?? (rows ? 'partial' : 'empty');
     return { pages: await FALLBACK[ep].run(get) };
   };
   const keyedTask = async (key: string) => {

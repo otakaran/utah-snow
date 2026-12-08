@@ -14,7 +14,7 @@ import { type RoadsRaw, type Signal, str } from './raw.ts';
 import { type CorridorSigns, carrySigns } from './sign-carry.ts';
 import { type SignRow, signSignal, signView } from './signs.ts';
 import { trafficCarry, trafficFor } from './traffic.ts';
-import { eventKeyed, isKeyedList, keyedRows, passKeyed, segmentKeyed, signKeyed } from './udot-keyed.ts';
+import { eventKeyed, isKeyedList, keyedRows, missingSigns, passKeyed, segmentKeyed, signKeyed } from './udot-keyed.ts';
 import {
   asPage,
   type ListPage,
@@ -107,7 +107,7 @@ function readUdot(raw: RoadsRaw): Udot {
     segments: seg ? new Map(seg.map((s) => [s.name, s])) : null,
     passes: passes ?? null,
     signs: signs ? aliasSigns(signs) : null,
-    signsFull: keyedSigns || signsComplete(raw.signs),
+    signsFull: keyedSigns ? missingSigns(raw.signs) === 0 : signsComplete(raw.signs), // a partial keyed list carries
     events,
   };
 }

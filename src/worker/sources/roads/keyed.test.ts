@@ -78,6 +78,7 @@ describe('roads keyed (real api/v2 payload)', () => {
       reason: null,
       signsAt: '2026-12-08T03:32:23.000Z',
       signsSeenAt: '2026-12-08T03:44:00.000Z',
+      signsMissing: 0,
     });
   });
 

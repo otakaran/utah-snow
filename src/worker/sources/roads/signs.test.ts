@@ -102,7 +102,13 @@ describe('roads signs: rows match their configured alias by UDOT name (ids re-is
     };
     r.signs = [[sign, { ...sign, Id: 'ADX--99002', Name: 'I-15 NB @ 600 N' }]];
     const bcc = run(r, october)['roads:bcc'];
-    expect(bcc?.signs.map((s) => [s.id, s.travel[0]?.min])).toEqual([['6040', 29]]); // keyed bodies are complete
+    // 16 of the 17 names are missing: the list is partial, so the others are carried (muted: never observed)
+    expect(bcc?.signs.map((s) => [s.id, s.travel[0]?.min])).toEqual([
+      ['6019', undefined],
+      ['6040', 29],
+      ['2440', undefined],
+    ]);
+    expect(bcc?.signsSeenAt).toBeNull();
   });
 
   it('signSignal: a seasonal-pass sign is recorded only', () => {

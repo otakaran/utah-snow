@@ -4,6 +4,7 @@
 // key answers HTTP 400 '<Error><Message>Invalid Key</Message></Error>' (XML), which fetch.ts turns into a fallback.
 // Signs: Messages[] holds one entry per page, lines split by '\n', a travel time after a '\t'; a blank sign is
 // ['NO_MESSAGE']. Rows match their alias by Name in parse.ts (the 'ADX--' Ids are never configured).
+import { CORRIDORS, type MountainPass, SIGN_NAMES } from '../../../../config/roads.ts';
 import { num, range, text } from '../../../shared/num.ts';
 import { isoUtc } from '../../../shared/time.ts';
 import { str } from './raw.ts';
@@ -21,6 +22,35 @@ export function keyedRows(body: unknown): Record<string, unknown>[] | null {
   if (!Array.isArray(body)) return null;
   const rows = body.filter((o): o is Record<string, unknown> => !!o && typeof o === 'object' && !Array.isArray(o));
   return rows.length ? rows : null;
+}
+
+const DEFS = Object.values(CORRIDORS);
+const ROADWAYS: readonly string[] = DEFS.flatMap((d) => d.roadways);
+const PASSES: readonly MountainPass[] = DEFS.flatMap((d): readonly MountainPass[] => d.passes);
+const SIGN_NAME_LIST: readonly string[] = Object.values(SIGN_NAMES);
+
+/**
+ * A valid keyed body that lacks a configured roadway or pass is partial (a truncated or filtered answer): fetch.ts
+ * falls back to the keyless list for it. Signs are judged in parse (missingSigns), events never.
+ */
+export function keyedCovers(ep: KeyedEndpoint, rows: Record<string, unknown>[]): boolean {
+  if (ep === 'roadconditions') {
+    const have = new Set(rows.map((o) => str(o.RoadwayName)));
+    return ROADWAYS.every((r) => have.has(r));
+  }
+  if (ep === 'mountainpasses') {
+    return PASSES.every((p) =>
+      rows.some((o) => str(o.Name) === p.name || num(o.Id) === p.rowId || num(o.MountainPassId) === p.apiId),
+    );
+  }
+  return true;
+}
+
+/** Configured sign names a keyed sign body lacks (0 = complete), or null when the list is not keyed. */
+export function missingSigns(pages: unknown[] | null | undefined): number | null {
+  if (!isKeyedList(pages)) return null;
+  const have = new Set((keyedRows(pages?.[0]) ?? []).map((o) => str(o.Name)));
+  return SIGN_NAME_LIST.filter((n) => !have.has(n)).length;
 }
 
 /** A raw list field holds the keyed body as its one entry (an array); keyless fields hold DataTables pages. */

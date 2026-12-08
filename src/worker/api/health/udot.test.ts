@@ -51,5 +51,7 @@ describe('udotHealth', () => {
     expect(udotHealth(seen(60), NOW, NOW, false).warnings).toEqual([]);
     expect(udotHealth(seen(61), NOW, NOW, false).warnings).toEqual(['udot-signs:unseen 61m']);
     expect(udotHealth(seen(null), NOW, NOW, false).warnings).toEqual(['udot-signs:unseen']);
+    const partial = { ...row('keyed', 10), signsSeenAt: isoUtc(NOW - 61 * MIN), signsMissing: 12 };
+    expect(udotHealth(partial, NOW, NOW, true).warnings).toEqual(['udot-signs:missing 12', 'udot-signs:unseen 61m']);
   });
 });

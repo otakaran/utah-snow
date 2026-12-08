@@ -65,4 +65,5 @@ export interface UdotRoadsState {
   reason: string | null; // keyed-fallback only: 'messagesigns 429', 'all 400' (bad key)
   signsAt: string | null; // ISO
   signsSeenAt?: string | null; // ISO: the last complete sign pull (RoadStatus.signsSeenAt); absent in older rows
+  signsMissing?: number | null; // configured sign names a keyed sign list lacked (null = keyless); absent in older rows
 }
