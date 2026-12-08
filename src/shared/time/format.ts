@@ -19,6 +19,14 @@ export function hm24(clock: string): string | null {
   return `${pad((raw % 12) + (m[3]?.toLowerCase() === 'p' ? 12 : 0))}:${m[2]}`;
 }
 
+/** Local 'HH:MM' -> '4:30 PM', the one 12 h form of every clock time the UI prints; anything else passes through. */
+export function hm12(hm: string | null | undefined): string {
+  const m = /^(\d{1,2}):(\d{2})(?!\d)/.exec(hm ?? '');
+  if (!m) return hm ?? '';
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 /** Month number 1-12 for 'Jan' / 'JAN' / 'january' (3-letter or full English name, any case); 0 otherwise. */
 export function monthNum(name: string): number {
   const n = name.trim().toLowerCase();

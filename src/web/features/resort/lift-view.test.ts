@@ -6,10 +6,13 @@ const lift = (updatedAt: string | null): LiftStatus => ({ id: 'x', name: 'X', st
 const gate = (state: Gate['state']): Gate => ({ name: 'G', state });
 
 describe('liftWord', () => {
-  it('shows Closed red only while lifts run, grey otherwise; other states keep their plate', () => {
-    expect(liftWord('closed', true)).toEqual({ tone: 'bad', word: 'Closed' });
-    expect(liftWord('closed', false)).toEqual({ tone: 'off', word: 'Closed' });
-    expect(liftWord('open', false)).toEqual({ tone: 'ok', word: 'Open' });
+  it('shows Closed red only while lifts run; outside hours open plates go quiet too; night keeps them lit', () => {
+    expect(liftWord('closed', 'day')).toEqual({ tone: 'bad', word: 'Closed' });
+    expect(liftWord('closed', 'off')).toEqual({ tone: 'off', word: 'Closed' });
+    expect(liftWord('open', 'day')).toEqual({ tone: 'ok', word: 'Open' });
+    expect(liftWord('open', 'off')).toEqual({ tone: 'off', word: 'Open' }); // Snowbasin's overnight 'open' rows
+    expect(liftWord('closed', 'night')).toEqual({ tone: 'off', word: 'Closed' });
+    expect(liftWord('open', 'night')).toEqual({ tone: 'ok', word: 'Open' });
   });
 });
 

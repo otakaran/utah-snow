@@ -1,28 +1,13 @@
-// Pure view helpers for the resort page (spec §8.7): the season status word, lift grouping, C.8 lift hours, days
+// Pure view helpers for the resort page (spec §8.7): lift grouping, C.8 lift hours, days
 // left and the drive line (the snow-level word is conditions/forecast-rows.ts `levelStatus`). No Date/Intl.
 import { CAP_GROUPS } from '../../../../config/ikon.ts';
 import { type LiftHours, type LiftWindow, RESORTS } from '../../../../config/resorts.ts';
 import { type CapDay, crewRemaining, group, remaining } from '../../../shared/caps.ts';
-import type { Badge } from '../../../shared/freshness.ts';
 import type { DriveMatrix } from '../../../shared/geo.ts';
 import type { ParkingDay } from '../../../shared/parking.ts';
-import { formatLocalDate } from '../../../shared/time.ts';
+import { formatLocalDate, hm12 } from '../../../shared/time.ts';
 import type { LiftStatus, PointForecast, ResortId, ResortSnapshot, SnotelSeries } from '../../../shared/types.ts';
 import { fmt, type Units } from '../../../shared/units.ts';
-import type { StatusWord } from '../../ui/status.ts';
-
-const SEASON: Record<ResortSnapshot['season'], StatusWord> = {
-  open: { tone: 'ok', word: 'Open' },
-  'closed-for-day': { tone: 'bad', word: 'Closed today' },
-  preseason: { tone: 'off', word: 'Pre-season' },
-  unknown: { tone: 'off', word: 'Unknown' },
-};
-
-export const seasonStatus = (season: ResortSnapshot['season'] | undefined): StatusWord =>
-  season ? SEASON[season] : SEASON.unknown;
-
-/** Stale data never shows a solid state (the chip turns into 'Last known: Open?'). */
-export const isStale = (fresh: Badge | null): boolean => fresh === 'amber' || fresh === 'red';
 
 /** A resort row with every section the page reads, else null (a seeded or legacy row may be `{}`). */
 export function resortData(data: ResortSnapshot | null | undefined): ResortSnapshot | null {
@@ -48,14 +33,6 @@ export function groupByArea(list: readonly LiftStatus[]): { area: string; lifts:
   }
   if (groups.size > 1 && groups.size === list.length) return [{ area: 'Lifts', lifts: [...list] }];
   return [...groups].map(([area, lifts]) => ({ area, lifts }));
-}
-
-/** '16:30' -> '4:30 PM'; anything else passes through. */
-export function hm12(hm: string | null | undefined): string {
-  const m = /^(\d{1,2}):(\d{2})/.exec(hm ?? '');
-  if (!m) return hm ?? '';
-  const h = Number(m[1]);
-  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
 /** '9:15 AM–4:30 PM', 'until 12:00 PM' or 'from 9:00 AM' with one end; '' when both ends are missing. */

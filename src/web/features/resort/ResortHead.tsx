@@ -11,17 +11,9 @@ import type { Units } from '../../../shared/units.ts';
 import { clockRel, qty } from '../../lib/format.ts';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
-import { resortFreshWord } from '../../ui/status.ts';
+import { isStale, resortFreshWord, resortWord } from '../../ui/status.ts';
 import { Amount, Count, Tile } from './Amount.tsx';
-import {
-  bookLabel,
-  type DaysLeft,
-  type DriveInfo,
-  isStale,
-  ofTotal,
-  resortData,
-  seasonStatus,
-} from './resort-model.ts';
+import { bookLabel, type DaysLeft, type DriveInfo, ofTotal, resortData } from './resort-model.ts';
 
 interface Props {
   id: ResortId;
@@ -92,7 +84,7 @@ export function ResortHead({ id, block, drive, today, now, units, days }: Props)
   const def = RESORTS[id];
   const r = resortData(block?.data);
   const fresh = block ? badge(block.meta, now) : null;
-  const season = seasonStatus(r?.season);
+  const season = resortWord(block, id, now);
   const pre = r?.season === 'preseason'; // every snow field is null until the first report (spec §5.5)
   const links: { conditions: string; lifts?: string } = def.links;
   return (
@@ -104,7 +96,7 @@ export function ResortHead({ id, block, drive, today, now, units, days }: Props)
         {def.name}
       </h1>
       <div class="rs-flex">
-        <StatusChip tone={season.tone} word={season.word} stale={isStale(fresh) && season.tone !== 'off'} size="lg" />
+        <StatusChip tone={season.tone} word={season.word} stale={isStale(fresh) && season.hedge} size="lg" />
         {pre ? <span class="rs-dim">{openingText(def.projectedOpen, today)}</span> : null}
       </div>
       <div class="rs-flex rs-hero">

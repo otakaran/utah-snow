@@ -16,8 +16,8 @@ import { clockRel } from '../../lib/format.ts';
 import { Countdown } from '../../ui/Countdown.tsx';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
-import { resortFreshWord } from '../../ui/status.ts';
-import { type DaysPart, liftsText, preseasonLine, resortStatus, trailsText, windText } from './resort-facts.ts';
+import { isStale, resortFreshWord, resortWord } from '../../ui/status.ts';
+import { type DaysPart, liftsText, preseasonLine, trailsText, windText } from './resort-facts.ts';
 
 export interface ResortCardProps {
   id: ResortId;
@@ -96,7 +96,7 @@ export function ResortCard(p: ResortCardProps) {
   const data: Partial<ResortSnapshot> | null = p.block?.data ?? null;
   const meta = p.block?.meta;
   const b = meta ? badge(meta, p.now) : 'red';
-  const st = resortStatus(data);
+  const st = resortWord(p.block, p.id, p.now);
   const pre = data?.season === 'preseason';
   const park = p.date ? parkingCal(p.id, p.date) : null;
   const [opened, setOpened] = useState(false); // compact: opened once, so the hero stays mounted
@@ -113,7 +113,7 @@ export function ResortCard(p: ResortCardProps) {
         </span>
       ) : null}
       <h3 class="rc-name">{def.name}</h3>
-      <StatusChip tone={st.tone} word={st.word} stale={b === 'red' && st.tone !== 'off'} />
+      <StatusChip tone={st.tone} word={st.word} stale={isStale(b) && st.hedge} />
     </>
   );
   const body = (

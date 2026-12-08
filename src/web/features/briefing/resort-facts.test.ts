@@ -1,18 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CapDay } from '../../../shared/caps.ts';
-import type { ResortSnapshot } from '../../../shared/types.ts';
-import { daysLeft, driveText, liftsText, preseasonLine, resortStatus, windText } from './resort-facts.ts';
-
-describe('resortStatus', () => {
-  it('maps season and holds to a tone and word, tolerating empty rows', () => {
-    expect(resortStatus({})).toEqual({ tone: 'off', word: 'No report' });
-    expect(resortStatus({ season: 'preseason' })).toEqual({ tone: 'off', word: 'Pre-season' });
-    const lifts = { open: 5, hold: 2, scheduled: 0, total: 9, list: [] };
-    const open = { season: 'open', operatingToday: true, lifts } as Partial<ResortSnapshot>;
-    expect(resortStatus(open)).toEqual({ tone: 'warn', word: 'Holds' });
-    expect(resortStatus({ ...open, lifts: { ...lifts, hold: 0 } })).toEqual({ tone: 'ok', word: 'Open' });
-  });
-});
+import { daysLeft, driveText, liftsText, preseasonLine, windText } from './resort-facts.ts';
 
 describe('card facts', () => {
   it('formats lifts, wind, drive and the pre-season line', () => {

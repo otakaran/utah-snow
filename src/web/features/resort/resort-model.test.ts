@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { hm12 } from '../../../shared/time.ts';
 import type { ResortSnapshot, SnotelSeries } from '../../../shared/types.ts';
-import {
-  daysLeft,
-  driveInfo,
-  groupByArea,
-  hm12,
-  hoursLines,
-  resortData,
-  snowpackText,
-  span12,
-} from './resort-model.ts';
+import { daysLeft, driveInfo, groupByArea, hoursLines, resortData, snowpackText, span12 } from './resort-model.ts';
 
 const lift = (id: string, area: string | null) => ({ id, name: id, state: 'open' as const, raw: 'Open', area });
 

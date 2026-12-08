@@ -5,20 +5,21 @@
 import { RESORT_IDS, RESORTS } from '../../../../config/resorts.ts';
 import { badge } from '../../../shared/freshness.ts';
 import { routeCorridors } from '../../../shared/geo.ts';
-import { liftsRunning } from '../../../shared/lifts.ts';
 import { localDate } from '../../../shared/time.ts';
 import type { ResortId } from '../../../shared/types.ts';
 import { baseInfo, units } from '../../data/settings.ts';
 import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { skiDays } from '../../data/tracker.ts';
 import { JumpBar, type JumpItem } from '../../ui/JumpBar.tsx';
+import { isStale } from '../../ui/status.ts';
 import { AvalanchePanel, RoadsPanel } from '../conditions/index.ts';
 import { crewIds, crewPick, drive, me } from '../pick-card/index.ts';
 import { LiftList } from './LiftList.tsx';
+import { liftClock } from './lift-view.ts';
 import { ParkingInfo } from './ParkingInfo.tsx';
 import { ResortCams, RoadCams } from './ResortCams.tsx';
 import { ResortHead } from './ResortHead.tsx';
-import { daysLeft, driveInfo, isStale, resortData } from './resort-model.ts';
+import { daysLeft, driveInfo, resortData } from './resort-model.ts';
 import { SnowReport } from './SnowReport.tsx';
 import { WeatherPanel } from './WeatherPanel.tsx';
 import './resort.css';
@@ -83,7 +84,7 @@ export function Resort({ id }: { id: ResortId }) {
         units={u}
         snotel={snap?.snotel?.data?.[RESORTS[id].snotel.primary]}
       />
-      <LiftList r={r} today={today} stale={stale} running={liftsRunning(id, r?.season, now)} />
+      <LiftList r={r} today={today} stale={stale} clock={liftClock(id, r, now)} />
       <WeatherPanel id={id} r={r} forecast={snap?.forecast} today={today} now={now} units={u} />
       <RoadsPanel
         units={u}
