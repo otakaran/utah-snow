@@ -125,6 +125,7 @@ test('a frame that is still loading never shows the previous frame under its tim
   const scrubber = page.getByTestId('cam-lightbox').getByTestId('scrubber');
   const img = scrubber.locator('.scrub-img');
   await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(scrubber.getByTestId('scrub-loading')).toHaveCount(0);
   await img.evaluate((el) => {
     el.dataset.prev = '1';
   });
@@ -133,6 +134,9 @@ test('a frame that is still loading never shows the previous frame under its tim
   await expect(scrubber).toHaveAttribute('data-index', String(N - 2));
   await expect(scrubber.locator('.scrub-img[data-prev]')).toHaveCount(0);
   expect(await img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(0);
+  // 2026-12-07 review: the empty view gave no cue; it says "loading…" (as tile captions do) until the frame lands
+  await expect(scrubber.getByTestId('scrub-loading')).toHaveText('loading…');
+  await expect(scrubber.getByTestId('scrub-loading')).toHaveCount(0, { timeout: 10_000 });
 });
 
 const GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64');

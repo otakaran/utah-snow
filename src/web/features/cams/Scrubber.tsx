@@ -102,6 +102,7 @@ function Frames({ body, title, step }: { body: StakeFramesBody; title: string; s
   const [dir, setDir] = useState<Dir>(-1); // the list opens on the newest frame, so scrubbing starts backwards
   const [bad, setBad] = useState<ReadonlySet<number>>(new Set());
   const [video, setVideo] = useState(false);
+  const [shownT, setShownT] = useState<number | null>(null); // the frame whose picture has loaded ("loading…" else)
   const range = useRef<HTMLInputElement>(null);
   const cache = useRef(new Map<number, HTMLImageElement>());
   const now = serverNow.value;
@@ -169,11 +170,17 @@ function Frames({ body, title, step }: { body: StakeFramesBody; title: string; s
             alt={`${title} at ${when}`}
             decoding="async"
             referrerpolicy="no-referrer"
+            onLoad={() => setShownT(frame.t)}
             onError={onFail}
           />
         ) : (
           <p class="scrub-state">No picture for this time.</p>
         )}
+        {!video && frame && !bad.has(i) && shownT !== frame.t ? (
+          <p class="scrub-state scrub-loading" data-testid="scrub-loading">
+            loading…
+          </p>
+        ) : null}
       </div>
       <div class="scrub-track">
         <input

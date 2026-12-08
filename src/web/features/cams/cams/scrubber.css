@@ -6,6 +6,7 @@
 }
 
 .scrub-view {
+  position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 16 / 9;
@@ -28,6 +29,14 @@
   padding: var(--space-4);
   color: var(--text-dim);
   text-align: center;
+}
+
+/* a frame still on its way: the same dim word the tiles' captions use, over the empty view */
+.scrub-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
 }
 
 /* Track: the native range, with marker dots above it placed by frame index */
