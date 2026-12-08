@@ -4,9 +4,40 @@ import { CORRIDORS } from '../../../../config/roads.ts';
 import { WALL_PINNED, WALL_YT_FIRST } from '../../../../config/wall.ts';
 import type { CamDef } from '../../../shared/types.ts';
 import { WALL_SETS } from '../../router.ts';
-import { nightCams, nightStakes, pageCount, pageOf, setCams, stepSet, wxSequence, ytOrder } from './rotation.ts';
+import {
+  nightCams,
+  nightStakes,
+  pageCount,
+  pageOf,
+  setCams,
+  stepSet,
+  wallPage,
+  wxSequence,
+  ytOrder,
+} from './rotation.ts';
 
 const ids = (list: readonly { id: string }[]) => list.map((c) => c.id);
+
+// 2026-12-07 review: filtering the list by the featured cam moved every page boundary each featured turn.
+describe('wallPage', () => {
+  const cams = (s: string) => s.split('').map((id) => ({ id }) as CamDef);
+  const list = cams('abcdefghijkl'); // 12 cams: pages abcde, fghij, klabc
+  const page = (n: number, skip = '', fill = '') => ids(wallPage(list, n, 5, new Set(skip.split('')), cams(fill)));
+
+  it('pages the fixed list; a featured cam is swapped in place for the next cam not on its page', () => {
+    expect([0, 1, 2].map((n) => page(n).join(''))).toEqual(['abcde', 'fghij', 'klabc']);
+    expect(page(0, 'c').join('')).toBe('abfde');
+    expect(page(1, 'c').join('')).toBe('fghij'); // other pages keep their cams
+    expect(page(2, 'c').join('')).toBe('klabd');
+    for (let n = 0; n < 3; n++) expect(new Set(page(n, 'ag')).size).toBe(5);
+    expect(page(1, 'g')).not.toContain('g');
+  });
+
+  it('prefers a ★ road cam outside the list for the swap, and tops up a short list', () => {
+    expect(page(0, 'c', 'xy').join('')).toBe('abxde');
+    expect(ids(wallPage(cams('ab'), 0, 5, new Set(['a']), cams('xyz')))).toEqual(['x', 'b', 'y', 'z']);
+  });
+});
 
 describe('pageOf', () => {
   const list = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];

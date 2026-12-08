@@ -12,7 +12,7 @@ import {
   WALL_YT_FIRST,
   type WallSet,
 } from '../../../../config/wall.ts';
-import type { CamDef } from '../../../shared/types.ts';
+import type { CamDef, Corridor } from '../../../shared/types.ts';
 
 const PINNED: ReadonlySet<string> = new Set(WALL_PINNED);
 
@@ -50,10 +50,55 @@ export function setCams(set: WallSet): CamDef[] {
  * first 9 (WallGrid).
  */
 export function nightCams(set: WallSet): CamDef[] {
-  const lists = WALL_SET_DEFS[set].corridors.map((c) => defs(CORRIDORS[c].briefingCams));
+  return uniq([...nightStakes(), ...interleave(WALL_SET_DEFS[set].corridors)]);
+}
+
+/** The ★ road cams of `corridors`, one corridor at a time: c1[0], c2[0] …, c1[1], c2[1] … */
+function interleave(corridors: readonly Corridor[]): CamDef[] {
+  const lists = corridors.map((c) => defs(CORRIDORS[c].briefingCams));
   const longest = Math.max(0, ...lists.map((l) => l.length));
-  const roads = Array.from({ length: longest }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat();
-  return uniq([...nightStakes(), ...roads]);
+  return Array.from({ length: longest }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat();
+}
+
+const ALL_CORRIDORS = Object.keys(CORRIDORS) as Corridor[];
+
+/**
+ * What tops up a short wall page (a set with few cams, the stakes set, a canyon set at night): every ★ road cam,
+ * one corridor at a time, the set's own corridors first.
+ */
+export function roadFill(set: WallSet): CamDef[] {
+  const own = WALL_SET_DEFS[set].corridors;
+  return interleave([...own, ...ALL_CORRIDORS.filter((c) => !own.includes(c))]);
+}
+
+/** `list` topped up from `fill` to `n` cams, none twice. */
+export function topUp(list: readonly CamDef[], fill: readonly CamDef[], n: number): CamDef[] {
+  return uniq([...list, ...fill]).slice(0, Math.max(n, 0));
+}
+
+/**
+ * Cells 1–5 on cam page `page`: that page of the fixed `list` (pageOf, so page boundaries never move), each cam in
+ * `skip` (what the featured cell shows this turn) swapped in place for the next cam that is not on the page (★ road
+ * cams outside the list first, then the list after the page), and a short page topped up the same way.
+ */
+export function wallPage(
+  list: readonly CamDef[],
+  page: number,
+  size: number,
+  skip: ReadonlySet<string>,
+  fill: readonly CamDef[],
+): CamDef[] {
+  const base = pageOf(list, page, size);
+  const onPage = new Set(base.map((d) => d.id));
+  const inList = new Set(list.map((d) => d.id));
+  const start = list.length <= size ? 0 : (Math.max(0, Math.floor(page)) % pageCount(list.length, size)) * size;
+  const after = [...list.slice(start + size), ...list.slice(0, start)];
+  const spare = uniq([...fill.filter((d) => !inList.has(d.id)), ...after]).filter(
+    (d) => !onPage.has(d.id) && !skip.has(d.id),
+  );
+  const out = base.flatMap((d) => (skip.has(d.id) ? (spare.shift() ?? []) : d));
+  while (out.length < size && spare.length > 0) out.push(spare.shift() as CamDef);
+  return out;
 }
 
 /** Cells 1–5: the rotating stills. */

@@ -18,7 +18,7 @@ import { tileStillUrl, visibleCams } from '../cams/index.ts';
 import { weekDates, weekRows } from '../conditions/index.ts';
 import { crewPick } from '../pick-card/index.ts';
 import { useKiosk, useWallReliability } from './reliability.ts';
-import { pageCount, pageOf, ROTATING, setCams, stepSet, wxSequence } from './rotation.ts';
+import { pageCount, ROTATING, setCams, stepSet, wallPage, wxSequence } from './rotation.ts';
 import { featuredAt, featuredCams, featuredIds, WallGrid } from './WallGrid.tsx';
 import { WallLaunch } from './WallLaunch.tsx';
 import { WallSidebar } from './WallSidebar.tsx';
@@ -114,14 +114,16 @@ function TvWall({ params, fit }: { params: WallParams; fit: number }) {
   const states = camStates.value;
   const yts = featuredCams(params.set, states, now);
   const featured = featuredIds(featuredAt(yts, ytPage));
-  // No "No preview" cells (a cam whose tile would have no still; the featured cell still plays a stream without one),
-  // and nothing the featured cell shows this turn (the Solitude stake live or as its still): no stake twice on a page.
+  // A fixed list (page boundaries never move): no "No preview" cells (a cam whose tile would have no still; the
+  // featured cell still plays a stream without one). What the featured cell shows this turn (the Solitude stake live
+  // or as its still) is swapped out of the page it is on, so no stake shows twice (wallPage).
   const rotating = visibleCams(setCams(params.set), states, 'wall', now).filter(
-    (d) => !featured.has(d.id) && tileStillUrl(d, states, 'wall', now) !== null,
+    (d) => tileStillUrl(d, states, 'wall', now) !== null,
   );
   const pages = pageCount(rotating.length, ROTATING);
+  const page = (n: number) => wallPage(rotating, n, ROTATING, featured, []);
   const nextPage = wxSequence(step + 1, params.wx).camPage;
-  usePreloadNext(() => pageOf(rotating, nextPage, ROTATING), step, !paused && !night && pages > 1, params.rotate);
+  usePreloadNext(() => page(nextPage), step, !paused && !night && pages > 1, params.rotate);
 
   // NWS week rows for the strip and the weather page: rebuilt per snapshot, local day and units, not every render.
   const u = units.value;
@@ -147,7 +149,7 @@ function TvWall({ params, fit }: { params: WallParams; fit: number }) {
             params={params}
             night={night}
             paused={paused}
-            stills={pageOf(rotating, camPage, ROTATING)}
+            stills={page(camPage)}
             paging={pages > 1}
             step={step}
             ytPage={ytPage}
