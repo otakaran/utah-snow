@@ -135,7 +135,6 @@ const KEEP_ENTRIES = 50;
 const RESTORE_FRAMES = 60; // about 1 s for late content (cards, cams) to make the page tall enough
 const savedY = new Map<string, number>(readScroll());
 let entryId = '';
-let lastY = 0;
 let restoreToken = 0;
 
 function readScroll(): [string, number][] {
@@ -151,7 +150,7 @@ function readScroll(): [string, number][] {
 function saveScroll(): void {
   if (!entryId) return;
   savedY.delete(entryId); // re-insert: the newest entries survive the KEEP_ENTRIES trim
-  savedY.set(entryId, lastY);
+  savedY.set(entryId, Math.round(scrollY)); // still the page being left: the new route has not rendered yet
   try {
     sessionStorage.setItem(SCROLL_KEY, JSON.stringify([...savedY].slice(-KEEP_ENTRIES)));
   } catch {
@@ -208,7 +207,6 @@ export function startRouter(wallDefaults: () => WallParams = () => WALL_DEFAULTS
       scrollTo(0, 0); // a new page starts at its top; hash routes do not scroll by themselves
     }
   };
-  addEventListener('scroll', () => (lastY = scrollY), { passive: true });
   const stopRestore = () => restoreToken++;
   addEventListener('wheel', stopRestore, { passive: true });
   addEventListener('touchstart', stopRestore, { passive: true });
