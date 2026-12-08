@@ -3,8 +3,9 @@ import type { OmLocation } from '../open-meteo.ts';
 import raw from './fixtures/20261207-nbm.json?raw';
 import { fixNbmSnow, nbmBlockLengths } from './nbm-snow.ts';
 
-// Open-Meteo, 2026-12-07 ~07:00Z: Alta from the app URL (snowfall/precipitation only), NBM at Snoqualmie and Mt Baker.
-const capture = JSON.parse(raw) as Record<'alta' | 'snoqualmie' | 'baker', OmLocation>;
+// Open-Meteo, 2026-12-07 ~07:00Z: Alta from the app URL (snowfall/precipitation only), NBM at Snoqualmie and Mt Baker;
+// 2026-12-08 04:00Z (GMT labels, 02Z run whose hourly part ends at 14Z): NBM at Mt Baker and Mt Washington.
+const capture = JSON.parse(raw) as Record<'alta' | 'snoqualmie' | 'baker' | 'bakerSeam' | 'washingtonSeam', OmLocation>;
 const MST = -25200;
 const NOT_BEFORE = '2026-12-08T00:00'; // a day after the fetch, in Denver
 const KEY = 'snowfall_ncep_nbm_conus';
@@ -62,6 +63,26 @@ describe('fixNbmSnow (review weather#01)', () => {
     const len = lengths(capture.baker);
     expect(len.slice(0, 36).every((l) => l === 1)).toBe(true);
     expect(len.slice(36).every((l) => l === 6)).toBe(true);
+  });
+
+  it('spreads the repeated tail where the hourly part ends inside a block (live 02Z run, 2026-12-08)', () => {
+    for (const raw of [capture.bakerSeam, capture.washingtonSeam]) {
+      const t = raw.hourly.time;
+      const len = nbmBlockLengths(
+        t,
+        raw.hourly[KEY] as number[],
+        0,
+        '2026-12-09T04:00',
+        raw.hourly.precipitation_ncep_nbm_conus as number[],
+      );
+      const at = (label: string) => len[t.indexOf(label)];
+      expect([at('2026-12-09T13:00'), at('2026-12-09T14:00')]).toEqual([1, 1]); // last hourly values
+      expect([at('2026-12-09T15:00'), at('2026-12-09T18:00')]).toEqual([4, 4]); // the 4-hour tail of 13-18Z
+      expect([at('2026-12-09T19:00'), at('2026-12-10T00:00'), at('2026-12-11T23:00')]).toEqual([6, 6, 6]);
+      expect(len.slice(0, t.indexOf('2026-12-09T15:00')).every((l) => l === 1)).toBe(true);
+    }
+    const fixed = series(fixNbmSnow(capture.bakerSeam, '2026-12-09T04:00'));
+    expect(fixed[capture.bakerSeam.hourly.time.indexOf('2026-12-09T16:00')]).toBe(0.131); // 0.524 / 4
   });
 
   it('divides 3-hour blocks by 3 and changes nothing without a repeat', () => {
