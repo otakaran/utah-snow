@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CapDay } from '../../../shared/caps.ts';
-import { daysLeft, driveText, liftsText, preseasonLine, windText } from './resort-facts.ts';
+import { parkingCal } from '../../../shared/parking.ts';
+import { daysLeft, driveText, liftsText, parkingTag, preseasonLine, windText } from './resort-facts.ts';
 
 describe('card facts', () => {
   it('formats lifts, wind, drive and the pre-season line', () => {
@@ -14,6 +15,16 @@ describe('card facts', () => {
     expect(preseasonLine('alta', '2026-11-22')).toBe('Pre-season – projected open Nov 25');
     expect(preseasonLine('alta', '2026-11-26')).toBe('Pre-season – not open yet (was projected Nov 25)');
     expect(preseasonLine('brighton', '2026-11-22')).toBe('Pre-season – opening date TBA');
+  });
+});
+
+describe('parkingTag (parking#10)', () => {
+  it('says which day the reservation chip covers, and the live lot state today', () => {
+    expect(parkingTag(parkingCal('alta', '2026-12-27'), '2026-12-06', null)).toBe('P · Reservation Sun, Dec 27');
+    expect(parkingTag(parkingCal('alta', '2026-12-27'), '2026-12-27', null)).toBe('P · Parking reservation');
+    expect(parkingTag(parkingCal('alta', '2027-01-05'), '2027-01-05', null)).toBeNull(); // a free weekday
+    expect(parkingTag(parkingCal('alta', '2027-01-05'), '2027-01-05', 'Lot full')).toBe('P · Lot full');
+    expect(parkingTag(parkingCal('alta', '2027-01-09'), '2027-01-08', 'Lot full')).toBe('P · Reservation Sat, Jan 9');
   });
 });
 

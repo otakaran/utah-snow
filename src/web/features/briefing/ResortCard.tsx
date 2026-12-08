@@ -9,13 +9,15 @@ import { useState } from 'preact/hooks';
 import { RESORTS } from '../../../../config/resorts.ts';
 import { ageMin, badge } from '../../../shared/freshness.ts';
 import { parkingCal } from '../../../shared/parking.ts';
+import { localDate } from '../../../shared/time.ts';
 import type { Block, ResortId, ResortSnapshot } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
 import { isStale, resortFreshWord, resortWord } from '../../ui/status.ts';
+import { liveParkingLine } from '../resort/index.ts';
 import { DaysLeft, PreSeason, Snow } from './CardParts.tsx';
-import { type DaysPart, liftsText, trailsText, windText } from './resort-facts.ts';
+import { type DaysPart, liftsText, parkingTag, trailsText, windText } from './resort-facts.ts';
 
 export interface ResortCardProps {
   id: ResortId;
@@ -43,9 +45,10 @@ export function ResortCard(p: ResortCardProps) {
   const pre = data?.season === 'preseason';
   const park = p.date ? parkingCal(p.id, p.date) : null;
   const [opened, setOpened] = useState(false); // compact: opened once, so the hero stays mounted
+  const today = localDate(p.now);
   const tags = [
-    park?.required ? 'P · Parking reservation' : null,
-    park?.liftReservation ? 'Ikon lift reservation' : null,
+    parkingTag(park, today, liveParkingLine(p.id, p.block, p.now)),
+    park?.liftReservation ? (park.soldOut ? 'Ikon reservations sold out' : 'Ikon lift reservation') : null,
     def.skiersOnly ? 'Skiers only' : null,
   ].filter((t) => t !== null);
   const top = (

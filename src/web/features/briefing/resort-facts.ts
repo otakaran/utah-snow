@@ -1,10 +1,12 @@
-// Pure display facts for a ResortCard (spec §8.2): days left, lifts/trails, wind, drive and the
+// Pure display facts for a ResortCard (spec §8.2): days left, lifts/trails, wind, drive, the parking chip and the
 // pre-season line. Inputs are tolerant: a resort row may be `{}` or partial (seed data, a parser mid-season).
 import { CAP_GROUPS } from '../../../../config/ikon.ts';
 import { RESORTS } from '../../../../config/resorts.ts';
 import type { CapDay } from '../../../shared/caps.ts';
 import { crewRemaining, group, remaining } from '../../../shared/caps.ts';
+import type { ParkingDay } from '../../../shared/parking.ts';
 import { openingText } from '../../../shared/season.ts';
+import { formatLocalDate } from '../../../shared/time.ts';
 import type { ResortId, ResortSnapshot } from '../../../shared/types.ts';
 import { fmt, type Units } from '../../../shared/units.ts';
 
@@ -31,6 +33,17 @@ export function windText(w: Partial<ResortSnapshot['weather']> | undefined, unit
   if (speed.text === DASH) return DASH;
   const gust = fmt('wind', w?.summitGustMph, units);
   return `${w?.windDir ? `${w.windDir} ` : ''}${speed.text}${gust.text === DASH ? '' : `, gust ${gust.value}`}`;
+}
+
+/**
+ * The card's parking chip: this morning's live lot state ('P · Lot full'), else the reservation for the day the
+ * card covers: 'P · Parking reservation' today, 'P · Reservation Sun, Dec 27' for another day (the preview, or
+ * tomorrow). Null when nothing applies.
+ */
+export function parkingTag(park: ParkingDay | null, today: string, live: string | null): string | null {
+  if (live && park?.date === today) return `P · ${live}`;
+  if (!park?.required) return null;
+  return park.date === today ? 'P · Parking reservation' : `P · Reservation ${formatLocalDate(park.date, 'short')}`;
 }
 
 /** '26 min (+8 live)', '≈ 26 min' for a custom base's nearest-preset row. */

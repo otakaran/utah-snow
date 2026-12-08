@@ -1,12 +1,21 @@
-// Pure view helpers for the resort page (spec §8.7): lift grouping, C.8 lift hours, days
-// left and the drive line (the snow-level word is conditions/forecast-rows.ts `levelStatus`). No Date/Intl.
+// Pure view helpers for the resort page (spec §8.7): lift grouping, C.8 lift hours, days left, the drive line,
+// and the live lot and staff-banner lines (the snow-level word is conditions/forecast-rows.ts `levelStatus`).
+// No Date/Intl.
 import { CAP_GROUPS } from '../../../../config/ikon.ts';
 import { type LiftHours, type LiftWindow, RESORTS } from '../../../../config/resorts.ts';
 import { type CapDay, crewRemaining, group, remaining } from '../../../shared/caps.ts';
+import { usable } from '../../../shared/freshness.ts';
 import type { DriveMatrix } from '../../../shared/geo.ts';
 import type { ParkingDay } from '../../../shared/parking.ts';
-import { formatLocalDate, hm12 } from '../../../shared/time.ts';
-import type { LiftStatus, PointForecast, ResortId, ResortSnapshot, SnotelSeries } from '../../../shared/types.ts';
+import { formatLocalDate, hm12, localDate, localHM } from '../../../shared/time.ts';
+import type {
+  Block,
+  LiftStatus,
+  PointForecast,
+  ResortId,
+  ResortSnapshot,
+  SnotelSeries,
+} from '../../../shared/types.ts';
 import { fmt, type Units } from '../../../shared/units.ts';
 
 /** A resort row with every section the page reads, else null (a seeded or legacy row may be `{}`). */
@@ -132,6 +141,37 @@ export function daysLeft(id: ResortId, days: readonly CapDay[], crew: readonly s
     me: me ? remaining(days, me, g) : null,
     crew: crew.length > 0 ? crewRemaining(days, crew, g) : null,
   };
+}
+
+/** The resorts whose live lot state reads true: Alta's parking-status and Brighton's Main Lot. Snowbird's and
+ * Snowbasin's gauges wait for a daytime check (review parking#00). */
+const LIVE_LOTS: readonly ResortId[] = ['alta', 'brighton'];
+
+/** A row usable now and fetched today at 06:00 or later: lot states and staff banners carry over from yesterday. */
+export function liveToday(block: Block<unknown> | undefined, nowMs: number): boolean {
+  const ok = block?.meta.okAt;
+  if (!block || !ok || !usable(block.meta, nowMs)) return false;
+  return localDate(ok) === localDate(nowMs) && localHM(ok) >= '06:00';
+}
+
+/** 'Lot full' / 'Lot filling' from the resort's own feed this morning, else null. */
+export function liveParkingLine(id: ResortId, block: Block<ResortSnapshot> | undefined, nowMs: number): string | null {
+  const state = block?.data?.parking?.state;
+  if (!LIVE_LOTS.includes(id) || !liveToday(block, nowMs)) return null;
+  return state === 'full' ? 'Lot full' : state === 'filling' ? 'Lot filling' : null;
+}
+
+/** The resort's staff banners as one line, under the same gate; null when none. */
+export function alertsLine(block: Block<ResortSnapshot> | undefined, nowMs: number): string | null {
+  const alerts = block?.data?.alerts;
+  if (!Array.isArray(alerts) || alerts.length === 0 || !liveToday(block, nowMs)) return null;
+  return alerts.join(' · ');
+}
+
+/** The head's drive line after the minutes: '· 13.3 mi from Cottonwood Heights via …' ('21 km' in metric). */
+export function driveFrom(d: Pick<DriveInfo, 'mi' | 'from' | 'via'>, units: Units): string {
+  const dist = d.mi !== null ? `· ${fmt('distance', d.mi, units).text} ` : '';
+  return `${dist}from ${d.from}${d.via ? ` via ${d.via}` : ''}`;
 }
 
 /** Link text for a parking day's booking URL. */
