@@ -9,6 +9,7 @@ import {
   formatLocalDate,
   hm12,
   hm24,
+  hmPlus,
   httpDateToMs,
   isBetweenLocal,
   isoLocal,
@@ -92,6 +93,15 @@ describe('zonedToUtc', () => {
     expect(hm24('12:10 am')).toBe('00:10');
     expect(hm24('12:10 PM')).toBe('12:10');
     expect(hm24('13:10 PM')).toBeNull();
+  });
+
+  it('moves a local HH:MM by minutes within the day', () => {
+    expect([hmPlus('09:00', 45), hmPlus('09:15', -60), hmPlus('23:30', 60), hmPlus('x', 5)]).toEqual([
+      '09:45',
+      '08:15',
+      '23:59',
+      'x',
+    ]);
   });
 
   it('prints every clock time the UI shows in 12 h form', () => {

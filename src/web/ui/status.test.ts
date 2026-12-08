@@ -21,79 +21,98 @@ interface Shape {
   season: ResortSnapshot['season'];
   open?: number;
   hold?: number;
+  scheduled?: number;
   list?: LiftStatus[];
   reportAt?: string | null;
+  alerts?: string[];
 }
 
 /** A resort block fetched `ageMin` before `now` (stale after 60 min). */
 function block(s: Shape, now: number, ageMin = 5): Block<Partial<ResortSnapshot>> {
   const ok = isoUtc(now - ageMin * MIN);
-  const lifts = { open: s.open ?? 0, hold: s.hold ?? 0, scheduled: 0, total: 9, list: s.list ?? [] };
+  const lifts = { open: s.open ?? 0, hold: s.hold ?? 0, scheduled: s.scheduled ?? 0, total: 9, list: s.list ?? [] };
+  const snow = { reportAt: s.reportAt ?? null } as ResortSnapshot['snow'];
   return {
-    data: { season: s.season, lifts, snow: { reportAt: s.reportAt ?? null } as ResortSnapshot['snow'] },
+    data: { season: s.season, lifts, snow, alerts: s.alerts ?? [] },
     meta: { source: 'resort:x', fetchedAt: ok, okAt: ok, asOf: ok, status: 'ok', failCount: 0, staleAfterMin: 60 },
   };
 }
 
-const TIMES = ['05:30', '09:14', '09:15', '12:00', '16:31', '23:15'] as const;
+const MORNING = ['05:30', '07:30', '08:59', '09:05', '09:40', '09:50', '12:00'] as const;
 
-/** The word at each of TIMES on Tue Jan 5 2027 (or `date`). */
-function words(id: ResortId, s: Shape, date = '2027-01-05'): string[] {
-  return TIMES.map((hm) => {
-    const now = at(`${date} ${hm}`);
-    const w = resortWord(block(s, now), id, now);
-    return `${w.word}/${w.tone}${w.hedge ? '?' : ''}`;
+/** The word at each time on Thu Jan 7 2027; `shape` may change with the clock (lifts flipping open). */
+function words(id: ResortId, shape: Shape | ((hm: string) => Shape), times: readonly string[] = MORNING): string[] {
+  return times.map((hm) => {
+    const now = at(`2027-01-07 ${hm}`);
+    const w = resortWord(block(typeof shape === 'function' ? shape(hm) : shape, now), id, now);
+    return `${hm} ${w.word}/${w.tone}${w.hedge ? '?' : ''}`;
   });
 }
 
 describe('resortWord: one clock-aware word for the briefing card and the resort head', () => {
-  it('Alta all closed overnight (09:15 first chair): Opens, then Closed today only inside the lift day', () => {
-    const list = [row('closed', '09:15', '16:30')];
-    expect(words('alta', { season: 'closed-for-day', list, reportAt: '2027-01-04T22:10:00-07:00' })).toEqual([
-      'Opens 9:15 AM/off',
-      'Opens 9:15 AM/off',
-      'Closed today/bad?',
-      'Closed today/bad?',
-      'Closed for the day/off',
-      'Closed for the day/off',
+  // Review 2026-12-08: a routine report save turned Brighton red from 06:10 and again from 09:00.
+  it("Brighton's all-Closed rows with a 06:10 report: Opens, then amber for 45 min, red only after that", () => {
+    const closed = { season: 'closed-for-day' as const, list: [row('closed', '09:00', '16:00')] };
+    expect(words('brighton', { ...closed, reportAt: '2027-01-07T06:10:00-07:00' })).toEqual([
+      '05:30 Opens 9:00 AM/off',
+      '07:30 Opens 9:00 AM/off',
+      '08:59 Opens 9:00 AM/off',
+      '09:05 Holds/warn?',
+      '09:40 Holds/warn?',
+      '09:50 Closed today/bad?',
+      '12:00 Closed today/bad?',
     ]);
   });
 
-  it("MtnPowder's nightly all-closed feed reads Opens before first chair, never red", () => {
-    const list = [row('closed', '09:00', '16:00')];
-    const w = words('solitude', { season: 'closed-for-day', list, reportAt: '2027-01-04T15:30:00-07:00' });
-    expect(w).toEqual([
-      'Opens 9:00 AM/off',
-      'Closed today/bad?', // inside the lift day an all-closed list is news
-      'Closed today/bad?',
-      'Closed today/bad?',
-      'Closed for the day/off',
-      'Closed for the day/off',
+  it('Alta the morning after a day no lift ran (its report stamp is page time): never red before first chair', () => {
+    const closed = { season: 'closed-for-day' as const, list: [row('closed', '09:15', '16:30')] };
+    expect(words('alta', { ...closed, reportAt: '2027-01-07T05:10:00-07:00' })).toEqual([
+      '05:30 Opens 9:15 AM/off',
+      '07:30 Opens 9:15 AM/off',
+      '08:59 Opens 9:15 AM/off',
+      '09:05 Opens 9:15 AM/off',
+      '09:40 Holds/warn?',
+      '09:50 Holds/warn?',
+      '12:00 Closed today/bad?',
     ]);
   });
 
-  it("Snowbird's 'expected' lifts overnight: Opens before, Open in the day, Closed for the day at night", () => {
-    const list = [row('scheduled', '09:00', '15:45'), row('scheduled', '09:00', '17:00')];
-    expect(words('snowbird', { season: 'open', list })).toEqual([
-      'Opens 9:00 AM/off',
-      'Open/ok?',
-      'Open/ok?',
-      'Open/ok?',
-      'Open/ok?', // Chickadee runs to 17:00
-      'Closed for the day/off',
-    ]);
-    expect(words('snowbird', { season: 'open', open: 3, hold: 2, list })[3]).toBe('Holds/warn?');
+  it("Snowbird's 'expected' rows never read green Open while nothing turns", () => {
+    const list = [row('scheduled', '09:00', '15:45'), row('scheduled', '09:00', '16:30')];
+    const w = words('snowbird', { season: 'open', scheduled: 5, list });
+    expect(w.slice(0, 3)).toEqual(['05:30 Opens 9:00 AM/off', '07:30 Opens 9:00 AM/off', '08:59 Opens 9:00 AM/off']);
+    expect(w.slice(3).every((x) => x.includes('Holds/warn'))).toBe(true);
   });
 
-  it('Snowbasin keeps 5 stale open rows overnight: still Closed for the day after last chair', () => {
-    const list = [row('open', '09:00', '16:00')];
-    expect(words('snowbasin', { season: 'open', open: 5, list }).slice(4)).toEqual([
-      'Closed for the day/off',
-      'Closed for the day/off',
-    ]);
+  it('a closure banner posted at 06:30 reads red from then on, before and after first chair', () => {
+    const closed = { season: 'closed-for-day' as const, list: [row('closed', '09:00', '16:00')] };
+    const banner = (hm: string): Shape =>
+      hm < '06:30' ? closed : { ...closed, alerts: ['Brighton will not open today due to high winds.'] };
+    const w = words('brighton', banner);
+    expect(w[0]).toBe('05:30 Opens 9:00 AM/off');
+    expect(w.slice(1).every((x) => x.endsWith('Closed today/bad?'))).toBe(true);
   });
 
-  it('Brighton night riding: Open on a Friday at 19:30, Closed for the day on a Tuesday', () => {
+  it('a normal day: lifts flip open at 09:07', () => {
+    const list = [row('scheduled', '09:00', '16:00')];
+    const flip = (hm: string): Shape =>
+      hm < '09:07' ? { season: 'open', scheduled: 6, list } : { season: 'open', open: 6, list };
+    expect(words('brighton', flip).slice(2)).toEqual([
+      '08:59 Opens 9:00 AM/off',
+      '09:05 Holds/warn?',
+      '09:40 Open/ok?',
+      '09:50 Open/ok?',
+      '12:00 Open/ok?',
+    ]);
+    expect(words('snowbird', { season: 'open', open: 3, hold: 2, list }, ['12:00'])).toEqual(['12:00 Holds/warn?']);
+  });
+
+  it('after last chair every row habit reads Closed for the day; Brighton night riding reads Open', () => {
+    const evening = ['16:31', '23:15'];
+    expect(words('snowbasin', { season: 'open', open: 5, list: [row('open', '09:00', '16:00')] }, evening)).toEqual([
+      '16:31 Closed for the day/off',
+      '23:15 Closed for the day/off',
+    ]);
     const night = { season: 'open' as const, open: 3, list: [row('open', '16:00', '21:00')] };
     const fri = at('2027-01-08 19:30');
     expect(resortWord(block(night, fri), 'brighton', fri)).toEqual({ tone: 'ok', word: 'Open', hedge: true });
@@ -101,23 +120,12 @@ describe('resortWord: one clock-aware word for the briefing card and the resort 
     expect(resortWord(block(night, tue), 'brighton', tue).word).toBe('Closed for the day');
   });
 
-  it('a closure posted today after 05:00 on a fresh row reads red before first chair', () => {
-    const now = at('2027-01-05 06:30');
-    const posted = { season: 'closed-for-day' as const, reportAt: '2027-01-05T06:10:00-07:00' };
-    expect(resortWord(block(posted, now), 'alta', now)).toEqual({ tone: 'bad', word: 'Closed today', hedge: true });
-    const early = { ...posted, reportAt: '2027-01-05T04:50:00-07:00' };
-    expect(resortWord(block(early, now), 'alta', now).word).toBe('Opens 9:15 AM');
-    expect(resortWord(block(posted, now, 90), 'alta', now).word).toBe('Opens 9:15 AM'); // not fresh
-    const later = { ...posted, reportAt: '2027-01-05T22:10:00-07:00' }; // a stamp ahead of the clock is no news
-    expect(resortWord(block(later, now), 'alta', now).word).toBe('Opens 9:15 AM');
-  });
-
-  // Known trade-off of the owner's rule, pinned so a real morning can confirm or refute it (review daystate#00):
-  // an all-closed overnight feed whose routine morning report lands after 05:00 also reads red before first chair.
-  it('KNOWN: a routine 05:40 report on an all-closed overnight feed reads Closed today at 06:30', () => {
-    const now = at('2027-01-05 06:30');
-    const routine = { season: 'closed-for-day' as const, reportAt: '2027-01-05T05:40:00-07:00' };
-    expect(resortWord(block(routine, now), 'brighton', now).word).toBe('Closed today');
+  it("an old banner on a row not fetched today, or a single lift's closure, is not a resort closure", () => {
+    const now = at('2027-01-07 07:30');
+    const closed = { season: 'closed-for-day' as const, alerts: ['Collins is closed today for avalanche work.'] };
+    expect(resortWord(block(closed, now), 'alta', now).word).toBe('Opens 9:15 AM');
+    const old = { ...closed, alerts: ['Alta is closed today due to avalanche danger.'] };
+    expect(resortWord(block(old, now, 8 * 60), 'alta', now).word).toBe('Opens 9:15 AM'); // fetched yesterday
   });
 
   it('hedges by phase, not tone: a stale row hedges in the day, never after last chair', () => {

@@ -21,6 +21,7 @@ export {
   formatLocalDate,
   hm12,
   hm24,
+  hmPlus,
   monthNum,
   times12,
 } from './time/format.ts';

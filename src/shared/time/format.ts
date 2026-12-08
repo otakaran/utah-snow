@@ -27,6 +27,14 @@ export function hm12(hm: string | null | undefined): string {
   return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
+/** A local 'HH:MM' moved by `min` minutes, clamped to the day ('09:00' + 45 -> '09:45'; never past '23:59'). */
+export function hmPlus(hm: string, min: number): string {
+  const m = /^(\d{2}):(\d{2})$/.exec(hm);
+  if (!m) return hm;
+  const t = Math.min(23 * 60 + 59, Math.max(0, Number(m[1]) * 60 + Number(m[2]) + min));
+  return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
+}
+
 /** Every 24 h 'HH:MM' in a sentence as 12 h ('Lot opens 07:00' -> 'Lot opens 7:00 AM'): copy built from config. */
 export const times12 = (text: string): string => text.replace(/\b(?:[01]\d|2[0-3]):[0-5]\d\b/g, (hm) => hm12(hm));
 

@@ -1,8 +1,9 @@
 // Status vocabulary shared by StatusChip and FreshnessBadge (tokens.css header): every state is a tone (color),
 // a glyph shape and a word, never color alone. ok ● circle, warn ▲ triangle, bad ◆ diamond, off ◌ dashed ring.
-import { type Badge, badge } from '../../shared/freshness.ts';
-import { liftDay } from '../../shared/lifts.ts';
-import { hm12, isoToMs, localDate, localHM } from '../../shared/time.ts';
+import { RESORTS } from '../../../config/resorts.ts';
+import { type Badge, usable } from '../../shared/freshness.ts';
+import { closureNotice, liftDay, START_GRACE_MIN } from '../../shared/lifts.ts';
+import { hm12, hmPlus, localDate, localHM } from '../../shared/time.ts';
 import type { Block, LiftState, ResortId, ResortSnapshot, RoadState } from '../../shared/types.ts';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'off';
@@ -53,34 +54,35 @@ export interface ResortWord extends StatusWord {
 
 const word = (tone: Tone, w: string, hedge = false): ResortWord => ({ tone, word: w, hedge });
 
-/** A closure posted this morning (05:00 or later on today's date) on a fresh row: news before first chair. */
-function postedToday(block: Block<Partial<ResortSnapshot>>, now: number): boolean {
-  const at = block.data?.snow?.reportAt;
-  const ms = isoToMs(at);
-  if (!at || ms === null || ms > now || badge(block.meta, now) !== 'green') return false;
-  return localDate(at) === localDate(now) && localHM(at) >= '05:00';
+/** Explicit closure evidence: a staff banner on a usable row fetched today saying the whole resort is closed. */
+function closedNotice(block: Block<Partial<ResortSnapshot>>, id: ResortId, now: number): boolean {
+  const ok = block.meta.okAt;
+  if (!ok || !usable(block.meta, now) || localDate(ok) !== localDate(now)) return false;
+  return closureNotice(block.data?.alerts, RESORTS[id].name);
 }
 
 /**
  * The one clock-aware status word of a resort, for the briefing card and the resort head alike (owner decision,
- * 2026-12-07). Before first chair every in-season resort reads grey 'Opens 9:15 AM', whatever its feed says
- * overnight (Brighton and MtnPowder post all-closed nights), unless a fresh row posted a closure today after 05:00.
- * Inside the lift day (or Brighton's night riding): green Open, amber Holds, red Closed today. After last chair:
- * grey 'Closed for the day'. Only the lift-day words hedge when stale: the phase, not the tone, decides.
+ * 2026-12-07; review fix 2026-12-08). Before first chair every in-season resort reads grey 'Opens 9:15 AM', whatever
+ * its feed says overnight (Brighton's rows read Closed all night; Alta's report stamp moves every morning): only an
+ * explicit closure banner today (closureNotice) turns it red. In the lift day green needs a lift actually open;
+ * nothing turning yet is amber Holds for START_GRACE_MIN after first chair, then red Closed today if every lift reads
+ * closed (amber while lifts are scheduled, expected or on hold). After last chair: grey 'Closed for the day'. Only
+ * the lift-day words hedge when stale: the phase, not the tone, decides.
  */
 export function resortWord(block: Block<Partial<ResortSnapshot>> | undefined, id: ResortId, now: number): ResortWord {
   const data = block?.data;
   if (!data?.season) return word('off', 'No report');
   if (data.season === 'preseason') return word('off', 'Pre-season');
   if (data.season === 'unknown') return word('off', 'Unknown');
-  const closed = data.season === 'closed-for-day';
   const day = liftDay(id, data.lifts, now);
   if (day.phase === 'after') return word('off', 'Closed for the day');
-  if (day.phase === 'before') {
-    return closed && block && postedToday(block, now)
-      ? word('bad', 'Closed today', true)
-      : word('off', `Opens ${hm12(day.opens)}`);
-  }
-  if (closed) return word('bad', 'Closed today', true);
-  return (data.lifts?.hold ?? 0) > 0 ? word('warn', 'Holds', true) : word('ok', 'Open', true);
+  if (block && closedNotice(block, id, now)) return word('bad', 'Closed today', true);
+  if (day.phase === 'before') return word('off', `Opens ${hm12(day.opens)}`);
+  const l = data.lifts;
+  if (!l) return data.season === 'open' ? word('ok', 'Open', true) : word('warn', 'Holds', true);
+  if (l.open > 0) return l.hold > 0 ? word('warn', 'Holds', true) : word('ok', 'Open', true);
+  const starting = localHM(now) < hmPlus(day.opens, START_GRACE_MIN);
+  if (starting || l.hold > 0 || l.scheduled > 0) return word('warn', 'Holds', true);
+  return word('bad', 'Closed today', true);
 }
