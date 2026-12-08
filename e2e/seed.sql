@@ -49,6 +49,8 @@ DELETE FROM bookings;
 DELETE FROM ski_days;
 DELETE FROM people;
 DELETE FROM counters WHERE key LIKE 'rl:%';
+-- Frame rows left by local ticks outlive their KV objects: the wall then logs a 404 per missing frame.
+DELETE FROM stake_frames;
 INSERT OR REPLACE INTO people (id, name, mode, color, created_at, updated_at, deleted_at) VALUES
   ('otakar0001', 'Otakar', 'ski', '#3b82f6', unixepoch() * 1000, unixepoch() * 1000, NULL),
   ('sam0000002', 'Sam', 'board', '#ef4444', unixepoch() * 1000, unixepoch() * 1000, NULL),

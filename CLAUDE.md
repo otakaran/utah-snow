@@ -36,8 +36,8 @@
 - `pnpm dev`: Vite + workerd at http://localhost:5173. `pnpm build`. `pnpm run deploy` (pnpm's own `deploy` shadows it; CI deploys on main). Logs: `pnpm wrangler tail`.
 - `pnpm check` = `node scripts/check-repo.ts && biome check . && tsc -b && vitest run`. Must pass before commit.
 - `pnpm test` (vitest projects `unit` = node, `worker` = workerd). `pnpm e2e` (Playwright on `vite preview :4173`;
-  `E2E_PORT=4193 pnpm e2e` if 4173 is busy, since a running server there is reused). `pnpm exec biome check --write .` formats.
-- Network scripts (not in `pnpm check`): `pnpm drift` (cam pages vs `config/cams/`; exit 1 on drift; a blocked host is only
+  `E2E_PORT=4193 pnpm e2e` if 4173 is busy, since a running server there is reused, and it keeps serving the old `index.html` after a build: restart it). `pnpm exec biome check --write .` formats.
+- Network scripts (not in `pnpm check`): `pnpm drift` (cam pages vs `config/cams/`, UDOT sign names, Deer Valley's sold-out banner vs `soldOut` in `config/ikon.ts`; exit 1 on drift; a blocked host is only
   "unreachable"), `pnpm fixtures [dir|job id] [--wayback <ts>]`, `pnpm bench [--refresh]` (parse ms per cron slot, <= 5),
   `pnpm audit:phone [--url] [--route] [--webkit] [--snapshot <file>]` (iPhone 15 metrics of a route, JSON in `.cache/audit/`;
   `--snapshot` replays a saved live `/api/snapshot` on a local preview).
@@ -88,10 +88,10 @@
 ## Key decisions
 - One Worker: assets with SPA fallback, `run_worker_first: ["/api/*"]`, custom domain route creates DNS + cert.
 - Redeploys drop old chunks: the client reloads once on chunk-load error; the wall reloads when `X-Build` differs.
-- D1 holds all structured state (last-good per source, tracker, histories, counters); cron writes `cron:last` first.
+- D1 holds all structured state (last-good per source, tracker, histories, counters); cron writes `cron:last` first. Parking bookings are per car: `personId` `'*'|'*2'|'*3'` (`CAR_SLOTS` in `shared/parking.ts`, `SEATS_PER_CAR`).
 - Scheduling: every tick runs inside the `Scheduler` DO (`scheduler.ts`): a stateless Worker gets 10 ms CPU per invocation on the free plan and a tick needs 20-25 ms, a DO gets 30 s. Triggers: the cron trigger, the DO alarm chain (5 min + 90 s, armed by `scheduled`, `/api/health`, `/api/debug/tick`) and `tick.yml`; the DO runs one tick at a time and skips when `cron:last` < 4 min old.
 - `caches.default` fronts only `/api/snapshot`, `/api/cams`, `/api/stake/*`. No Workers Cache, no R2.
-- Open-Meteo is called from the browser only (30 min; 60 on the wall, only if `wx` > 0; visible only, shared cache, 429 backoff).
+- Open-Meteo is called from the browser only (30 min; 60 on the wall, only if `wx` > 0; visible only, shared cache, 429 backoff). Snowfall is normalized once per fresh payload (`data/open-meteo/normalize.ts`, cache `v` 2, never on the cache): NBM repeats each 6 h (or 3 h) total in every hour from run + 36 h; ECMWF/GFS go from 7:1 to 12:1 (`MODEL_SNOW`; HRRR waits for a storm).
 - The pick runs in the browser (`src/shared/pick/`): crew pick by default, "as me" per person; the wall shows crew.
 - YouTube works keyless first; `YT_API_KEY` only adds liveness/discovery.
 - Worker secrets: `IP_HASH_SALT`, `PROBE_KEY` (required); `YT_API_KEY`, `UDOT_API_KEY` (optional; CI uploads these two from GitHub secrets after each deploy, only when set).
