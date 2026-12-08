@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { pick, pickTomorrow } from '../../../shared/pick/index.ts';
 import { scenario } from '../../../shared/pick/test-snap.ts';
 import type { LiftStatus, PickArgs, ResortSnapshot } from '../../../shared/types.ts';
-import { cardPicks, isEvening } from './pick-adapter.ts';
+import { cardPicks, flagResult, isEvening } from './pick-adapter.ts';
 
 /** The card at Denver wall time `local` on the scenario's snapshot. */
 function card(local: string, patch?: (args: PickArgs) => void) {
@@ -82,5 +82,18 @@ describe('cardPicks: what the pick card leads with', () => {
     };
     expect(card('2027-01-05 16:29', off).shown?.mode).toBe('today');
     expect(card('2027-01-05 16:30', off).shown?.mode).toBe('tomorrow');
+  });
+});
+
+describe('flagResult: the ★ flags and the wall', () => {
+  const flags = (local: string) => {
+    const args = scenario(local, { tonight: { alta: 8 } });
+    return flagResult(pick(args), pickTomorrow(args), isEvening(args.snap, args.nowMs));
+  };
+
+  it("follow tomorrow's run on the trip's eve after the last chair (one Dec 27 answer), today's otherwise", () => {
+    expect(flags('2026-12-26 15:30')?.mode).toBe('preview');
+    expect(flags('2026-12-26 17:00')).toMatchObject({ mode: 'tomorrow', date: '2026-12-27' });
+    expect(flags('2027-01-05 21:00')).toMatchObject({ mode: 'today', date: '2027-01-05' }); // the wall stays on today
   });
 });

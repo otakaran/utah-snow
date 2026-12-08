@@ -16,7 +16,7 @@ import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { parseHash, type WallParams, wallHref } from '../../router.ts';
 import { tileStillUrl, visibleCams } from '../cams/index.ts';
 import { weekDates, weekRows } from '../conditions/index.ts';
-import { crewPick } from '../pick-card/index.ts';
+import { flagPick } from '../pick-card/index.ts';
 import { useKiosk, useWallReliability } from './reliability.ts';
 import { ownRoadIds, pageCount, ROTATING, roadFill, setCams, stepSet, wallPage, wxSequence } from './rotation.ts';
 import { featuredAt, featuredCams, featuredIds, WallGrid } from './WallGrid.tsx';
@@ -134,7 +134,7 @@ function TvWall({ params, fit }: { params: WallParams; fit: number }) {
   const forecast = snapshot.value?.forecast;
   const rows = useMemo(() => weekRows(forecast, weekDates(today), u), [forecast, today, u]);
   const storm = useMemo(() => stormHeadline(rows, u), [rows, u]);
-  const pick = crewPick.value?.pick ?? null;
+  const pick = flagPick.value?.pick ?? null;
 
   const cls = ['wall', night && 'wall-night', kiosk.idle && 'wall-idle'].filter(Boolean).join(' ');
   return (

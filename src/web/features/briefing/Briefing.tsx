@@ -12,7 +12,7 @@ import { longDate, tripLine } from '../../lib/format.ts';
 import { Countdown } from '../../ui/Countdown.tsx';
 import { CAM_BY_ID, CamGallery, CamTile, InchPlate, StakeRow } from '../cams/index.ts';
 import { AvalanchePanel, ForecastPanel, RoadsPanel } from '../conditions/index.ts';
-import { crewPick, PickCard, shownPick } from '../pick-card/index.ts';
+import { flagPick, PickCard, shownPick } from '../pick-card/index.ts';
 import { BriefJump } from './BriefJump.tsx';
 import { ResortCards } from './ResortCards.tsx';
 import { SystemStatus } from './SystemStatus.tsx';
@@ -42,7 +42,7 @@ function BriefingHeader({ now }: { now: number }) {
 
 export function Briefing() {
   const u = units.value;
-  const pick = crewPick.value?.pick ?? null;
+  const pick = flagPick.value?.pick ?? null;
   return (
     <>
       <BriefingHeader now={serverNow.value} />

@@ -52,9 +52,9 @@ export function modeLabel(
 export const chipDate = (r: Pick<PickResult, 'mode' | 'date'>, now: number): string =>
   r.mode === 'tomorrow' ? r.date : localDate(now);
 
-/** The ★ flag of the pick's resort elsewhere (cards, #/cams): a preview is not today's pick. */
+/** The ★ flag of the pick's resort elsewhere (cards, #/cams, the wall band): a preview is not today's pick. */
 export const pickFlag = (mode: PickMode | null | undefined): string =>
-  mode === 'preview' ? 'Preview pick' : "Today's pick";
+  mode === 'preview' ? 'Preview pick' : mode === 'tomorrow' ? "Tomorrow's pick" : "Today's pick";
 
 /** The overnight number's caption: after Alta's 16:00 board clear this morning's report is 'Last night'. */
 export const overnightCaption = (nowMs: number): string =>

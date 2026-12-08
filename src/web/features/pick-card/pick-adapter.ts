@@ -38,3 +38,13 @@ export function cardPicks(main: PickResult | null, tomorrow: PickResult | null, 
   const side = tomorrow && tomorrow.date !== main?.date ? tomorrow : null;
   return { shown: main, side, recap: false };
 }
+
+/**
+ * The crew result for every ★ flag and the wall: today's (or the trip-start preview) until midnight, except when
+ * the preview and tomorrow's run cover the same day after the last chair (the trip's eve): then tomorrow's run, so
+ * the card, the flags and the wall give one answer.
+ */
+export function flagResult(main: PickResult | null, tomorrow: PickResult | null, evening: boolean): PickResult | null {
+  const sameDay = main?.mode === 'preview' && tomorrow !== null && tomorrow.date === main.date;
+  return sameDay && evening ? tomorrow : main;
+}

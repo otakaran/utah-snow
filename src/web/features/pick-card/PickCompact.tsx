@@ -3,11 +3,11 @@
 import type { PickResult } from '../../../shared/types.ts';
 import { units } from '../../data/settings.ts';
 import { firstLoadFailed, serverNow, snapshot } from '../../data/snapshot.ts';
-import { previewLabel } from './labels.ts';
+import { pickFlag, previewLabel } from './labels.ts';
 import { NO_DATA, PickHero } from './PickCard.tsx';
 import { Ridge } from './Ridge.tsx';
 import { overnightAll } from './snow-values.ts';
-import { crewPick } from './use-pick.ts';
+import { flagPick } from './use-pick.ts';
 import './pick-card.css';
 
 export interface PickCompactProps {
@@ -18,14 +18,14 @@ export interface PickCompactProps {
 }
 
 export function PickCompact({ result, ridge = true }: PickCompactProps) {
-  const r = result === undefined ? crewPick.value : result;
+  const r = result === undefined ? flagPick.value : result;
   const u = units.value;
   const live = r !== null && r.mode !== 'post';
   const why = live ? r.ranked.find((x) => x.resort === r.pick)?.reasons[0] : undefined;
   return (
     <section class="pick pick--compact" aria-live="polite" aria-labelledby="pick-title" data-testid="pick-compact">
       <div class="pick-band">
-        <p class="pick-mode">{r?.mode === 'preview' ? previewLabel() : "Today's pick"}</p>
+        <p class="pick-mode">{r?.mode === 'preview' ? previewLabel() : pickFlag(r?.mode)}</p>
       </div>
       <div class="pick-body">
         {live ? (

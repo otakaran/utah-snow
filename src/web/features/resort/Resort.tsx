@@ -13,7 +13,7 @@ import { skiDays } from '../../data/tracker.ts';
 import { JumpBar, type JumpItem } from '../../ui/JumpBar.tsx';
 import { isStale } from '../../ui/status.ts';
 import { AvalanchePanel, RoadsPanel } from '../conditions/index.ts';
-import { crewIds, crewPick, drive, me } from '../pick-card/index.ts';
+import { crewIds, drive, flagPick, me } from '../pick-card/index.ts';
 import { LiftList } from './LiftList.tsx';
 import { liftClock } from './lift-view.ts';
 import { ParkingInfo } from './ParkingInfo.tsx';
@@ -61,7 +61,7 @@ export function Resort({ id }: { id: ResortId }) {
   const stale = block ? isStale(badge(block.meta, now)) : false;
   const days = daysLeft(id, skiDays.value, crewIds.value, me.value?.id ?? null);
   const d = drive.value;
-  const pick = crewPick.value?.pick ?? null;
+  const pick = flagPick.value?.pick ?? null;
 
   return (
     <article class="rs" data-resort={id} aria-label={RESORTS[id].name}>

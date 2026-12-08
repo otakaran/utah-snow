@@ -9,7 +9,7 @@ import { customDrive } from '../../data/drive.ts';
 import { baseInfo, skiFraction, units } from '../../data/settings.ts';
 import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { people, pickTracker } from '../../data/tracker.ts';
-import { cardPicks, isEvening, type PickTarget, runPick } from './pick-adapter.ts';
+import { cardPicks, flagResult, isEvening, type PickTarget, runPick } from './pick-adapter.ts';
 import { crewIds, crewIdsOn, effectiveView, me } from './prefs.ts';
 
 const minute = computed(() => Math.floor(serverNow.value / 60_000) * 60_000);
@@ -59,14 +59,26 @@ const todayPick = computed<PickResult | null>(() =>
   effectiveView.value === 'me' && mePick.value ? mePick.value : crewPick.value,
 );
 
-/** From 15:00 on the eve of a trip day: the forecast-based run for tomorrow in the shown scope (tomorrow's crew
- * chips), else null. */
-export const tomorrowPick = computed<PickResult | null>(() => {
-  const m = me.value;
-  if (effectiveView.value === 'me' && m) return run('me', [m.id], 'tomorrow');
+/** From 15:00 on the eve of a trip day: the crew's forecast-based run for tomorrow (tomorrow's chips), else null. */
+const crewTomorrow = computed<PickResult | null>(() => {
   const today = localDate(minute.value);
   return today ? run('crew', crewIdsOn(addDays(today, 1)), 'tomorrow') : null;
 });
+
+/** The tomorrow run in the shown scope ([Crew | As me]). */
+export const tomorrowPick = computed<PickResult | null>(() => {
+  const m = me.value;
+  return effectiveView.value === 'me' && m ? run('me', [m.id], 'tomorrow') : crewTomorrow.value;
+});
+
+/**
+ * The crew result every ★ flag and the wall show: today's (or the trip-start preview) until midnight, except on the
+ * trip's eve after the last chair, when the preview and tomorrow's run cover the same day and the card already
+ * shows tomorrow's: then that one, so Dec 27 has one answer everywhere.
+ */
+export const flagPick = computed<PickResult | null>(() =>
+  flagResult(crewPick.value, crewTomorrow.value, isEvening(snapshot.value, minute.value)),
+);
 
 const card = computed(() => cardPicks(todayPick.value, tomorrowPick.value, isEvening(snapshot.value, minute.value)));
 

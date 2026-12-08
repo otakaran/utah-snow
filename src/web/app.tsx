@@ -12,7 +12,7 @@ import { CLIENT_BUILD, globalFresh, sources } from './data/health.ts';
 import { firstLoadFailed, offline, serverNow, snapshot, snapshotError } from './data/snapshot.ts';
 import { Briefing } from './features/briefing/index.ts';
 import { CamsPage } from './features/cams/index.ts';
-import { crewPick } from './features/pick-card/index.ts';
+import { flagPick } from './features/pick-card/index.ts';
 import { Resort } from './features/resort/index.ts';
 import { BaseChip, IAmChip, Settings, ThemeToggle, UnitsToggle } from './features/settings/index.ts';
 import { TrackerPage } from './features/tracker/index.ts';
@@ -162,7 +162,7 @@ function Outlet({ r }: { r: Route }) {
     case 'weather':
       return <WeatherPage resort={r.resort} />;
     case 'cams': // ★ on the crew pick's cams, as on the briefing and resort pages
-      return <CamsPage pick={crewPick.value?.pick ?? null} />;
+      return <CamsPage pick={flagPick.value?.pick ?? null} />;
     case 'tracker':
       return <TrackerPage />;
     case 'wall':

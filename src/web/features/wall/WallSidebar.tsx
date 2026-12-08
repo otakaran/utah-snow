@@ -14,7 +14,7 @@ import { clock, shortDate } from '../../lib/format.ts';
 import { Countdown } from '../../ui/Countdown.tsx';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
 import { AvalanchePanel, RoadsPanel } from '../conditions/index.ts';
-import { crewPick, PickCompact } from '../pick-card/index.ts';
+import { flagPick, PickCompact } from '../pick-card/index.ts';
 
 interface Props {
   now: number;
@@ -27,12 +27,12 @@ interface Props {
 
 /** PickCompact (crew, no ridge) plus the pick's top 2 reasons, which replace the card's single line (wall.css). */
 function WallPick() {
-  const r = crewPick.value;
+  const r = flagPick.value;
   const top = r && r.mode !== 'post' ? r.ranked.find((x) => x.resort === r.pick) : undefined;
   const reasons = top?.reasons.slice(0, 2) ?? [];
   return (
     <div class="wall-pick">
-      <PickCompact ridge={false} />
+      <PickCompact result={flagPick.value} ridge={false} />
       {reasons.length > 0 ? (
         <ul class="wall-why" data-testid="wall-why">
           {reasons.map((why) => (
@@ -75,7 +75,7 @@ export function WallSidebar({ now, night, set, paused, page }: Props) {
         <span class="wall-time num">{clock(now)}</span>
         <span class="wall-date">{shortDate(now)}</span>
       </p>
-      {night || crewPick.value?.mode === 'preview' ? null : <Countdown today={localDate(now)} />}
+      {night || flagPick.value?.mode === 'preview' ? null : <Countdown today={localDate(now)} />}
       {night ? null : <WallPick />}
       <RoadsPanel variant="wall" units={units.value} testId="wall-roads" />
       {night ? null : <AvalanchePanel variant="wall" testId="wall-avalanche" />}
