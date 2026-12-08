@@ -127,6 +127,15 @@ function redactError(err: unknown): unknown {
   return err;
 }
 
+/** JSON.parse whose error never quotes the body (V8 quotes its first 10 characters, which may be an echoed key). */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new SyntaxError(`invalid JSON (${text.length} bytes)`);
+  }
+}
+
 const isRedirect = (s: number) => s === 301 || s === 302 || s === 303 || s === 307 || s === 308;
 
 async function readBody(res: Response, kind: BodyKind): Promise<{ data: unknown; bytes: number; sniff: string }> {
@@ -202,7 +211,7 @@ export function createFetchx(o: FetchxOptions = {}): FetchX {
       const blocked = looksBlocked(res.headers, sniff);
       if (blocked && !opts.allowBlocked) throw new BlockedError(`blocked: ${redact(url)}`);
       if (res.status >= 400 && !opts.allowStatus) throw new HttpError(res.status, url);
-      const parsed = kind === 'json' ? JSON.parse(data as string) : data;
+      const parsed = kind === 'json' ? parseJson(data as string) : data;
       return {
         status: res.status,
         url,
