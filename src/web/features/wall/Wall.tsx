@@ -14,7 +14,7 @@ import { startOpenMeteo } from '../../data/open-meteo.ts';
 import { units } from '../../data/settings.ts';
 import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { parseHash, type WallParams, wallHref } from '../../router.ts';
-import { tileStillUrl, visibleCams } from '../cams/index.ts';
+import { pictureDown, tileStillUrl, visibleCams } from '../cams/index.ts';
 import { weekDates, weekRows } from '../conditions/index.ts';
 import { flagPick } from '../pick-card/index.ts';
 import { useKiosk, useWallReliability } from './reliability.ts';
@@ -129,7 +129,7 @@ function TvWall({ params, fit }: { params: WallParams; fit: number }) {
   // or as its still) is swapped out of the page it is on, so no stake shows twice (wallPage).
   const pictured = (list: readonly CamDef[]) =>
     visibleCams(list, states, 'wall', now).filter((d) => tileStillUrl(d, states, 'wall', now) !== null);
-  const isDown = (d: CamDef) => states.get(d.id)?.status === 'offline' || states.get(d.id)?.online === false;
+  const isDown = (d: CamDef) => pictureDown(d, states, now);
   const { rotating, fill } = upFirst(pictured(setCams(params.set)), pictured(roadFill(params.set)), isDown);
   // A short page (the stakes set, a cam set with few working cams; WallGrid at night) tops up from the ★ road cams.
   const pages = pageCount(rotating.length, ROTATING);

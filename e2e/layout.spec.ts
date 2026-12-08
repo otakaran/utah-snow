@@ -211,7 +211,10 @@ test.describe('phone width', () => {
         range.selectNodeContents(p.querySelector('.ridge-name') as HTMLElement);
         return range.getBoundingClientRect();
       });
-      const gaps = text.slice(1).map((t, i) => t.left - (text[i] as DOMRect).right);
+      const gaps = text.flatMap((t, i) => {
+        const next = text.slice(i + 1).find((u) => Math.abs(u.top - t.top) < 3);
+        return next ? [next.left - t.right] : [];
+      });
       const hills = peaks.map((p) => {
         const mtn = p.querySelector('.ridge-mtn') as HTMLElement;
         const num = (p.querySelector('.ridge-num') as HTMLElement).textContent ?? '';
@@ -233,8 +236,7 @@ test.describe('phone width', () => {
         nameHeights: peaks.map((p) => (p.querySelector('.ridge-name') as HTMLElement).getBoundingClientRect().height),
       };
     });
-    expect(got.gaps).toHaveLength(5);
-    // 13 px on WebKit; Linux Chromium at 1x rounds glyph advances and lands near 8 px, so the floor sits at 6
+    // between names on one line (phones stagger them, ridge.css); Linux Chromium lands ~8 px closer: floor 6
     expect(Math.min(...got.gaps), `gaps ${got.gaps.map((g) => g.toFixed(1)).join(' ')}`).toBeGreaterThanOrEqual(6);
     for (const hill of got.hills) expect(hill.capped).toBe(!hill.dry);
     // 2026-11-22: a dry hill is a hill (26 px of the 72 px ridge), not the 6 px sliver six dry resorts used to draw

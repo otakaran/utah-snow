@@ -8,6 +8,7 @@ export {
   CAM_BY_ID,
   type LiveSource,
   liveSource,
+  pictureDown,
   tileStillUrl,
   type Variant as CamVariant,
   visibleCams,

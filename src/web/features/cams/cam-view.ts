@@ -55,6 +55,14 @@ export function shownCam(def: CamDef, states: States, nowMs: number): CamDef {
   return pictured.find((cam) => !isDown(states.get(cam.id))) ?? pictured[0] ?? def;
 }
 
+/** The tile's picture comes from a cam that is offline, even after its fallback chain (its Offline plate over a
+ * frozen still): the wall leaves such tiles out while other cams can fill the cell. DV's live slot showing its
+ * healthy -still twin is not. */
+export function pictureDown(def: CamDef, states: States, nowMs: number): boolean {
+  const s = states.get(shownCam(def, states, nowMs).id);
+  return s?.status === 'offline' || s?.online === false;
+}
+
 /** The URL a tile of `def` requests at nowMs (its shownCam's still), or null: what the wall preloads. */
 export function tileStillUrl(def: CamDef, states: States, variant: Variant, nowMs: number): string | null {
   const shown = shownCam(def, states, nowMs);

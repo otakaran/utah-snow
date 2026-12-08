@@ -8,6 +8,7 @@ import {
   CAM_BY_ID,
   galleryOrder,
   leadCam,
+  pictureDown,
   shownCam,
   stakeEveryS,
   stillUrl,
@@ -55,6 +56,22 @@ describe('leadCam', () => {
     expect(leadCam([other, stake], other.id)).toBe(stake);
     expect(leadCam([other], other.id)).toBe(other);
     expect(leadCam([other], 'nope')).toBeNull();
+  });
+});
+
+describe('pictureDown (the wall leaves such tiles out)', () => {
+  it('is an offline cam with no healthy fallback, not a live slot showing its healthy twin', () => {
+    const live = CAM_BY_ID.get(LIVE);
+    const superior = CAM_BY_ID.get('alta-mount-superior');
+    if (!live || !superior) throw new Error('fixture');
+    const off = state('x', { status: 'offline', online: false });
+    const states = new Map([
+      [LIVE, { ...off, id: LIVE }],
+      [superior.id, { ...off, id: superior.id }],
+    ]);
+    expect(pictureDown(superior, states, NOW)).toBe(true);
+    expect(pictureDown(live, states, NOW)).toBe(false);
+    expect(pictureDown(superior, new Map([[superior.id, state(superior.id, { status: 'stale' })]]), NOW)).toBe(false);
   });
 });
 

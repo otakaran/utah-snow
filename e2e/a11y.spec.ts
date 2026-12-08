@@ -49,7 +49,11 @@ test.describe('320 px', () => {
         range.selectNodeContents(el);
         return range.getBoundingClientRect();
       });
-      return text.slice(1).map((t, i) => t.left - (text[i] as DOMRect).right);
+      // names share a line with every second neighbour on phones (ridge.css): gaps between names on one line
+      return text.flatMap((t, i) => {
+        const next = text.slice(i + 1).find((u) => Math.abs(u.top - t.top) < 3);
+        return next ? [next.left - t.right] : [];
+      });
     });
     expect(Math.min(...gaps), `gaps ${gaps.map((g) => g.toFixed(1)).join(' ')}`).toBeGreaterThanOrEqual(3);
 
