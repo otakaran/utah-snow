@@ -22,6 +22,10 @@ const TRAVEL_LINE_RE = new RegExp(`^(.+?)\\s+${TIME}$`, 'i');
 const minutesOf = (h?: string, hm?: string, m?: string): number =>
   h === undefined ? Number(m) : Number(h) * 60 + Number(hm ?? 0);
 const SPEED_RE = /^\d+$/;
+// Closure, delay or advisory wording: such a page is advisory text even when a line ends in a duration
+// ('CLOSED NEXT 2 HRS', 'EXPECT DELAYS / UP TO 1 HR', 'REOPENS IN 1HR 30MIN' are not trips).
+const NOT_TRAVEL_RE =
+  /\b(?:CLOS(?:ED|URE|ES|ING)|DELAYS?|NEXT|UP TO|EXPECT|CRASH|ACCIDENT|TRACTION|CHAINS?|REOPEN\w*|AVALANCHE|INTERLODGE|CONGESTION|4WD|AWD)\b/i;
 export const SIGN_FLAG_RE = /TRACTION|CHAIN|4WD|AWD|CLOSED|AVALANCHE|INTERLODGE|DELAY|CONGESTION|CRASH|ACCIDENT/i;
 const SIGN_TRACTION_RE = /TRACTION|CHAIN|4WD|AWD|4X4/i;
 const SIGN_CLOSED_RE = /\b(CANYON|ROAD)\b[^\n]{0,20}\bCLOSED\b|\bCLOSED\b[^\n]{0,20}\b(CANYON|ROAD)\b/i; // not lot status
@@ -35,9 +39,15 @@ const pageLines = (page: string): string[] =>
     .map((s) => decodeEntities(stripHtml(s)).replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 
-/** One page -> lines, travel times and advisory text. A bare number is a speed limit and is ignored. */
+/**
+ * One page -> lines, travel times and advisory text. A bare number is a speed limit and is ignored; a page with
+ * closure, delay or advisory wording has no travel times.
+ */
 export function parsePage(page: string): { lines: string[]; travel: SignView['travel']; advisory: string[] } {
   const lines = pageLines(page);
+  if (lines.some((l) => NOT_TRAVEL_RE.test(l))) {
+    return { lines, travel: [], advisory: lines.filter((l) => !SPEED_RE.test(l)) };
+  }
   const last = TRAVEL_LAST_RE.exec(lines[lines.length - 1] ?? '');
   if (last && lines.length > 1) {
     return {
