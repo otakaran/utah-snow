@@ -11,7 +11,7 @@ import { serverNow } from '../../data/snapshot.ts';
 import type { WallParams } from '../../router.ts';
 import { CamTile, liveSource, visibleCams, YouTubePlayer } from '../cams/index.ts';
 import { crewPick } from '../pick-card/index.ts';
-import { nightCams, ytOrder } from './rotation.ts';
+import { nightCams, topUp, ytOrder } from './rotation.ts';
 import { Turn } from './Turn.tsx';
 
 interface Props {
@@ -26,6 +26,8 @@ interface Props {
   ytPage: number;
   /** featuredCams(): what the featured cell rotates through. */
   yts: readonly CamDef[];
+  /** The ★ road cams that top up a short page (rotation.ts roadFill, visible ones only). */
+  fill: readonly CamDef[];
 }
 type CamStates = ReadonlyMap<string, CamApiState>;
 
@@ -83,22 +85,21 @@ export const featuredAt = (yts: readonly CamDef[], ytPage: number): CamDef | nul
 export const featuredIds = (yt: CamDef | null): ReadonlySet<string> =>
   new Set(yt ? [yt.id, ...(yt.fallback?.slice(0, 1) ?? [])] : [FEATURE_STILL]);
 
-export function WallGrid({ params, night, paused, stills, paging, step, ytPage, yts }: Props) {
+export function WallGrid({ params, night, paused, stills, paging, step, ytPage, yts, fill }: Props) {
   const states = camStates.value;
   const pick = crewPick.value?.pick ?? null;
   const now = serverNow.value;
 
   if (night) {
-    // Stakes first, then the set's ★ road cams one corridor at a time, so all 9 cells hold a picture before 06:30.
+    // Stakes first, then the set's ★ road cams one corridor at a time, topped up from every other corridor's, so all
+    // 9 cells hold a picture before 06:30 whatever the set.
     return (
       <ul class="wall-grid" data-testid="wall-grid">
-        {visibleCams(nightCams(params.set), states, 'wall', now)
-          .slice(0, CELLS)
-          .map((d) => (
-            <li key={d.id} class="wall-cell" data-testid="wall-tile" data-slot={d.isStake ? 'stake' : 'road'}>
-              <CamTile cam={d} variant="wall" pick={pick} archive={d.id === ALTA} everyS={WALL_NIGHT_STILL_S} />
-            </li>
-          ))}
+        {topUp(visibleCams(nightCams(params.set), states, 'wall', now), fill, CELLS).map((d) => (
+          <li key={d.id} class="wall-cell" data-testid="wall-tile" data-slot={d.isStake ? 'stake' : 'road'}>
+            <CamTile cam={d} variant="wall" pick={pick} archive={d.id === ALTA} everyS={WALL_NIGHT_STILL_S} />
+          </li>
+        ))}
       </ul>
     );
   }

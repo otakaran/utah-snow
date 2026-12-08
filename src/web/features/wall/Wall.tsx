@@ -18,7 +18,7 @@ import { tileStillUrl, visibleCams } from '../cams/index.ts';
 import { weekDates, weekRows } from '../conditions/index.ts';
 import { crewPick } from '../pick-card/index.ts';
 import { useKiosk, useWallReliability } from './reliability.ts';
-import { pageCount, ROTATING, setCams, stepSet, wallPage, wxSequence } from './rotation.ts';
+import { pageCount, ROTATING, roadFill, setCams, stepSet, wallPage, wxSequence } from './rotation.ts';
 import { featuredAt, featuredCams, featuredIds, WallGrid } from './WallGrid.tsx';
 import { WallLaunch } from './WallLaunch.tsx';
 import { WallSidebar } from './WallSidebar.tsx';
@@ -117,11 +117,13 @@ function TvWall({ params, fit }: { params: WallParams; fit: number }) {
   // A fixed list (page boundaries never move): no "No preview" cells (a cam whose tile would have no still; the
   // featured cell still plays a stream without one). What the featured cell shows this turn (the Solitude stake live
   // or as its still) is swapped out of the page it is on, so no stake shows twice (wallPage).
-  const rotating = visibleCams(setCams(params.set), states, 'wall', now).filter(
-    (d) => tileStillUrl(d, states, 'wall', now) !== null,
-  );
+  const pictured = (list: readonly CamDef[]) =>
+    visibleCams(list, states, 'wall', now).filter((d) => tileStillUrl(d, states, 'wall', now) !== null);
+  const rotating = pictured(setCams(params.set));
+  // A short page (the stakes set, a cam set with few working cams; WallGrid at night) tops up from the ★ road cams.
+  const fill = pictured(roadFill(params.set));
   const pages = pageCount(rotating.length, ROTATING);
-  const page = (n: number) => wallPage(rotating, n, ROTATING, featured, []);
+  const page = (n: number) => wallPage(rotating, n, ROTATING, featured, fill);
   const nextPage = wxSequence(step + 1, params.wx).camPage;
   usePreloadNext(() => page(nextPage), step, !paused && !night && pages > 1, params.rotate);
 
@@ -154,6 +156,7 @@ function TvWall({ params, fit }: { params: WallParams; fit: number }) {
             step={step}
             ytPage={ytPage}
             yts={yts}
+            fill={fill}
           />
           <WeekStrip rows={rows} storm={storm?.date ?? null} pick={pick} units={u} />
         </div>

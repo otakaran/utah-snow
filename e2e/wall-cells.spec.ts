@@ -23,6 +23,30 @@ test('at night all 9 cells hold a picture: the stakes, then the ★ road cams on
   expect((await camsOf(page, 'stake')).length + roads.length).toBe(9);
 });
 
+// 2026-12-07 review: canyon sets left one cell empty at night and the stakes set four, by day and by night.
+for (const [at, night] of [
+  [DAY, 'false'],
+  [NIGHT, 'true'],
+] as const) {
+  test(`every set fills all 9 cells with no cam twice (night ${night})`, async ({ page }) => {
+    await wallAt(page, at);
+    await patchCams(page, (c) => (c.id.startsWith('udot-') ? { ...c, ...ROAD_ONLINE } : c));
+    for (const set of ['stakes', 'lcc', 'bcc', 'pc', 'ogden', 'all']) {
+      await page.goto(`/#/wall?set=${set}&hls=0&rotate=600`);
+      await page.reload(); // a hash change alone keeps the page clock and the first set's state
+      await expect(page.getByTestId('wall')).toHaveAttribute('data-night', night);
+      await expect(page.getByTestId('wall')).toHaveAttribute('data-set', set);
+      await expect(page.getByTestId('wall-tile')).toHaveCount(9);
+      const cells = await page
+        .getByTestId('wall-tile')
+        .evaluateAll((els) => els.map((li) => li.querySelector('[data-cam]')?.getAttribute('data-cam') ?? ''));
+      const twin = (id: string) => id.replace(/-(still|live)$/, '');
+      expect(cells.filter((id) => id === '')).toEqual([]);
+      expect(new Set(cells.map(twin)).size, `${set} ${night} ${cells.join(' ')}`).toBe(9);
+    }
+  });
+}
+
 test('by day no stake shows twice: the featured Solitude stake is not also a rotating cell', async ({ page }) => {
   await wallAt(page, DAY);
   await page.goto('/#/wall?set=bcc&hls=0&rotate=600');

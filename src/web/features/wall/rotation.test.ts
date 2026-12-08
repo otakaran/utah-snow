@@ -9,8 +9,10 @@ import {
   nightStakes,
   pageCount,
   pageOf,
+  roadFill,
   setCams,
   stepSet,
+  topUp,
   wallPage,
   wxSequence,
   ytOrder,
@@ -149,6 +151,27 @@ describe('nightStakes', () => {
     expect(all.length).toBeGreaterThanOrEqual(9);
     expect(ids(nightCams('lcc')).slice(stakes.length)).toEqual([...CORRIDORS.lcc.briefingCams]);
     expect(ids(nightCams('stakes'))).toEqual(stakes);
+  });
+});
+
+// 2026-12-07 review: canyon sets filled 8 of 9 cells at night, the stakes set 5 of 9 by day and night.
+describe('roadFill and topUp', () => {
+  it('lists every ★ road cam one corridor at a time, the set’s own corridor first', () => {
+    const all = ids(roadFill('all'));
+    expect(all).toHaveLength(12);
+    expect(all.slice(0, 4)).toEqual(ids(nightCams('all')).slice(6, 10));
+    expect(ids(roadFill('ogden')).slice(0, 2)).toEqual([
+      CORRIDORS.snowbasin.briefingCams[0],
+      CORRIDORS.lcc.briefingCams[0],
+    ]);
+    expect(ids(roadFill('stakes'))).toEqual(all);
+  });
+  it('tops a short list up to n with no cam twice', () => {
+    for (const set of WALL_SETS) {
+      const night = ids(topUp(nightCams(set), roadFill(set), 9));
+      expect(night).toHaveLength(9);
+      expect(new Set(night).size).toBe(9);
+    }
   });
 });
 
