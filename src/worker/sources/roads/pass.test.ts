@@ -44,6 +44,55 @@ describe('seasonal passes: posts', () => {
   });
 });
 
+describe('seasonal passes as landmarks: a closure of the canyon below the pass counts', () => {
+  it('SR-190 closed at or above a place below Guardsman Pass closes BCC (posts and events)', () => {
+    expect(facts('<p>SR-190 is CLOSED at Solitude…, no access to Guardsman Pass.</p>', CC)).toMatchObject({
+      corridors: ['bcc'],
+      state: 'closed',
+    });
+    const above = '<p>SR-190 UPDATE</p><p>The road is closed above Solitude to Brighton and Guardsman Pass</p>';
+    expect(facts(above, CC)).toMatchObject({ corridors: ['bcc'], state: 'closed' });
+    const now = Date.parse('2026-12-28T13:00:00Z');
+    const text = 'SR-190 is CLOSED at Solitude, no access to Guardsman Pass';
+    const e = {
+      id: 'udot-event:2',
+      route: 'SR-190',
+      layer: 'Incidents',
+      full: true,
+      startMs: now - 60_000,
+      endMs: null,
+      text,
+    };
+    expect(trafficFor('bcc', [e], now).signals).toEqual([{ source: 'UDOT event', raw: text, state: 'closed' }]);
+  });
+
+  it('the Empire Pass mirror: SR-224 at Deer Valley or Park City, or outside MP 2-5, is the Parleys corridor', () => {
+    const dv = '<p>SR-224 is CLOSED at Deer Valley Drive, no access to Empire Pass.</p>';
+    expect(facts(dv, WB)).toMatchObject({ corridors: ['parleys'], state: 'closed' });
+    const now = Date.parse('2026-12-28T13:00:00Z');
+    const ev = (text: string) => ({
+      id: 'udot-event:3',
+      route: 'SR-224',
+      layer: 'Incidents',
+      full: false,
+      startMs: now - 60_000,
+      endMs: null,
+      text,
+    });
+    const low = 'Road Restrictions, Traction Devices Required SR-224 MP 6 - 9 below Empire Pass';
+    expect(trafficFor('parleys', [ev(low)], now).signals.map((s) => [s.source, s.state])).toEqual([
+      ['UDOT event', 'traction'],
+    ]);
+    const pass = 'Road Restrictions, Traction Devices Required SR-224 MP 2 - 5 (Empire Pass)';
+    expect(trafficFor('parleys', [ev(pass)], now).signals[0]?.state).toBe('unknown');
+  });
+
+  it('a place named after the pass only locates it', () => {
+    expect(sign('GUARDSMAN PASS CLOSED AT BRIGHTON', 'bcc')).toBe('unknown');
+    expect(facts('<p>Guardsman Pass is closed above Brighton for the season.</p>', CC).state).toBeNull();
+  });
+});
+
 describe('seasonal passes: signs and events', () => {
   it('a bare pass page labels the sign; a corridor road or a separate pass note leaves the rest to bear state', () => {
     expect(sign('TRACTION DEVICES REQ / EMPIRE PASS', 'parleys')).toBe('unknown'); // live sign 6633
