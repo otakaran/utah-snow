@@ -24,6 +24,17 @@ describe('parkingIn / parkingOpenIn', () => {
     expect([parkingIn(b), parkingOpenIn(b)]).toEqual([['solitude'], ['brighton']]);
   });
 
+  it("'nearly full' / 'almost at capacity' is filling, not full", () => {
+    expect(parkingIn(U('SR-210: Alta parking lots are nearly full'))).toEqual([]);
+    expect(parkingIn(U('Snowbird lots are almost full'))).toEqual([]);
+    expect(parkingIn(U('Alta parking is nearly at capacity'))).toEqual([]);
+  });
+
+  it("'Parking update' is a reopen only when the post says nothing of full or capacity", () => {
+    expect(parkingOpenIn(U('Parking update from Alta…\nLots remain at capacity.'))).toEqual([]);
+    expect(parkingOpenIn(U('Parking update from Alta: lots are nearly full'))).toEqual([]);
+  });
+
   it("only a definite status counts as open: UDOT's 'Parking update' notice yes, a mention no", () => {
     expect(parkingOpenIn(U('SR-210: Parking update from Alta Ski Area and Town of Alta'))).toEqual(['alta']);
     expect(parkingOpenIn(U('Alta parking is open again'))).toEqual(['alta']);
@@ -52,7 +63,11 @@ describe('lot status through the day: the newest definite post decides', () => {
     };
     return (roads.parse(raw, { now: Date.parse(iso), prev: {} }).rows['roads:lcc'] as RoadStatus).parkingFull;
   };
-  const full = post(1, '2026-12-28T16:00:00', '<p>❌ FULL: Alta Ski Area and Town of Alta parking</p>');
+  const full = post(
+    1,
+    '2026-12-28T16:00:00',
+    '<p>🅿️ SR-210 UPDATE</p><p>❌ FULL: Alta Ski Area and Town of Alta parking</p>',
+  );
 
   it('a later "still at capacity" post keeps the chip, a bare mention changes nothing, a reopen clears it', () => {
     const still = post(2, '2026-12-28T17:00:00', '<p>SR-210 UPDATE: Alta Ski Area parking remains at capacity</p>');
@@ -61,5 +76,16 @@ describe('lot status through the day: the newest definite post decides', () => {
     expect(run([still, full], '2026-12-28T17:30:00Z')).toEqual(['alta']);
     expect(run([mention, still, full], '2026-12-28T18:30:00Z')).toEqual(['alta']);
     expect(run([open, mention, still, full], '2026-12-28T19:30:00Z')).toEqual([]);
+  });
+
+  it('a "Parking update" that says lots remain at capacity, or a "nearly full" post, leaves the chip as it was', () => {
+    const update = post(
+      5,
+      '2026-12-28T17:00:00',
+      '<p>🅿️ SR-210 UPDATE</p><p>Parking update from Alta…</p><p>Lots remain at capacity.</p>',
+    );
+    expect(run([update, full], '2026-12-28T17:30:00Z')).toEqual(['alta']);
+    const nearly = post(6, '2026-12-28T15:00:00', '<p>SR-210: Alta parking lots are nearly full</p>');
+    expect(run([nearly], '2026-12-28T15:30:00Z')).toEqual([]);
   });
 });
