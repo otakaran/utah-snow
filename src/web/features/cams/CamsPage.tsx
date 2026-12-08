@@ -63,7 +63,7 @@ export function CamsPage({ pick = null }: Props) {
             sub={
               <>
                 {isPick ? "Today's pick · " : ''}
-                {n} cams{off > 0 ? ` · ${off} not streaming` : ''} ·{' '}
+                {n} cams{off > 0 ? ` · ${off} more not streaming` : ''} ·{' '}
                 <a class="cams-sub-link" href={`#/resort/${id}`}>
                   Resort page
                 </a>

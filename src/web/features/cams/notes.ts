@@ -3,6 +3,7 @@ export const NOTE = {
   idle: 'Paused to save data – tap to resume',
   liveFailed: 'Live unavailable – tap to retry',
   unsupported: 'Live video does not play in this browser',
+  offline: 'Live video needs a connection – tap to retry',
   ytError: 'Stream restarting',
   ytUnknown: 'Status unknown – tap to try',
   tapToLoad: 'Tap to load',
