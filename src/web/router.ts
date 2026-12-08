@@ -211,8 +211,13 @@ export function startRouter(wallDefaults: () => WallParams = () => WALL_DEFAULTS
     const seen = enterEntry();
     const prev = route.peek();
     route.value = next;
-    if (!first && samePage(prev, next)) return; // '#/tracker?add' -> '#/tracker', a wall set change: stay put
     const y = seen ? savedY.get(entryId) : undefined;
+    if (!first && samePage(prev, next)) {
+      // '#/tracker?add' -> '#/tracker', a wall set change, another resort's weather: a new entry stays put; Back and
+      // Forward between two entries of one page (#/weather?r=alta <-> ?r=snowbird) still restore their places.
+      if (y !== undefined) restoreTo(y);
+      return;
+    }
     if (y !== undefined && y > 0) restoreTo(y);
     else if (!first) {
       restoreToken++;

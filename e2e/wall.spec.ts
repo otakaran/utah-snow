@@ -2,9 +2,10 @@
 // fails on any console error (fixtures.ts). wall-at.ts installs the page clock (not fixed) so rotation can be
 // fast-forwarded, and pins every /api Date header to the same instant. Cell contents: wall-cells.spec.ts.
 import type { Page } from '@playwright/test';
+import { RESORT_IDS } from '../config/resorts.ts';
 import { expect, test } from './fixtures.ts';
 import { camsOf, DAY, NIGHT, patchCams, wallAt } from './wall-at.ts';
-import { richOpenMeteo, richSnapshot } from './wall-data.ts';
+import { OM_BODY, stormSnapshot } from './weather-fixture.ts';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
@@ -84,18 +85,18 @@ test('weather page every wx pages: the cams stay mounted, then come back on the 
 test('with a week of NWS and hourly models: storm day in the strip, storm headline and hourly lanes', async ({
   page,
 }) => {
-  await wallAt(page, DAY, { snapshot: richSnapshot });
+  await wallAt(page, DAY, { snapshot: (body) => stormSnapshot(body, RESORT_IDS) });
   await page.route('https://api.open-meteo.com/**', (route) =>
-    route.fulfill({ contentType: 'application/json', body: richOpenMeteo() }),
+    route.fulfill({ contentType: 'application/json', body: OM_BODY }),
   );
   await page.goto('/#/wall?rotate=20&wx=1&hls=0');
   const storm = page.locator('[data-testid="wall-week-col"] [data-storm="true"]');
   await expect(storm).toHaveCount(6);
   await expect(storm.first()).toHaveAttribute('data-date', '2027-01-07');
-  await expect(page.getByTestId('wall-week-col').first()).toContainText('14–23″'); // Alta's week, base–summit
+  await expect(page.getByTestId('wall-week-col').first()).toContainText('17–27″'); // Alta's week, base–summit
 
   await page.clock.fastForward(20_000);
-  await expect(page.getByTestId('wall-wx-storm')).toHaveText('Thu 8–14″ · Alta');
+  await expect(page.getByTestId('wall-wx-storm')).toHaveText('Thu 9.1–14″ · Alta');
   await expect(page.locator('[data-testid="wall-wx-week"] tbody tr')).toHaveCount(6);
   await expect(page.getByTestId('wall-hourly')).toHaveAttribute('data-mode', 'models');
   await expect(page.locator('.wall-hr-svg')).toHaveCount(6);

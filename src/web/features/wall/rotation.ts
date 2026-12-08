@@ -53,6 +53,10 @@ export function nightCams(set: WallSet): CamDef[] {
   return uniq([...nightStakes(), ...interleave(WALL_SET_DEFS[set].corridors)]);
 }
 
+/** Ids of the set's own corridors' ★ road cams (what wallPage swaps in first). */
+export const ownRoadIds = (set: WallSet): ReadonlySet<string> =>
+  new Set(WALL_SET_DEFS[set].corridors.flatMap((c) => CORRIDORS[c].briefingCams));
+
 /** The ★ road cams of `corridors`, one corridor at a time: c1[0], c2[0] …, c1[1], c2[1] … */
 function interleave(corridors: readonly Corridor[]): CamDef[] {
   const lists = corridors.map((c) => defs(CORRIDORS[c].briefingCams));
@@ -78,8 +82,9 @@ export function topUp(list: readonly CamDef[], fill: readonly CamDef[], n: numbe
 
 /**
  * Cells 1–5 on cam page `page`: that page of the fixed `list` (pageOf, so page boundaries never move), each cam in
- * `skip` (what the featured cell shows this turn) swapped in place for the next cam that is not on the page (★ road
- * cams outside the list first, then the list after the page), and a short page topped up the same way.
+ * `skip` (what the featured cell shows this turn) swapped in place for the next cam that is not on the page (the
+ * set's `own` ★ road cams first, so a BCC wall swaps in a BCC cam rather than the LCC mouth; then ★ road cams
+ * outside the list, then the list after the page), and a short page topped up the same way.
  */
 export function wallPage(
   list: readonly CamDef[],
@@ -87,13 +92,15 @@ export function wallPage(
   size: number,
   skip: ReadonlySet<string>,
   fill: readonly CamDef[],
+  own: ReadonlySet<string> = new Set(),
 ): CamDef[] {
   const base = pageOf(list, page, size);
   const onPage = new Set(base.map((d) => d.id));
   const inList = new Set(list.map((d) => d.id));
   const start = list.length <= size ? 0 : (Math.max(0, Math.floor(page)) % pageCount(list.length, size)) * size;
   const after = [...list.slice(start + size), ...list.slice(0, start)];
-  const spare = uniq([...fill.filter((d) => !inList.has(d.id)), ...after]).filter(
+  const mine = [...after, ...fill].filter((d) => own.has(d.id));
+  const spare = uniq([...mine, ...fill.filter((d) => !inList.has(d.id)), ...after]).filter(
     (d) => !onPage.has(d.id) && !skip.has(d.id),
   );
   const out = base.flatMap((d) => (skip.has(d.id) ? (spare.shift() ?? []) : d));

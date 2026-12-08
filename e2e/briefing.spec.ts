@@ -204,6 +204,31 @@ test('Back and Forward across briefing, resort and weather keep three places, re
   }
 });
 
+// 2026-12-07 wave-1 review: Back/Forward between two resorts' weather pages kept the current y (one "page" to the
+// router), so the entry's own place was lost in Chromium.
+test("Back and Forward between two resorts' weather pages restore each place", async ({ page }) => {
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  const at = async (want: number) => expect.poll(async () => Math.abs((await y()) - want)).toBeLessThan(50);
+  const scrollMost = (want: number) =>
+    page.evaluate((w) => {
+      scrollTo(0, Math.min(w, document.documentElement.scrollHeight - innerHeight - 10));
+      return Math.round(scrollY);
+    }, want);
+  await page.goto('/#/weather?r=alta');
+  await expect(page.getByTestId('weather')).toBeVisible();
+  const a = await scrollMost(500);
+  await page.evaluate(() => {
+    location.hash = '#/weather?r=snowbird';
+  });
+  await expect(page.locator('[data-testid="weather"]')).toBeVisible();
+  const s = await scrollMost(a > 150 ? a - 150 : a + 150);
+  expect(Math.abs(a - s)).toBeGreaterThan(100);
+  await page.goBack();
+  await at(a);
+  await page.goForward();
+  await at(s);
+});
+
 test('avalanche shows both UAC zones with the labelled scale and links even without ratings', async ({ page }) => {
   await page.goto('/');
   const zones = page.getByTestId('avalanche').getByTestId('avy-zone');

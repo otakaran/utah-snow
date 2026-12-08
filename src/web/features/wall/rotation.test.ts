@@ -7,6 +7,7 @@ import { WALL_SETS } from '../../router.ts';
 import {
   nightCams,
   nightStakes,
+  ownRoadIds,
   pageCount,
   pageOf,
   roadFill,
@@ -38,6 +39,21 @@ describe('wallPage', () => {
   it('prefers a ★ road cam outside the list for the swap, and tops up a short list', () => {
     expect(page(0, 'c', 'xy').join('')).toBe('abxde');
     expect(ids(wallPage(cams('ab'), 0, 5, new Set(['a']), cams('xyz')))).toEqual(['x', 'b', 'y', 'z']);
+  });
+
+  // Wave-1 review: set=bcc swapped the LCC mouth cam in for the featured Solitude stake.
+  it("swaps in the set's own corridor cam before another corridor's", () => {
+    const own = new Set(['k']); // the set's ★ road cam, at the end of its list
+    expect(ids(wallPage(list, 0, 5, new Set(['c']), cams('xk'), own)).join('')).toBe('abkde');
+    const real = wallPage(
+      setCams('bcc'),
+      0,
+      5,
+      new Set([setCams('bcc')[0]?.id ?? '']),
+      roadFill('bcc'),
+      ownRoadIds('bcc'),
+    );
+    expect(CORRIDORS.bcc.briefingCams).toContain(real[0]?.id);
   });
 });
 

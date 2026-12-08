@@ -18,7 +18,7 @@ import { tileStillUrl, visibleCams } from '../cams/index.ts';
 import { weekDates, weekRows } from '../conditions/index.ts';
 import { crewPick } from '../pick-card/index.ts';
 import { useKiosk, useWallReliability } from './reliability.ts';
-import { pageCount, ROTATING, roadFill, setCams, stepSet, wallPage, wxSequence } from './rotation.ts';
+import { ownRoadIds, pageCount, ROTATING, roadFill, setCams, stepSet, wallPage, wxSequence } from './rotation.ts';
 import { featuredAt, featuredCams, featuredIds, WallGrid } from './WallGrid.tsx';
 import { WallLaunch } from './WallLaunch.tsx';
 import { WallSidebar } from './WallSidebar.tsx';
@@ -123,7 +123,8 @@ function TvWall({ params, fit }: { params: WallParams; fit: number }) {
   // A short page (the stakes set, a cam set with few working cams; WallGrid at night) tops up from the ★ road cams.
   const fill = pictured(roadFill(params.set));
   const pages = pageCount(rotating.length, ROTATING);
-  const page = (n: number) => wallPage(rotating, n, ROTATING, featured, fill);
+  const own = ownRoadIds(params.set);
+  const page = (n: number) => wallPage(rotating, n, ROTATING, featured, fill, own);
   const nextPage = wxSequence(step + 1, params.wx).camPage;
   usePreloadNext(() => page(nextPage), step, !paused && !night && pages > 1, params.rotate);
 
