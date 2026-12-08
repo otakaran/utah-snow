@@ -34,7 +34,9 @@ export interface FeedComment {
 export type FeedLocation = Record<string, { inches?: unknown } | string | null | undefined>;
 export interface BrightonFeed {
   name?: unknown;
-  updated?: unknown;
+  updated?: unknown; // moves at the 16:00 lift auto-close and at 23:59 too, with no new report
+  trailsUpdated?: unknown;
+  commentsUpdated?: unknown;
   operations?: { resortStatus?: unknown } | null;
   currentConditions?: {
     resortwide?: Record<string, unknown> | null;

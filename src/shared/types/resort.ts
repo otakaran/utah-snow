@@ -23,7 +23,7 @@ export interface SnowNumbers {
   summit?: { overnightIn: number | null; new24hIn: number | null };
   morningOvernightIn?: { date: string; value: number } | null; // Alta only, §5.5
   surface?: string | null;
-  text?: string | null; // tags stripped, <= 600 chars
+  text?: string | null; // tags stripped, <= 600 chars (MtnPowder reports <= 1,200, cut at a sentence)
 }
 
 export interface LiftStatus {

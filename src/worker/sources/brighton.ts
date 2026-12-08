@@ -65,13 +65,24 @@ function snow(loc: FeedLocation, updated: string | null, report: string | null, 
   return out;
 }
 
+const stamp = (v: unknown): string | null => (typeof v === 'string' && isoToMs(v) !== null ? v : null);
+
+/**
+ * When Brighton last saved its report: the later of commentsUpdated and trailsUpdated. `updated` moves with the
+ * 16:00 lift auto-close and at 23:59 with nothing new, which would pass yesterday's overnight off as today's.
+ */
+function reportStamp(feed: BrightonFeed): string | null {
+  const stamps = [stamp(feed.commentsUpdated), stamp(feed.trailsUpdated)].filter((s): s is string => s !== null);
+  return stamps.sort((a, b) => (isoToMs(b) ?? 0) - (isoToMs(a) ?? 0))[0] ?? null;
+}
+
 export function parseBrighton(raw: unknown, ctx: ParseCtx): Output {
   const feed = feedOf(raw);
   const loc = feed.currentConditions?.resortLocations?.location?.[0] as FeedLocation;
   const rw = feed.currentConditions?.resortwide ?? {};
   const status = typeof feed.operations?.resortStatus === 'string' ? feed.operations.resortStatus : null;
   const open = status === 'Open'; // resortwide counts are leftovers otherwise (23 trails "open" in October)
-  const updated = typeof feed.updated === 'string' && isoToMs(feed.updated) !== null ? feed.updated : null;
+  const updated = stamp(feed.updated);
   const list = lifts(feed);
   const states = list.map((l) => l.state);
   const season = seasonState(states, prevOpenedAt(ctx.prev[ROW]), ctx.now);
@@ -80,7 +91,7 @@ export function parseBrighton(raw: unknown, ctx: ParseCtx): Output {
   const row: BrightonRow = {
     id: 'brighton',
     ...season,
-    snow: snow(loc, updated, c.report, season.season !== 'preseason', ctx.now),
+    snow: snow(loc, reportStamp(feed) ?? updated, c.report, season.season !== 'preseason', ctx.now),
     weather: {
       baseTempF: null,
       midTempF: null,

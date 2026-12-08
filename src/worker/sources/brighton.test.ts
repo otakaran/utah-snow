@@ -26,6 +26,19 @@ function fetchCtx(res: () => Response): { ctx: FetchCtx; used: () => number } {
   return { ctx, used: fx.used };
 }
 
+describe('brighton parse: report time', () => {
+  it('is the later of commentsUpdated and trailsUpdated, never the 16:00 / 23:59 `updated` bump', () => {
+    const feed = JSON.parse(jan) as Record<string, unknown>;
+    Object.assign(feed, {
+      updated: '2026-12-07T15:00:00Z',
+      commentsUpdated: '2026-12-06T18:24:46Z',
+      trailsUpdated: '2026-12-06T18:24:46Z',
+    });
+    const r = run(JSON.stringify(feed), '2026-12-07T15:30:00Z', OPENED);
+    expect(r.snow).toMatchObject({ reportAt: '2026-12-06T18:24:46Z', reportIsToday: false });
+  });
+});
+
 describe('brighton parse: live off-season feed (2026-10-12)', () => {
   it('is preseason with last season numbers hidden and leftover counts zeroed', () => {
     const r = run(live, '2026-10-12T20:00:00Z');

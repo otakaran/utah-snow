@@ -35,7 +35,7 @@ describe('alta parse: live off-season page (2026-10-12 19:55 MDT)', () => {
     }
     expect(snow).toMatchObject({ seasonTotalIn: null, baseDepthIn: null, morningOvernightIn: null, area: 'primary' });
     expect(snow).toMatchObject({ reportAt: '2026-10-12T18:10:07-06:00', reportIsToday: true });
-    expect(snow.text).toBe('Mostly cloudy throughout the day.');
+    expect(snow.text).toBeNull(); // 'Mostly cloudy throughout the day.' is a default frozen since 2021
   });
 
   it('reads live weather, all lifts and gates closed, summer road ignored', () => {

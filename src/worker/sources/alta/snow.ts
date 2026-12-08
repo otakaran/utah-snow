@@ -10,6 +10,8 @@ import type { SnowNumbers } from '../../../shared/types.ts';
 const MORNING = { from: 4, to: 10 } as const; // overnight = last12 read in [04:00, 10:00) local
 const MAX_24H = 120; // plausibility caps, inches
 const MAX_TOTAL = 1500;
+// conditions.notes has read this since 2021-01-25 (created_at) in every capture: a frozen default, not a report.
+const BOILERPLATE_NOTES = 'Mostly cloudy throughout the day.';
 type Morning = { date: string; value: number };
 
 /** `alta:weather` days[] ({date, newSnowIn}) -> Map date -> inches, or null when the row is missing. */
@@ -23,6 +25,12 @@ export function historyOf(row: unknown): Map<string, number> | null {
   }
   return m;
 }
+
+/** Alta's own note, or null for the frozen default. */
+const notesText = (v: unknown): string | null => {
+  const t = text(v);
+  return t === BOILERPLATE_NOTES ? null : t;
+};
 
 function morningOf(v: unknown): Morning | null {
   const o = obj(v);
@@ -79,7 +87,7 @@ export function snowNumbers(
     area: 'primary',
     morningOvernightIn: null,
     surface: null,
-    text: text(c.notes),
+    text: notesText(c.notes),
   };
   if (preseason || !local) return out;
   const gated = (flag: string, v: unknown, max: number) => (flags[flag] === true ? range(num(v), 0, max) : null);

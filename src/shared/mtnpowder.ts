@@ -33,6 +33,26 @@ function clean(v: unknown, max = 600): string | null {
   return t && !MISSING_RE.test(t) ? t : null;
 }
 
+const REPORT_MAX = 1200; // Solitude's morning report runs ~900 characters
+/** A long report cut at its last sentence end within REPORT_MAX (else at the cap with '…'). */
+function reportText(v: unknown): string | null {
+  const t = clean(v, Number.POSITIVE_INFINITY);
+  if (!t || t.length <= REPORT_MAX) return t;
+  const end = t.slice(0, REPORT_MAX).search(/[.!?](?=\s[^.!?]*$)/);
+  return end > REPORT_MAX / 2 ? t.slice(0, end + 1) : `${t.slice(0, REPORT_MAX - 1).trimEnd()}…`;
+}
+
+/**
+ * The resort's words: Report, else SafetyReport's first line (Deer Valley's conditions line; the rest of it repeats
+ * AdditionalText, which is often an ad), else AdditionalText.
+ */
+function snowText(sr: Obj): string | null {
+  const add = reportText(sr.AdditionalText);
+  const first = typeof sr.SafetyReport === 'string' ? sr.SafetyReport.split(/\r?\n|<br\s*\/?>/i)[0] : null;
+  const safety = clean(first);
+  return reportText(sr.Report) ?? (safety && !add?.includes(safety) ? safety : null) ?? add;
+}
+
 /** 'YYYY-MM-DDTHH:mm:ss±HHMM' -> '…±HH:MM'; null unless the result parses as a zoned instant. */
 export function mtnIso(v: unknown): string | null {
   if (typeof v !== 'string') return null;
@@ -99,7 +119,7 @@ function lift(l: Obj, weekday: number, unmapped: string[]): LiftStatus | null {
     area: clean(l.MountainAreaName, 80),
     opensAt: typeof hours.Open === 'string' ? hm24(hours.Open) : null,
     closesAt: typeof hours.Close === 'string' ? hm24(hours.Close) : null,
-    updatedAt: mtnIso(l.UpdateDate),
+    // No updatedAt: UpdateDate stays put when a lift flips open -> scheduled, so it hid fresh labels as stale.
   };
 }
 
@@ -138,7 +158,7 @@ function snowNumbers(sr: Obj, now: number, preseason: boolean): SnowNumbers {
     area,
     ...(hasSummit ? { summit } : {}),
     surface: preseason ? null : clean(sr.BaseConditions, 80), // off-season it is last season's label
-    text: clean(sr.Report) ?? clean(sr.AdditionalText),
+    text: snowText(sr),
   };
 }
 
@@ -190,12 +210,16 @@ export function parseMtnPowder(json: unknown, resort: MtnResort, now: number, pr
   const list = areas.flatMap((a) => arr(a.Lifts).map((l) => lift(rec(l), weekday, unmapped))).filter((l) => l !== null);
   const count = (st: LiftState) => list.filter((l) => l.state === st).length;
   const total = range(num(sr.TotalLifts), 1, 100) ?? list.length;
-  const open = range(num(sr.TotalOpenLifts), 0, total) ?? count('open');
+  // TotalOpenLifts counts 'Scheduled' lifts too (5 of 9 at Solitude at night, every row Scheduled), so with a list
+  // the rows decide: open = the rows that run, capped by the headline (carpet and tow rows are not in TotalLifts).
+  const listed = list.length > 0;
+  const tol = range(num(sr.TotalOpenLifts), 0, total);
+  const open = listed ? Math.min(tol ?? count('open'), count('open')) : (tol ?? 0);
   const st = seasonState(
     list.map((l) => l.state),
     prevOpenedAt(prev),
     now,
-    { running: open > 0 },
+    { running: listed ? count('open') + count('hold') > 0 : open > 0 },
   );
   const gates: Gate[] = areas
     .filter((a) => a.Name === 'Terrain Areas')

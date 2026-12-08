@@ -45,7 +45,7 @@ const ALTA_WEATHER: Shape = [
   },
 ];
 const BRIGHTON: Shape = [
-  ...['name', 'updated', 'comments'],
+  ...['name', 'updated', 'trailsUpdated', 'commentsUpdated', 'comments'],
   { operations: ['resortStatus'], currentConditions: ['resortwide', 'resortLocations'] },
   { facilities: ['parkingLots', 'winterActivities', { areas: [{ area: ['name', 'lifts', 'gates'] }] }] },
 ];
