@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Afd, NwsAlert } from '../../shared/types.ts';
 import live from './fixtures/nws-text/20261012-live.json?raw';
-import carried from './fixtures/nws-text/20261206-afd-carried.json?raw';
 import synthetic from './fixtures/nws-text/nws-text-synthetic.json?raw';
 import { AFD_LINK, ALERTS_URL, afdSection, nwsText, parseAfd, tidyKeyMessages } from './nws-text.ts';
 import { type FetchCtx, ValidationError } from './types.ts';
@@ -71,9 +70,41 @@ describe('nws-text (SLC AFD + active alerts)', () => {
       'Area Forecast Discussion\n\n.KEY MESSAGES, Issued 1145 AM MST Sun Dec 6 2026...\n\n- Dry conditions will build.\n\n&&\n';
     const afd = parseAfd({ id: 'x', issuanceTime: '2026-12-06T23:28:00+00:00', productCode: 'AFD', productText: text });
     expect(afd.keyMessages).toBe('- Dry conditions will build.');
-    const lines = parseAfd(JSON.parse(carried)).keyMessages?.split('\n') ?? [];
-    expect(lines).toHaveLength(4);
+    // The real 23:28Z product of 2026-12-06 (FXUS65 KSLC 062328), with its first two key messages.
+    const productText = [
+      '',
+      '000',
+      'FXUS65 KSLC 062328',
+      'AFDSLC',
+      '',
+      'Area Forecast Discussion',
+      'National Weather Service Salt Lake City UT',
+      '428 PM MST Sun Dec 6 2026',
+      '',
+      '.KEY MESSAGES, Issued 1145 AM MST Sun Dec 6 2026...',
+      '',
+      '',
+      '- Dry conditions will build into the region today, with another',
+      '  dry cold front reinforcing the cold airmass Monday into early',
+      '  Tuesday.',
+      '',
+      '- Northern valley inversions will begin to strengthen Tuesday,',
+      '  potentially limiting any warm-up for valley locations that ',
+      '  remain inverted through Friday.',
+      '',
+      '&&',
+      '',
+      '.DISCUSSION, Issued 1145 AM MST Sun Dec 6 2026...',
+      'The main upper level low continues to eject across',
+      '',
+      '&&',
+      '',
+    ].join('\n');
+    const real = parseAfd({ id: 'y', issuanceTime: '2026-12-06T23:28:00+00:00', productCode: 'AFD', productText });
+    const lines = real.keyMessages?.split('\n') ?? [];
+    expect(lines).toHaveLength(2);
     expect(lines[0]).toMatch(/^- Dry conditions will build into the region today/);
+    expect(afdSection(productText, 'DISCUSSION')?.trim()).toBe('The main upper level low continues to eject across');
   });
 
   it('validation gate: a non-AFD body or alerts without features[] throw ValidationError', () => {

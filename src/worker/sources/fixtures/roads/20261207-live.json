@@ -60,5 +60,283 @@
     "rendered": "\n<figure class=\"wp-block-image size-large\"><img loading=\"lazy\" decoding=\"async\" width=\"576\" height=\"1024\" src=\"https://cottonwoodcanyons.udot.utah.gov/wp-content/uploads/2026/12/54431f07-d457-40e4-bcc5-f27696702481-576x1024.jpeg\" alt=\"This image is a photo showing a road status update for the Cottonwood Canyons. Text on image is included below.\" class=\"wp-image-13716\" srcset=\"https://cottonwoodcanyons.udot.utah.gov/wp-content/uploads/2026/12/54431f07-d457-40e4-bcc5-f27696702481-576x1024.jpeg 576w, https://cottonwoodcanyons.udot.utah.gov/wp-content/uploads/2026/12/54431f07-d457-40e4-bcc5-f27696702481-169x300.jpeg 169w, https://cottonwoodcanyons.udot.utah.gov/wp-content/uploads/2026/12/54431f07-d457-40e4-bcc5-f27696702481-768x1365.jpeg 768w, https://cottonwoodcanyons.udot.utah.gov/wp-content/uploads/2026/12/54431f07-d457-40e4-bcc5-f27696702481-864x1536.jpeg 864w, https://cottonwoodcanyons.udot.utah.gov/wp-content/uploads/2026/12/54431f07-d457-40e4-bcc5-f27696702481-100x178.jpeg 100w, https://cottonwoodcanyons.udot.utah.gov/wp-content/uploads/2026/12/54431f07-d457-40e4-bcc5-f27696702481.jpeg 1125w\" sizes=\"auto, (max-width: 576px) 100vw, 576px\" /></figure>\n\n\n\n<p class=\"wp-block-paragraph\"><strong>12/6 7:15am</strong></p>\n\n\n\n<p class=\"p1 wp-block-paragraph\">🚨Traction Law Update🚨</p>\n\n\n\n<p class=\"p1 wp-block-paragraph\">Traction Law LIFTED for Big &amp; Little Cottonwood Canyons (SR-190, SR-210)&nbsp;</p>\n\n\n\n<p class=\"p1 wp-block-paragraph\">REMINDER: This is based on current road conditions, is subject to change at any time and applies to both travel directions.</p>\n\n\n\n<p class=\"p1 wp-block-paragraph\">‼️Watch for areas of slush in upper canyons, mainly in downhill lanes.</p>\n"
    }
   }
+ ],
+ "signs": [
+  {
+   "recordsTotal": 226,
+   "recordsFiltered": 5,
+   "data": [
+    {
+     "DT_RowId": "6711",
+     "name": "Big Cottonwood Canyon Rd / SR-190 EB @ Mouth of Big Cottonwood Canyon, CWH",
+     "message": "",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/6/26, 6:57 PM"
+    },
+    {
+     "DT_RowId": "6659",
+     "name": "Little Cottonwood Canyon Rd / SR-210 EB @ Little Cottonwood Rd / SR-209, SL",
+     "message": "",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/6/26, 6:57 PM"
+    },
+    {
+     "DT_RowId": "6660",
+     "name": "Little Cottonwood Rd / 3335 E / SR-209 EB @ Old Wasatch Blvd / 9710 S, SL",
+     "message": "",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/6/26, 7:27 AM"
+    },
+    {
+     "DT_RowId": "6588",
+     "name": "9400 S / SR-209 @ 1700 E, SND",
+     "message": "BIG  COTTONWOOD<br/>CANYON  TOP<br/>29min",
+     "message2": "LITTLE  COTTONWOOD<br/>CANYON  TOP<br/>21min",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6587",
+     "name": "6200 S / SR-190 @ 3200 E, HDY",
+     "message": "BIG  COTTONWOOD<br/>CANYON  TOP<br/>22min",
+     "message2": "LITTLE  COTTONWOOD<br/>CANYON  TOP<br/>21min",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    }
+   ]
+  },
+  {
+   "recordsTotal": 226,
+   "recordsFiltered": 2,
+   "data": [
+    {
+     "DT_RowId": "6659",
+     "name": "Little Cottonwood Canyon Rd / SR-210 EB @ Little Cottonwood Rd / SR-209, SL",
+     "message": "",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/6/26, 6:57 PM"
+    },
+    {
+     "DT_RowId": "6725",
+     "name": "Wasatch Blvd / 3650 E / SR-210 @ 7700 S, CWH",
+     "message": "",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/6/26, 6:57 PM"
+    }
+   ]
+  },
+  {
+   "recordsTotal": 226,
+   "recordsFiltered": 2,
+   "data": [
+    {
+     "DT_RowId": "6677",
+     "name": "I-80 EB @ Mouth of Parley's Canyon / MP 128.87, SL",
+     "message": "TIME TO<br/>PARK CITY&nbsp;14min<br/>I-84&nbsp;35min",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6518",
+     "name": "I-80 WB @ Mouth of Parley's Canyon / MP 129.64, SL",
+     "message": "TIME TO  I-15<br/>VIA I-80&nbsp;7min<br/>VIA I-215&nbsp;11min",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    }
+   ]
+  },
+  {
+   "recordsTotal": 226,
+   "recordsFiltered": 226,
+   "data": [
+    {
+     "DT_RowId": "6576",
+     "name": "I-84 / Weber Canyon EB @ MP 86.68, SWE",
+     "message": "",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/2/26, 6:00 PM"
+    },
+    {
+     "DT_RowId": "6711",
+     "name": "Big Cottonwood Canyon Rd / SR-190 EB @ Mouth of Big Cottonwood Canyon, CWH",
+     "message": "",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/6/26, 6:57 PM"
+    },
+    {
+     "DT_RowId": "6572",
+     "name": "Deer Valley Dr / SR-224 NB @ Milepost 5.38, PKC",
+     "message": "",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/6/26, 9:40 PM"
+    },
+    {
+     "DT_RowId": "6633",
+     "name": "Deer Valley Dr / SR-224 SB @ Milepost 5.27, PKC",
+     "message": "TRACTION<br/>DEVICES REQ",
+     "message2": "EMPIRE<br/>PASS",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    }
+   ]
+  },
+  {
+   "recordsTotal": 226,
+   "recordsFiltered": 226,
+   "data": [
+    {
+     "DT_RowId": "6646",
+     "name": "I-215 E NB @ 3100 S / MP 1.62, MCK",
+     "message": "TIME TO<br/>U OF U&nbsp;6min<br/>PARK CITY&nbsp;15min",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6690",
+     "name": "I-80 EB @ 1900 E / MP 126, SLC",
+     "message": "TIME TO<br/>U OF U&nbsp;7min<br/>PARK CITY&nbsp;17min",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6691",
+     "name": "I-80 EB @ Jeremy Ranch / MP 142.61, SU",
+     "message": "TO PARK CITY SR248<br/>VIA KIMBALL JCT<br/>9min",
+     "message2": "TO PARK CITY SR248<br/>VIA US-40<br/>12min",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6677",
+     "name": "I-80 EB @ Mouth of Parley's Canyon / MP 128.87, SL",
+     "message": "TIME TO<br/>PARK CITY&nbsp;14min<br/>I-84&nbsp;35min",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6518",
+     "name": "I-80 WB @ Mouth of Parley's Canyon / MP 129.64, SL",
+     "message": "TIME TO  I-15<br/>VIA I-80&nbsp;7min<br/>VIA I-215&nbsp;11min",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6645",
+     "name": "I-84 / Weber Canyon WB @ Milepost 91.35, MN",
+     "message": "OGDEN 12 ST<br/>VIA I-84&nbsp;13min<br/>VIA US-89&nbsp;16min",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6630",
+     "name": "Legacy Pkwy / SR-67 NB @ 1100 N / MP 5.36, WBN",
+     "message": "ANTELOPE DR<br/>VIA I-15&nbsp;15min<br/>VIA US89&nbsp;14min",
+     "message2": "ANTELOPE DR<br/><br/>VIA SR-177&nbsp;18min",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6659",
+     "name": "Little Cottonwood Canyon Rd / SR-210 EB @ Little Cottonwood Rd / SR-209, SL",
+     "message": "",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/6/26, 6:57 PM"
+    },
+    {
+     "DT_RowId": "6660",
+     "name": "Little Cottonwood Rd / 3335 E / SR-209 EB @ Old Wasatch Blvd / 9710 S, SL",
+     "message": "",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/6/26, 7:27 AM"
+    }
+   ]
+  },
+  {
+   "recordsTotal": 226,
+   "recordsFiltered": 226,
+   "data": [
+    {
+     "DT_RowId": "6685",
+     "name": "US-89 NB @ 1700 N / MP 402.6, LTN",
+     "message": "RIVERDALE RD<br/>VIA US89&nbsp;11min<br/>VIA I-84&nbsp;9min",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6588",
+     "name": "9400 S / SR-209 @ 1700 E, SND",
+     "message": "BIG  COTTONWOOD<br/>CANYON  TOP<br/>29min",
+     "message2": "LITTLE  COTTONWOOD<br/>CANYON  TOP<br/>21min",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6587",
+     "name": "6200 S / SR-190 @ 3200 E, HDY",
+     "message": "BIG  COTTONWOOD<br/>CANYON  TOP<br/>22min",
+     "message2": "LITTLE  COTTONWOOD<br/>CANYON  TOP<br/>21min",
+     "message3": "",
+     "lastUpdated": "12/7/26, 12:03 AM"
+    },
+    {
+     "DT_RowId": "6725",
+     "name": "Wasatch Blvd / 3650 E / SR-210 @ 7700 S, CWH",
+     "message": "",
+     "message2": "",
+     "message3": "",
+     "lastUpdated": "12/6/26, 6:57 PM"
+    }
+   ]
+  }
+ ],
+ "traffic": [
+  {
+   "recordsTotal": 66,
+   "recordsFiltered": 2,
+   "data": [
+    {
+     "DT_RowId": "39259",
+     "id": 39259,
+     "layerName": "Construction",
+     "type": "Construction",
+     "roadwayName": "SR 224",
+     "description": "Lane closures for transit improvements.\n\nProject Contact: 435-200-5135\nbrt@hvtutah.gov\nhttps://hvtutah.gov/sr224-brt",
+     "locationDescription": "SR-224 from Ute Blvd to Deer Valley Dr",
+     "startDate": "8/25/25, 12:00 AM",
+     "endDate": "7/31/28, 11:59 PM",
+     "isFullClosure": false
+    },
+    {
+     "DT_RowId": "39781",
+     "id": 39781,
+     "layerName": "Incidents",
+     "type": "Incidents",
+     "roadwayName": "SR 224",
+     "description": "Road Restrictions, Traction Devices Required [For All Vehicles] SR-224 MP 2 - 5 (Empire Pass). No Lanes Blocked.",
+     "locationDescription": null,
+     "startDate": "11/16/26, 5:09 PM",
+     "endDate": null,
+     "isFullClosure": false
+    }
+   ]
+  }
  ]
 }

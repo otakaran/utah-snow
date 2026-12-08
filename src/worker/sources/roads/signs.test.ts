@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RoadStatus } from '../../../shared/types.ts';
 import liveJson from '../fixtures/roads/20261012-live.json?raw';
-import reissuedJson from '../fixtures/roads/20261207-reissued.json?raw';
+import reissuedJson from '../fixtures/roads/20261207-live.json?raw';
 import { roads } from '../roads.ts';
 import type { RoadsRaw } from './raw.ts';
 import { signSignal } from './signs.ts';
