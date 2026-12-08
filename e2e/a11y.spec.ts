@@ -1,6 +1,6 @@
 // Accessibility and the 320 px floor (review 2026-12-07): one h1 and a page-specific document.title per route,
-// form selects at least 44 px tall on the phone (WebKit drew a 24 px menulist), and at 320 px ridge names apart, the
-// card chevron inside its card and the cam "Play" word clear of the LIVE plate. Every project.
+// form selects at least 44 px tall on the phone (WebKit drew a 24 px menulist), and at 320 px the card chevron inside
+// its card and the cam "Play" word clear of the LIVE plate (ridge names: ridge.spec.ts). Every project.
 import { expect, pinTime, test } from './fixtures.ts';
 import { patchCams } from './wall-at.ts';
 
@@ -38,26 +38,10 @@ test('every form select is a 44 px tap target', async ({ page }) => {
 test.describe('320 px', () => {
   test.use({ viewport: { width: 320, height: 568 } });
 
-  test('ridge names keep apart and a long status chip keeps the card chevron inside the card', async ({ page }) => {
+  test('a long status chip keeps the card chevron inside the card', async ({ page }) => {
     await pinTime(page, AT);
     await page.goto('/');
-    await expect(page.getByTestId('pick-ridge')).toBeVisible();
-    const gaps = await page.evaluate(async () => {
-      await document.fonts.ready;
-      const text = [...document.querySelectorAll('[data-testid="pick-ridge"] .ridge-name')].map((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return range.getBoundingClientRect();
-      });
-      // names share a line with every second neighbour on phones (ridge.css): gaps between names on one line
-      return text.flatMap((t, i) => {
-        const next = text.slice(i + 1).find((u) => Math.abs(u.top - t.top) < 3);
-        return next ? [next.left - t.right] : [];
-      });
-    });
-    expect(Math.min(...gaps), `gaps ${gaps.map((g) => g.toFixed(1)).join(' ')}`).toBeGreaterThanOrEqual(3);
-
-    // The longest status word a card head carries (evenings): it must wrap inside its chip, not push the chevron out.
+    // The longest status word a card head carries (evenings): the chip stays on one line, the chevron in the card.
     const summaries = page.locator('summary.rc-top');
     await expect(summaries.first()).toBeVisible();
     const overflow = await summaries.evaluateAll((els) =>
