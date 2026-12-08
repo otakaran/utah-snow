@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MIN } from '../../../shared/time.ts';
 import type { RoadStatus } from '../../../shared/types.ts';
 import reissuedJson from '../fixtures/roads/20261207-live.json?raw';
 import keyedJson from '../fixtures/roads/20261208-keyed.json?raw';
@@ -143,6 +144,19 @@ describe('roads keyed (real api/v2 payload)', () => {
       ['UDOT sign 3685', 'unknown'],
     ]);
     expect(parleys?.state).toBe('traction');
+  });
+
+  it('one renamed keyed sign: only its corridor carries it and says the signs are unobserved', () => {
+    const before = roads.parse(keyed(), { now: NOW - 61 * MIN, prev: {} }).rows;
+    const raw = keyed();
+    const signs = (raw.signs?.[0] ?? []) as Record<string, unknown>[];
+    const dv = signs.find((s) => s.Name === 'Deer Valley Dr / SR-224 SB @ Milepost 5.27, PKC');
+    if (dv) dv.Name = 'Deer Valley Dr / SR-224 SB @ MP 5.27, PKC'; // 3685 renamed upstream
+    const rows = roads.parse(raw, { now: NOW, prev: before }).rows as Record<string, RoadStatus>;
+    const noted = (c: string) => rows[`roads:${c}`]?.crossChecks.some((x) => x.source === 'UDOT signs');
+    expect(['lcc', 'bcc', 'parleys', 'snowbasin'].map(noted)).toEqual([false, false, true, false]);
+    expect(rows['roads:lcc']?.signs.find((s) => s.id === '6019')?.travel).toHaveLength(1); // fresh, not muted
+    expect(rows['udot:roads']).toMatchObject({ signsMissing: 1 }); // the health warning stays
   });
 
   it('the /api/debug/probe list never holds a keyed URL (the probe output is shown in CI logs)', () => {

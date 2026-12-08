@@ -16,7 +16,7 @@ export const SIGNS_SOURCE = 'UDOT signs';
 export interface CorridorSigns {
   signs: SignView[];
   seenAt: string | null; // RoadStatus.signsSeenAt
-  note: Signal | null; // a crossChecks note on every unobserved tick that carries a view (or once seen)
+  note: Signal | null; // on an unobserved tick, only on a corridor that carries a sign it did not see this tick
 }
 
 /**
@@ -48,6 +48,6 @@ export function carrySigns(
   return {
     signs,
     seenAt,
-    note: unseen && (carried > 0 || seenAt !== null) ? { source: SIGNS_SOURCE, raw, state: 'unknown' } : null,
+    note: unseen && carried > 0 ? { source: SIGNS_SOURCE, raw, state: 'unknown' } : null,
   };
 }
