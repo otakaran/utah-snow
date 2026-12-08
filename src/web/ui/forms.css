@@ -79,6 +79,27 @@
   color: var(--text);
 }
 
+/* appearance: none, or WebKit keeps a 24 px menulist whatever min-height says (as .iam-select); a CSS caret replaces
+   the native arrow over the select's right padding */
+.field select {
+  padding-right: 1.6em;
+  appearance: none;
+}
+
+.field:has(> select) {
+  position: relative;
+}
+
+.field:has(> select)::after {
+  content: "▾";
+  position: absolute;
+  right: var(--space-3);
+  bottom: calc(var(--tap) / 2);
+  translate: 0 50%;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
 .field input:disabled {
   border-style: dashed;
   cursor: not-allowed;

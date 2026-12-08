@@ -154,3 +154,10 @@
     opacity: 0.35;
   }
 }
+
+/* 320 px: the "Play" word ran under the LIVE plate; the ▶ alone says it (the button's label names the cam) */
+@media (max-width: 340px) {
+  .cam-media:has(.cam-live) .cam-play-word {
+    display: none;
+  }
+}

@@ -44,7 +44,7 @@ export function StillButton({ title, age, still, playable, deferred, eager, hint
       {hint ? (
         <span class="cam-play">
           <Icon name="play" size={14} />
-          {hint}
+          <span class="cam-play-word">{hint}</span>
         </span>
       ) : null}
     </button>

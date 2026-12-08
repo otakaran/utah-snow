@@ -3,7 +3,7 @@
 // may import `route` and the href helpers without an import cycle.
 // Views are wired in app.tsx `Outlet` (briefing, resort, weather, cams, tracker, settings, wall).
 import { signal } from '@preact/signals';
-import { RESORT_IDS } from '../../config/resorts.ts';
+import { RESORT_IDS, RESORTS } from '../../config/resorts.ts';
 import { WALL_LIMITS, WALL_SETS, type WallSet } from '../../config/wall.ts';
 import type { ResortId } from '../shared/types.ts';
 
@@ -104,6 +104,20 @@ export const weatherHref = (id?: ResortId | null): string => (id ? `#/weather?r=
 /** '#/wall?rotate=20&yt=180&set=all&hls=2&wx=4' (+ '&force=1'): the settings page's "Open wall" link. */
 export function wallHref(p: WallParams): string {
   return `#/wall?rotate=${p.rotate}&yt=${p.yt}&set=${p.set}&hls=${p.hls}&wx=${p.wx}${p.force ? '&force=1' : ''}`;
+}
+
+const PAGE_NAMES: Record<Exclude<RouteName, 'briefing' | 'resort'>, string> = {
+  weather: 'Weather',
+  cams: 'Cams',
+  tracker: 'Tracker',
+  settings: 'Settings',
+  wall: 'Wall',
+};
+
+/** document.title of a route: 'Utah Snow' for the briefing, else 'Alta · Utah Snow', 'Cams · Utah Snow' … */
+export function pageTitle(r: Route): string {
+  if (r.name === 'briefing') return 'Utah Snow';
+  return `${r.name === 'resort' ? RESORTS[r.id].name : PAGE_NAMES[r.name]} · Utah Snow`;
 }
 
 /** "Not listed? Add me…" in the I-am selects: the tracker's Crew section with its name input focused. */

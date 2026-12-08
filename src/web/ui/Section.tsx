@@ -15,12 +15,15 @@ interface Props {
 }
 
 export function Section({ testid, title, index, sub, class: cls, children }: Props) {
-  const id = `${testid}-title`;
+  // The region is named by the title alone ("Snow stakes"), not the whole heading with its number and sub-line.
+  const name = `${testid}-name`;
   return (
-    <section id={testid} data-testid={testid} class={cls ? `section ${cls}` : 'section'} aria-labelledby={id}>
-      <h2 class="sec-h" id={id}>
+    <section id={testid} data-testid={testid} class={cls ? `section ${cls}` : 'section'} aria-labelledby={name}>
+      <h2 class="sec-h" id={`${testid}-title`}>
         {index ? <span class="sec-no">{index}</span> : null}
-        <span class="sec-title">{title}</span>
+        <span class="sec-title" id={name}>
+          {title}
+        </span>
         {sub ? <span class="sec-sub">{sub}</span> : null}
       </h2>
       {children}

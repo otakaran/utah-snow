@@ -46,6 +46,7 @@ export function CamsPage({ pick = null }: Props) {
   const snap = snapshot.value;
   return (
     <>
+      <h1 class="sr-only">Cams</h1>
       <JumpBar items={jumpItems(pick)} />
       {RESORT_IDS.map((id, i) => {
         const cams = resortGallery(id);
