@@ -16,7 +16,7 @@ export const SIGNS_SOURCE = 'UDOT signs';
 export interface CorridorSigns {
   signs: SignView[];
   seenAt: string | null; // RoadStatus.signsSeenAt
-  note: Signal | null; // a crossChecks note when carried views were muted
+  note: Signal | null; // a crossChecks note on every unobserved tick that carries a view (or once seen)
 }
 
 /**
@@ -32,17 +32,22 @@ export function carrySigns(
 ): CorridorSigns {
   const seenAt = complete ? isoUtc(now) : (prev?.signsSeenAt ?? null);
   const unseen = now - (isoToMs(seenAt) ?? Number.NEGATIVE_INFINITY) > SIGNS_UNSEEN_MIN * MIN;
-  let muted = 0;
   const signs: SignView[] = [];
+  let carried = 0;
   for (const id of ids) {
     const view = fresh(id);
     if (view) signs.push(view);
     else if (!complete) {
       const old = prev?.signs.find((s) => s.id === id);
-      if (old && unseen && (old.travel.length || old.advisory)) muted++;
-      if (old) signs.push(unseen ? { ...old, travel: [], advisory: null } : old);
+      if (!old) continue;
+      carried++; // muted views count too: they are carried empty while the signs stay unobserved
+      signs.push(unseen ? { ...old, travel: [], advisory: null } : old);
     }
   }
-  const raw = `not observed since ${seenAt ?? 'deploy'}; carried sign text and minutes ignored`;
-  return { signs, seenAt, note: muted ? { source: SIGNS_SOURCE, raw, state: 'unknown' } : null };
+  const raw = `${seenAt ? `not observed since ${seenAt}` : 'never observed'}; carried sign text and minutes ignored`;
+  return {
+    signs,
+    seenAt,
+    note: unseen && (carried > 0 || seenAt !== null) ? { source: SIGNS_SOURCE, raw, state: 'unknown' } : null,
+  };
 }

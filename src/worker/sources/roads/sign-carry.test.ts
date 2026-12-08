@@ -59,7 +59,20 @@ describe('carried signs (2026-12 review: a 3-day-old "CANYON CLOSED" page kept c
         ['6019', [], null],
         ['3687', [], null],
       ]);
-      expect(row?.crossChecks.find((c) => c.source === 'UDOT signs')?.raw).toMatch(/^not observed since /);
+      expect(row?.crossChecks.find((c) => c.source === 'UDOT signs')?.raw).toMatch(/^(not|never) observed/);
+    }
+  });
+
+  it('the note stays on every tick while the signs stay unobserved (61, 62, 400 min)', () => {
+    let prev: Record<string, unknown> = prevLcc(0);
+    for (const min of [61, 62, 400]) {
+      const out = parseRoads(raw(null), { now: NOW + min * MIN, prev }).rows as Record<string, RoadStatus>;
+      const row = out['roads:lcc'];
+      expect([min, row?.state, row?.signsSeenAt]).toEqual([min, 'open', isoUtc(NOW)]);
+      expect(row?.crossChecks.find((c) => c.source === 'UDOT signs')?.raw, `t+${min}`).toBe(
+        `not observed since ${isoUtc(NOW)}; carried sign text and minutes ignored`,
+      );
+      prev = out;
     }
   });
 
