@@ -19,7 +19,7 @@ test('red MtnPowder rows are fetched by the browser and shown via browser', asyn
   });
   await pinTime(page, '2027-01-05T13:30:00Z');
   await page.goto('/#/resort/solitude');
-  await expect(page.getByTestId('head')).toContainText('8 / 8'); // lifts open, from the browser-fetched feed
+  await expect(page.getByTestId('head')).toContainText('7 / 8'); // lifts open (7 Open rows), from the browser
   await expect.poll(() => asked.length).toBe(2);
   expect(asked.map((u) => u.searchParams.get('resortId')).sort()).toEqual(['49', '65']);
   expect(asked.every((u) => /^\d+$/.test(u.searchParams.get('_') ?? ''))).toBe(true);
