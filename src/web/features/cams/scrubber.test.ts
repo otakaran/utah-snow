@@ -49,11 +49,13 @@ describe('scrubber helpers', () => {
   });
 
   // 2026-12-07: Alta's 4:00 "Cleared" snapped to the 3:58 frame, the same dot and board as "Before clear".
-  it('a clear marker takes the first frame at or after its time; the others stay nearest', () => {
+  it('a clear marker takes the first frame at or after its time, a pre-clear one the last at or before', () => {
     const frames = [{ t: Date.UTC(2027, 0, 5, 10, 58) }, { t: Date.UTC(2027, 0, 5, 11, 3) }];
     const four = Date.UTC(2027, 0, 5, 11, 0);
     expect(markerSpot(frames, four, 'clear')?.i).toBe(1);
     expect(markerSpot(frames, four, 'pre-clear')?.i).toBe(0);
+    expect(markerSpot(frames, Date.UTC(2027, 0, 5, 11, 2), 'pre-clear')?.i).toBe(0); // nearest would be 1
+    expect(markerSpot(frames, Date.UTC(2027, 0, 5, 11, 2), 'last-snow')?.i).toBe(1);
   });
 
   // 2026-12-07: "every 5 min" over a list whose frames were 10 min apart (Snowbird) or hourly (Snowbasin).

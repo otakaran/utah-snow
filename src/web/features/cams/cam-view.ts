@@ -151,8 +151,12 @@ export function ageLabel(
 /** Data saver's stake-row refresh (s): Alta's stake is a 458 KB still with no smaller size, so only its cadence saves. */
 export const SAVER_STAKE_S = 600;
 
-/** Seconds between a stake-row tile's refreshes: every 10 min in data saver, else the cam's own refreshS. */
-export const stakeEveryS = (def: CamDef, saver: boolean): number => (saver ? SAVER_STAKE_S : def.refreshS);
+/**
+ * Seconds between a stake-row tile's refreshes: the cam's own refreshS, at least every 10 min in data saver (a
+ * 15-min Ski Utah still keeps its slower cadence).
+ */
+export const stakeEveryS = (def: CamDef, saver: boolean): number =>
+  saver ? Math.max(def.refreshS, SAVER_STAKE_S) : def.refreshS;
 
 /** 'Alta' for resort cams, null for road cams (their names already say where they are). */
 export const resortName = (def: CamDef): string | null => (def.resort ? RESORTS[def.resort].name : null);

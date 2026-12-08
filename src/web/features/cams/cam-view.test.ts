@@ -89,6 +89,9 @@ describe('stakeEveryS', () => {
     if (!alta) throw new Error('fixture');
     expect(stakeEveryS(alta, true)).toBe(600);
     expect(stakeEveryS(alta, false)).toBe(alta.refreshS);
+    const skiUtah = CAM_BY_ID.get('solitude-snowstake-still'); // 900 s: the saver never refreshes it more often
+    if (!skiUtah) throw new Error('fixture');
+    expect(stakeEveryS(skiUtah, true)).toBe(900);
   });
 });
 

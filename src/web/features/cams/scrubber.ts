@@ -73,8 +73,8 @@ export function nearestIndex(frames: readonly { t: number }[], t: number): numbe
 
 /**
  * Where a marker sits: the nearest frame (the slider is index-based) and its place on the track in percent. A 'clear'
- * marker takes the first frame at or after its time instead: the nearest one is often the last frame before Alta
- * cleared the board, so "Cleared" opened the uncleared board on the same frame as "Before clear".
+ * marker takes the first frame at or after its time and a 'pre-clear' one the last frame at or before it: the nearest
+ * frame put both on one dot, so "Cleared" opened the uncleared board (or "Before clear" the cleared one).
  */
 export function markerSpot(
   frames: readonly { t: number }[],
@@ -84,7 +84,12 @@ export function markerSpot(
   const first = frames[0]?.t;
   const last = frames.at(-1)?.t;
   if (first === undefined || last === undefined || t < first || t > last) return null;
-  const i = kind === 'clear' ? frames.findIndex((f) => f.t >= t) : nearestIndex(frames, t);
+  const i =
+    kind === 'clear'
+      ? frames.findIndex((f) => f.t >= t)
+      : kind === 'pre-clear'
+        ? frames.findLastIndex((f) => f.t <= t)
+        : nearestIndex(frames, t);
   return { i, pct: frames.length > 1 ? (i / (frames.length - 1)) * 100 : 100 };
 }
 

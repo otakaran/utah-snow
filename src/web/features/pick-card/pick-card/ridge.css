@@ -127,10 +127,11 @@
   padding-right: calc(25% + var(--ridge-name-pad));
 }
 
-/* 320 px: six names at the caption size touched (0 px between Snowbird and Brighton); one px smaller keeps them apart */
+/* 320 px: six names at the caption size touched (0 px between Snowbird and Brighton); 11 px keeps them 9 px apart
+   (Linux Chromium rounds glyph advances and lands a few px closer than macOS) */
 @media (max-width: 340px) {
   .ridge-name {
-    font-size: 12px;
+    font-size: 11px;
     letter-spacing: -0.01em;
   }
 }
