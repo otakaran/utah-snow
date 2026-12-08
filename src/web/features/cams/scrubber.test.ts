@@ -6,6 +6,7 @@ import {
   keyMove,
   lookahead,
   markerSpot,
+  markNudge,
   scrubStep,
   stepIndex,
 } from './scrubber.ts';
@@ -56,6 +57,13 @@ describe('scrubber helpers', () => {
     expect(markerSpot(frames, four, 'pre-clear')?.i).toBe(0);
     expect(markerSpot(frames, Date.UTC(2027, 0, 5, 11, 2), 'pre-clear')?.i).toBe(0); // nearest would be 1
     expect(markerSpot(frames, Date.UTC(2027, 0, 5, 11, 2), 'last-snow')?.i).toBe(1);
+  });
+
+  // 2026-12-07 review: Alta's pair sat 4–5 px apart and "Cleared"'s tap area covered "Before clear".
+  it('markNudge pushes markers closer than 14 px apart to 14 px, half each way, and leaves the rest', () => {
+    expect(markNudge([100, 104, 300])).toEqual([-5, 5, 0]);
+    expect(markNudge([104, 100])).toEqual([5, -5]);
+    expect(markNudge([0, 50])).toEqual([0, 0]);
   });
 
   // 2026-12-07: "every 5 min" over a list whose frames were 10 min apart (Snowbird) or hourly (Snowbasin).

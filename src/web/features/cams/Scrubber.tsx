@@ -17,6 +17,7 @@ import {
   keyMove,
   lookahead,
   markerSpot,
+  markNudge,
   scrubStep,
   stepIndex,
 } from './scrubber.ts';
@@ -114,7 +115,11 @@ function Frames({ body, title, step }: { body: StakeFramesBody; title: string; s
     setI(to);
   };
 
-  useEffect(() => range.current?.focus({ preventScroll: true }), []);
+  const [trackW, setTrackW] = useState(0); // the slider's width in px, for markNudge
+  useEffect(() => {
+    range.current?.focus({ preventScroll: true });
+    setTrackW(range.current?.clientWidth ?? 0);
+  }, []);
   useEffect(() => {
     const kept = cache.current;
     for (const j of ahead) {
@@ -148,6 +153,8 @@ function Frames({ body, title, step }: { body: StakeFramesBody; title: string; s
   const marks = body.markers.map((m) => ({ m, spot: markerSpot(frames, m.t, m.kind) }));
   const here = marks.find((x) => x.spot?.i === i) ?? null; // the slider rests on a marker: name it beside the time
   const gap = frameGapMin(frames);
+  // Alta's "Before clear" and "Cleared" sit a frame apart (4–5 px): push close dots apart so they read as two.
+  const nudge = markNudge(marks.map(({ spot }) => ((spot?.pct ?? -1e3) / 100) * (trackW - THUMB_PX)));
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: arrow keys bubble here from the slider and the buttons.
     <div class="scrub" data-testid="scrubber" data-count={n} data-index={i} onKeyDown={onKey}>
@@ -184,13 +191,15 @@ function Frames({ body, title, step }: { body: StakeFramesBody; title: string; s
             go(to, to < i ? -1 : 1);
           }}
         />
-        {marks.map(({ m, spot }) => {
+        {marks.map(({ m, spot }, k) => {
           return spot ? (
             <button
               key={`${m.kind}:${m.t}`}
               type="button"
               class={`scrub-mark scrub-${m.kind}`}
-              style={{ left: `calc(${spot.pct / 100} * (100% - ${THUMB_PX}px) + ${THUMB_PX / 2}px)` }}
+              style={{
+                left: `calc(${spot.pct / 100} * (100% - ${THUMB_PX}px) + ${THUMB_PX / 2 + (nudge[k] ?? 0)}px)`,
+              }}
               title={m.label}
               aria-label={m.label}
               onClick={() => go(spot.i, spot.i < i ? -1 : 1)}

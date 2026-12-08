@@ -93,6 +93,27 @@ export function markerSpot(
   return { i, pct: frames.length > 1 ? (i / (frames.length - 1)) * 100 : 100 };
 }
 
+/** Markers closer than this (px centre to centre) are pushed apart, so two dots read as two marks. */
+export const MARK_MIN_GAP_PX = 14;
+
+/**
+ * Pixel offsets that push neighbouring markers (`xs`: centres in px, any order) apart to at least `min`: each pair
+ * that is too close moves half the shortfall away from the other. Offsets are returned in `xs` order.
+ */
+export function markNudge(xs: readonly number[], min = MARK_MIN_GAP_PX): number[] {
+  const order = xs.map((x, k) => ({ x, k })).sort((a, b) => a.x - b.x);
+  const off = xs.map(() => 0);
+  for (let j = 1; j < order.length; j++) {
+    const a = order[j - 1] as { x: number; k: number };
+    const b = order[j] as { x: number; k: number };
+    const short = min - (b.x - a.x);
+    if (short <= 0) continue;
+    off[a.k] = (off[a.k] ?? 0) - short / 2;
+    off[b.k] = (off[b.k] ?? 0) + short / 2;
+  }
+  return off;
+}
+
 /** The median gap between consecutive frames in whole minutes (the real spacing, not the requested step); null < 2. */
 export function frameGapMin(frames: readonly { t: number }[]): number | null {
   if (frames.length < 2) return null;

@@ -1,6 +1,7 @@
 // Timelapse scrubber (spec §6.3, §8.3): a stake tile's [Timelapse] opens the Scrubber in the cam Lightbox. The frame
 // list is stubbed here (no upstream calls) and /api/cams is patched so the tile offers the action whatever the local
 // D1 holds; the frame images are external URLs, which fixtures.ts answers with a 1x1 GIF.
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 const CAM = 'snowbird-snowstake';
@@ -53,8 +54,8 @@ test('a stake tile opens its timelapse; the scrubber lists every frame and ← m
   await expect(scrubber.getByText('every 15 min')).toBeVisible(); // the frames' real spacing, whatever the step
 });
 
-// 2026-12-07: a slow frame (Roundshot's pre-sunrise 404s take 10 s) kept the previous picture under the new time.
-test('a frame that is still loading never shows the previous frame under its time', async ({ page }) => {
+/** Offers CAM's timelapse and serves `frames` with `markers` as its list. */
+async function stubTimelapse(page: Page, frames: typeof FRAMES, markers: unknown[] = []) {
   await page.route(
     (url) => url.pathname === '/api/cams',
     async (route) => {
@@ -66,8 +67,47 @@ test('a frame that is still loading never shows the previous frame under its tim
   );
   await page.route(
     (url) => /^\/api\/stake\/[^/]+\/frames$/.test(url.pathname),
-    (route) => route.fulfill({ json: { camId: CAM, provider: 'hdrelay', frames: FRAMES, markers: [] } }),
+    (route) => route.fulfill({ json: { camId: CAM, provider: 'hdrelay', frames, markers } }),
   );
+}
+
+// 2026-12-07 review: Alta's "Before clear" and "Cleared" sat 4–5 px apart and Cleared's tap area covered the other.
+test('both dots of a clear pair a frame apart take a real tap, and the slider still drags', async ({ page }) => {
+  const frames = Array.from({ length: 280 }, (_, i) => ({ ...FRAMES[0], t: T0 + i * 5 * 60_000 })) as typeof FRAMES;
+  const at = (i: number, min: number) => (frames[i]?.t ?? 0) + min * 60_000;
+  await stubTimelapse(page, frames, [
+    { t: at(43, 3), kind: 'pre-clear', label: 'Before clear · 3:58 AM' },
+    { t: at(43, 4), kind: 'clear', label: 'Cleared · 4:00 AM' },
+  ]);
+  await page.goto('/');
+  await page
+    .getByTestId('stakes')
+    .locator(`[data-cam="${CAM}"]`)
+    .getByRole('button', { name: /^Timelapse/ })
+    .click();
+  const scrubber = page.getByTestId('cam-lightbox').getByTestId('scrubber');
+  await expect(scrubber).toHaveAttribute('data-count', '280');
+  await scrubber.getByRole('button', { name: 'Before clear · 3:58 AM' }).click();
+  await expect(scrubber).toHaveAttribute('data-index', '43');
+  await expect(scrubber.locator('.scrub-here')).toHaveText('Before clear · 3:58 AM');
+  await scrubber.getByRole('button', { name: 'Cleared · 4:00 AM' }).click();
+  await expect(scrubber).toHaveAttribute('data-index', '44');
+  const [pre, clear] = await scrubber
+    .locator('.scrub-mark')
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+  expect((clear ?? 0) - (pre ?? 0)).toBeGreaterThanOrEqual(13); // two dots, not one
+  const box = await scrubber.getByRole('slider').boundingBox();
+  if (!box) throw new Error('slider');
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await scrubber.getAttribute('data-index'))).toBeGreaterThan(200);
+});
+
+// 2026-12-07: a slow frame (Roundshot's pre-sunrise 404s take 10 s) kept the previous picture under the new time.
+test('a frame that is still loading never shows the previous frame under its time', async ({ page }) => {
+  await stubTimelapse(page, FRAMES);
   const slow = FRAMES[N - 2]?.thumb ?? '';
   await page.route(
     (url) => url.href === slow,
