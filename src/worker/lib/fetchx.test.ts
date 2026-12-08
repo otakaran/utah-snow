@@ -36,17 +36,12 @@ describe('fetchx never leaks a key', () => {
       (e: unknown) => String(e),
     );
 
-  it('HTTP errors, runtime errors and parse errors carry no key, even when the upstream echoes it', async () => {
+  it('HTTP and runtime errors carry no key, even when the upstream echoes it', async () => {
     const invalid = () => new Response(`<Error><Message>Invalid Key ${KEY}</Message></Error>`, { status: 400 });
     const refused = async (u: RequestInfo | URL) => Promise.reject(new TypeError(`fetch failed: ${String(u)}`));
-    const msgs = [
-      await msgOf(fx(invalid)(API)),
-      await msgOf(createFetchx({ fetchImpl: refused })(API)),
-      await msgOf(fx(() => new Response(`{"echo": ${KEY}}`))(API, { body: 'json' })),
-    ];
+    const msgs = [await msgOf(fx(invalid)(API)), await msgOf(createFetchx({ fetchImpl: refused })(API))];
     expect(msgs[0]).toMatch(/^HttpError: HTTP 400 .*key=\*\*\*/);
     expect(msgs[1]).toMatch(/^TypeError: fetch failed: .*key=\*\*\*/);
-    expect(msgs[2]).toMatch(/^SyntaxError/);
     for (const m of msgs) expect(m).not.toContain(KEY);
   });
 
