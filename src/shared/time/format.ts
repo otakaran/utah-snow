@@ -27,6 +27,9 @@ export function hm12(hm: string | null | undefined): string {
   return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
+/** Every 24 h 'HH:MM' in a sentence as 12 h ('Lot opens 07:00' -> 'Lot opens 7:00 AM'): copy built from config. */
+export const times12 = (text: string): string => text.replace(/\b(?:[01]\d|2[0-3]):[0-5]\d\b/g, (hm) => hm12(hm));
+
 /** Month number 1-12 for 'Jan' / 'JAN' / 'january' (3-letter or full English name, any case); 0 otherwise. */
 export function monthNum(name: string): number {
   const n = name.trim().toLowerCase();

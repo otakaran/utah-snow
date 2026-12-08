@@ -2,7 +2,7 @@
 // (src/shared/parking.ts, config/parking.ts), and the reservations the recorded days still need.
 import { SEATS_PER_CAR } from '../../../../config/strategy.ts';
 import { CAR_SLOTS, carOf, nextRelease, parkingCal } from '../../../shared/parking.ts';
-import { formatLocalDate, localDate, localHM } from '../../../shared/time.ts';
+import { formatClock, formatLocalDate, localDate, times12 } from '../../../shared/time.ts';
 import type { BookingKind, ResortId, TrackerResort } from '../../../shared/types.ts';
 
 export const BOOKING_KINDS: readonly BookingKind[] = [
@@ -35,14 +35,14 @@ export const perPerson = (kind: BookingKind): boolean => kind === 'dv-lift';
 /** Where to book `kind` (the DV Ikon page, or the resort's parking site), or null. */
 export const bookingUrl = (kind: BookingKind, date: string): string | null => parkingCal(RESORT_OF[kind], date).book;
 
-/** 'Required 08:00–13:00' when a reservation is needed on `date` (DV every day; sold-out DV dates say so), else null. */
+/** 'Required 8:00 AM–1:00 PM' when a reservation is needed on `date` (DV every day; sold-out DV dates say so), else null. */
 export function requiredHint(kind: BookingKind, date: string): string | null {
   const cal = parkingCal(RESORT_OF[kind], date);
   if (kind === 'dv-lift') {
     if (!cal.liftReservation) return null;
     return cal.soldOut ? 'Sold out – watch Ikon for cancellations' : 'Required every day';
   }
-  return cal.required ? `Required${cal.window ? ` ${cal.window}` : ''}` : null;
+  return cal.required ? times12(`Required${cal.window ? ` ${cal.window}` : ''}`) : null;
 }
 
 /** Parking kinds a tracker resort uses ('alta-snowbird' parks once, at Alta). */
@@ -60,13 +60,13 @@ export function carText(personId: string, several = false): string {
 }
 
 /**
- * 'next release Sun 15:00 MT' for a parking kind whose resort drops inventory weekly (Alta, Brighton, Solitude),
+ * 'next release Sun 3:00 PM MT' for a parking kind whose resort drops inventory weekly (Alta, Brighton, Solitude),
  * while that release still comes before `date`; else null. Which release covers which date is not published.
  */
 export function releaseHint(kind: BookingKind, date: string, nowMs: number): string | null {
   const at = kind === 'dv-lift' ? null : nextRelease(RESORT_OF[kind], nowMs);
   if (at === null || localDate(at) >= date) return null;
-  return `next release ${formatLocalDate(at, 'weekday')} ${localHM(at)} MT`;
+  return `next release ${formatLocalDate(at, 'weekday')} ${formatClock(at)} MT`;
 }
 
 export interface Need {

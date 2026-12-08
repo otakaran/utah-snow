@@ -7,6 +7,7 @@ import {
   formatClock,
   formatClockRel,
   formatLocalDate,
+  hm12,
   hm24,
   httpDateToMs,
   isBetweenLocal,
@@ -20,6 +21,7 @@ import {
   pickMode,
   pstToUtc,
   ptDate,
+  times12,
   tripDayNumber,
   zonedToUtc,
 } from './time.ts';
@@ -90,6 +92,19 @@ describe('zonedToUtc', () => {
     expect(hm24('12:10 am')).toBe('00:10');
     expect(hm24('12:10 PM')).toBe('12:10');
     expect(hm24('13:10 PM')).toBeNull();
+  });
+
+  it('prints every clock time the UI shows in 12 h form', () => {
+    expect([hm12('09:15'), hm12('00:00'), hm12('12:00'), hm12('TBD')]).toEqual([
+      '9:15 AM',
+      '12:00 AM',
+      '12:00 PM',
+      'TBD',
+    ]);
+    expect(times12('Lot closed 00:00–07:00; weekend inventory Mondays 18:00 MT')).toBe(
+      'Lot closed 12:00 AM–7:00 AM; weekend inventory Mondays 6:00 PM MT',
+    );
+    expect(times12('2026-12-27T08:00 stays an ISO stamp')).toBe('2026-12-27T08:00 stays an ISO stamp');
   });
 });
 

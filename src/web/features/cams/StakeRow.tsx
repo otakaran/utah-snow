@@ -7,7 +7,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { ALTA_BOARD } from '../../../../config/cams/alta.ts';
 import { STAKE_ORDER } from '../../../../config/cams/index.ts';
-import { isBetweenLocal } from '../../../shared/time.ts';
+import { hm12, isBetweenLocal } from '../../../shared/time.ts';
 import type { CamDef, ResortId } from '../../../shared/types.ts';
 import { camStates, ensureCams } from '../../data/cams.ts';
 import { serverNow } from '../../data/snapshot.ts';
@@ -28,7 +28,7 @@ interface Props {
 /** Alta clears the Collins board twice a day (ALTA_BOARD.clears, local). */
 const altaBoard = (now: number): string => {
   const [am, pm] = ALTA_BOARD.clears;
-  return `since ${isBetweenLocal(now, am, pm) ? am : pm} board clear`;
+  return `since ${hm12(isBetweenLocal(now, am, pm) ? am : pm)} board clear`;
 };
 
 export function StakeRow({ pick = null, no, overlay }: Props) {
