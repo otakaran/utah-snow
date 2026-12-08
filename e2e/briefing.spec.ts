@@ -109,6 +109,23 @@ test('resort cards fold on phones: only the pick is open and a closed card reque
   await expect(card.locator('.rc-link')).toBeVisible();
 });
 
+// 2026-12-07: Back from a resort page always landed on the top of the briefing (the route's scrollTo(0, 0) ran after
+// the browser's own restore).
+test('Back from a resort page returns the briefing to where the reader left it', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('forecast')).toBeVisible();
+  const link = page.locator('[data-testid="resort-card"] a.rc-link:visible').first();
+  await link.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => scrollY);
+  expect(before).toBeGreaterThan(100);
+  await link.click();
+  await expect(page.getByTestId('head')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(5);
+  await page.goBack();
+  await expect(page.getByTestId('forecast')).toBeVisible();
+  await expect.poll(() => page.evaluate((y) => Math.abs(scrollY - y), before)).toBeLessThan(50);
+});
+
 test('avalanche shows both UAC zones with the labelled scale and links even without ratings', async ({ page }) => {
   await page.goto('/');
   const zones = page.getByTestId('avalanche').getByTestId('avy-zone');
