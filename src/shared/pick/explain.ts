@@ -9,7 +9,7 @@ import type { RankedResort } from '../types.ts';
 import { type Ctx, crewMin, lackingDvLift } from './crew.ts';
 import { effOf } from './fresh.ts';
 import { type Scored, score } from './rank.ts';
-import { dayLine, joinNames, num1, snow } from './reasons.ts';
+import { dayLine, joinNames, num1, shownIn, snow } from './reasons.ts';
 import { dayTerm } from './threshold.ts';
 
 const EPS = 1e-9;
@@ -51,7 +51,7 @@ export function dvNudge(ctx: Ctx, top: RankedResort, excluded: Scored['excluded'
   const lacking = lackingDvLift(ctx);
   const who = joinNames(lacking.map((m) => m.name));
   const res = lacking.length > 1 ? 'DV Ikon reservations' : 'a DV Ikon reservation';
-  const snowIn = snow(dv.fresh.overnightIn, ctx.units);
+  const snowIn = snow(shownIn(dv.fresh), ctx.units);
   return {
     net: shadow.net,
     who,
@@ -67,7 +67,7 @@ export function explain(ctx: Ctx, top: RankedResort, scored: Scored, nudge: DvNu
   for (const x of scored.excluded) {
     if (x.resort === 'deer-valley' && nudge) top.reasons.push(nudge.line);
     else if (effOf(x.fresh) > top.eff + EPS) {
-      top.reasons.push(`${name(x.resort)} (${snow(x.fresh.overnightIn, ctx.units)}) is out: ${x.why[0]?.short ?? ''}`);
+      top.reasons.push(`${name(x.resort)} (${snow(shownIn(x.fresh), ctx.units)}) is out: ${x.why[0]?.short ?? ''}`);
     }
   }
 }

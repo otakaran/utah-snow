@@ -90,11 +90,8 @@ export function ResortCard(p: ResortCardProps) {
           <dd>{p.drive}</dd>
         </div>
         <div>
-          <dt>Summit wind</dt>
-          <dd>
-            {windText(wx.weather, p.units)}
-            {wx.station ? <span class="rc-src"> · NWS {wx.station}</span> : null}
-          </dd>
+          <dt>Summit wind{wx.windFrom ? <span class="rc-src"> · NWS {wx.windFrom}</span> : null}</dt>
+          <dd>{windText(wx.weather, p.units)}</dd>
         </div>
         <div class="rc-wide">
           <dt>Days left</dt>

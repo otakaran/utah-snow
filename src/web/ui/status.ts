@@ -2,7 +2,7 @@
 // a glyph shape and a word, never color alone. ok ● circle, warn ▲ triangle, bad ◆ diamond, off ◌ dashed ring.
 import { type Badge, badge } from '../../shared/freshness.ts';
 import { liftDay } from '../../shared/lifts.ts';
-import { hm12, localDate, localHM } from '../../shared/time.ts';
+import { hm12, isoToMs, localDate, localHM } from '../../shared/time.ts';
 import type { Block, LiftState, ResortId, ResortSnapshot, RoadState } from '../../shared/types.ts';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'off';
@@ -56,7 +56,8 @@ const word = (tone: Tone, w: string, hedge = false): ResortWord => ({ tone, word
 /** A closure posted this morning (05:00 or later on today's date) on a fresh row: news before first chair. */
 function postedToday(block: Block<Partial<ResortSnapshot>>, now: number): boolean {
   const at = block.data?.snow?.reportAt;
-  if (!at || badge(block.meta, now) !== 'green') return false;
+  const ms = isoToMs(at);
+  if (!at || ms === null || ms > now || badge(block.meta, now) !== 'green') return false;
   return localDate(at) === localDate(now) && localHM(at) >= '05:00';
 }
 

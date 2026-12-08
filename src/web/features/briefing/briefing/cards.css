@@ -167,10 +167,10 @@
   overflow-wrap: anywhere;
 }
 
-/* a value filled from an NWS station, not the resort: its station, quiet */
+/* a value filled from an NWS station, not the resort: its station beside the label, quiet */
 .rc-facts .rc-src {
-  color: var(--text-dim);
   font-weight: 400;
+  text-transform: none;
 }
 
 .rc-facts .num {

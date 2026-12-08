@@ -63,7 +63,7 @@ describe('Deer Valley reservations', () => {
       label: 'Book Deer Valley Ikon reservation',
       url: LIFT_RESERVATION['deer-valley'].book,
     });
-    expect(t?.ranked[0]?.reasons).toContain('Deer Valley (13″) would score 9.5 with a DV Ikon reservation for Otakar');
+    expect(t?.ranked[0]?.reasons).toContain('Deer Valley (16″) would score 9.5 with a DV Ikon reservation for Otakar');
     const marginal = pickTomorrow(scenario('2027-01-05 19:00', { tonight: { 'deer-valley': 1 }, bookings: [] }));
     expect(labels(marginal).some((l) => l.includes('Deer Valley'))).toBe(false);
   });
@@ -119,6 +119,7 @@ describe('reason wording', () => {
     if (fc) fc.overnight.issuedAt = isoUtc(args.nowMs - 22 * HOUR);
     const first = entry(pickTomorrow(args) as PickResult, 'alta')?.reasons[0] ?? '';
     expect(first).toContain(`NWS forecast issued ${formatClockRel(fc?.updateTime ?? '', args.nowMs)}`);
+    expect(first).toMatch(/^10″ tonight \(.*, ×0.8\)$/); // the NWS number the hero shows, counted ×0.8
     expect(first).not.toContain(formatClock(args.nowMs - 22 * HOUR));
   });
 });

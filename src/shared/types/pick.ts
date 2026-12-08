@@ -59,6 +59,8 @@ export interface PickFresh {
   /** How a report's overnightIn was read when it is not the resort's own overnight figure: Snowbird's 24 h total
    * (it folds overnight into new24) or Deer Valley's base/summit average. The hero shows the resort's own figure. */
   basis?: '24h' | 'avg';
+  /** The NWS figure before the forecast discount (source 'forecast'): what the card prints beside '×0.8'. */
+  forecastIn?: number;
 }
 
 /** Why a resort is out of the run; the reason text is for people, the code for logic (the DV booking nudge). */

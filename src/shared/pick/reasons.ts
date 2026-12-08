@@ -33,6 +33,9 @@ export const clockAt = (date: string, hm: string): string => formatClock(zonedTo
 
 const label = (g: CapGroupId): string => CAP_GROUPS[g].label;
 
+/** The figure a line prints: a forecast's own NWS number (the '×0.8' beside it says how it counts), else the input. */
+export const shownIn = (f: PickFresh): number => f.forecastIn ?? f.overnightIn;
+
 /**
  * '14″ overnight (resort report 6:05 AM), 17″ in 24 h + 3″ forecast today'. Snowbird's figure is its 24 h total
  * ('14″ in 24 h (…)') and Deer Valley's the base/summit average, so the line says what the number is.
@@ -48,7 +51,7 @@ export function snowLine(f: PickFresh, tomorrow: boolean, units: Units): string 
         : tomorrow
           ? 'tonight'
           : 'overnight';
-  const head = `${snow(f.overnightIn, units)} ${what} (${f.label}${disc})`;
+  const head = `${snow(shownIn(f), units)} ${what} (${f.label}${disc})`;
   const extra = f.extraIn > 0 ? `, ${snow(f.overnightIn + f.extraIn, units)} in 24 h` : '';
   const day = f.dayIn > 0 ? ` + ${snow(f.dayIn, units)} forecast ${tomorrow ? 'tomorrow' : 'today'}` : '';
   return `${head}${extra}${day}`;

@@ -25,6 +25,8 @@ export interface FilledWeather {
   weather: Partial<WeatherNow>;
   /** The NWS stations that filled a field ('BRW', 'BRW · UTBTN'), else null. */
   station: string | null;
+  /** The station that filled the summit wind or gust (the card's wind tag), else null. */
+  windFrom: string | null;
   /** When the filled readings were observed (the newest), else null. */
   at: string | null;
 }
@@ -41,6 +43,7 @@ export function withObs(
   const def: ResortDef = RESORTS[id];
   const w: Partial<WeatherNow> = { ...(weather ?? {}) };
   const used = new Set<string>();
+  let windFrom: string | null = null;
   let at: string | null = null;
   const take = (st: ObsNow) => {
     used.add(st.station);
@@ -52,10 +55,12 @@ export function withObs(
       w.summitWindMph = top.windMph;
       if (!w.windDir && isNum(top.dirDeg)) w.windDir = compass(top.dirDeg);
       take(top);
+      windFrom = top.station;
     }
     if (!isNum(w.summitGustMph) && isNum(top.gustMph)) {
       w.summitGustMph = top.gustMph;
       take(top);
+      windFrom = top.station;
     }
     if (!isNum(w.summitTempF) && isNum(top.tempF)) {
       w.summitTempF = top.tempF;
@@ -67,5 +72,5 @@ export function withObs(
     w.baseTempF = base.tempF;
     take(base);
   }
-  return { weather: w, station: used.size ? [...used].join(' · ') : null, at };
+  return { weather: w, station: used.size ? [...used].join(' · ') : null, windFrom, at };
 }

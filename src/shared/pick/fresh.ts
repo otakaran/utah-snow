@@ -80,7 +80,8 @@ export function fresh(snap: Snapshot, r: ResortId, mode: RunMode, nowMs: number)
     if (!fc || day !== 'today') return NONE;
     const o = STRATEGY.forecastDiscount * fc.tonightSnowIn;
     const label = forecastLabel(fc, nowMs);
-    return { overnightIn: o, extraIn: 0, dayIn: fc.tomorrowDaytimeSnowIn, source: 'forecast', label };
+    const dayIn = fc.tomorrowDaytimeSnowIn;
+    return { overnightIn: o, extraIn: 0, dayIn, source: 'forecast', label, forecastIn: fc.tonightSnowIn };
   }
   // A row parsed before midnight: its 'tomorrow' window is today.
   const dayIn = !fc ? 0 : day === 'today' ? fc.todayDaytimeSnowIn : day === 'yesterday' ? fc.tomorrowDaytimeSnowIn : 0;
@@ -89,7 +90,8 @@ export function fresh(snap: Snapshot, r: ResortId, mode: RunMode, nowMs: number)
   if (!fc || day === 'old') return NONE;
   const night = day === 'today' ? fc.overnight.snowIn : fc.tonightSnowIn;
   const label = forecastLabel(fc, nowMs, day === 'today');
-  return { overnightIn: STRATEGY.forecastDiscount * night, extraIn: 0, dayIn, source: 'forecast', label };
+  const o = STRATEGY.forecastDiscount * night;
+  return { overnightIn: o, extraIn: 0, dayIn, source: 'forecast', label, forecastIn: night };
 }
 
 /** eff = overnight + 0.5 x rest of the 24 h + 0.5 x daytime forecast (raw inches, compared with thresholds). */

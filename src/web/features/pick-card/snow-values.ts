@@ -1,8 +1,8 @@
 // Overnight inches per resort as the card and the ridge chart show them (imperial; convert at render).
 // The resort report wins; without one, the pick's own fresh-snow input (SNOTEL or NWS) fills in, for an excluded
-// resort too. A tomorrow result shows tonight's NWS forecast (undiscounted) instead.
+// resort too; a forecast prints its own NWS number (the reasons say it counts ×0.8). A tomorrow result shows tonight's
+// forecast only.
 import { RESORT_IDS } from '../../../../config/resorts.ts';
-import { summitForecast } from '../../../shared/pick/fresh.ts';
 import { reportIsToday } from '../../../shared/season.ts';
 import type { PickResult, ResortId, Snapshot } from '../../../shared/types.ts';
 
@@ -26,14 +26,11 @@ export interface Overnight {
 /** The overnight number for one resort, with a short source note when it is not the resort report. */
 export function overnightFor(snap: Snapshot | null, r: PickResult | null, id: ResortId | null, now: number): Overnight {
   if (!id) return { inches: null, note: '' };
-  if (r?.mode === 'tomorrow') {
-    const tonight = snap ? summitForecast(snap, id)?.tonightSnowIn : null;
-    return typeof tonight === 'number' ? { inches: tonight, note: 'forecast' } : { inches: null, note: '' };
-  }
-  const report = overnightOf(snap, id, now);
+  const report = r?.mode === 'tomorrow' ? null : overnightOf(snap, id, now); // tomorrow: tonight's forecast only
   if (report !== null) return { inches: report, note: '' };
   const f = (r?.ranked.find((x) => x.resort === id) ?? r?.excluded.find((x) => x.resort === id))?.fresh;
-  return f && f.source !== 'none' ? { inches: f.overnightIn, note: NOTE[f.source] } : { inches: null, note: '' };
+  if (!f || f.source === 'none') return { inches: null, note: '' };
+  return { inches: f.forecastIn ?? f.overnightIn, note: NOTE[f.source] }; // a forecast shows its own NWS number
 }
 
 /** The pick's overnight number. */

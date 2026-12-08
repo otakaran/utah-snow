@@ -12,6 +12,7 @@ test("a trip evening leads with tomorrow's pick and recaps today's", async ({ pa
   await expect(band(page)).toContainText('Tomorrow');
   await expect(band(page)).not.toContainText("Today's pick");
   await expect(page.getByTestId('pick').locator('.pick-cap').first()).toHaveText('Tonight · forecast');
+  await expect(page.locator('#briefing-title')).toHaveText('Evening briefing');
   const recap = page.getByTestId('pick-tomorrow');
   await expect(recap).toContainText("Today's pick · Thu, Jan 7");
   await expect(recap.locator('.pick-tomorrow-why')).toHaveCount(0);

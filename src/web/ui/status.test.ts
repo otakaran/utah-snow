@@ -108,6 +108,8 @@ describe('resortWord: one clock-aware word for the briefing card and the resort 
     const early = { ...posted, reportAt: '2027-01-05T04:50:00-07:00' };
     expect(resortWord(block(early, now), 'alta', now).word).toBe('Opens 9:15 AM');
     expect(resortWord(block(posted, now, 90), 'alta', now).word).toBe('Opens 9:15 AM'); // not fresh
+    const later = { ...posted, reportAt: '2027-01-05T22:10:00-07:00' }; // a stamp ahead of the clock is no news
+    expect(resortWord(block(later, now), 'alta', now).word).toBe('Opens 9:15 AM');
   });
 
   // Known trade-off of the owner's rule, pinned so a real morning can confirm or refute it (review daystate#00):
