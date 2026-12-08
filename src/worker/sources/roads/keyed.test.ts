@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoadStatus } from '../../../shared/types.ts';
-import reissuedJson from '../fixtures/roads/20261207-reissued.json?raw';
+import reissuedJson from '../fixtures/roads/20261207-live.json?raw';
 import keyedJson from '../fixtures/roads/20261208-keyed.json?raw';
 import { roads } from '../roads.ts';
 import { ValidationError } from '../types.ts';
@@ -73,7 +73,12 @@ describe('roads keyed (real api/v2 payload)', () => {
   });
 
   it('udot:roads: keyed mode, the canary is the newest travel sign (6036, 12 min old)', () => {
-    expect(rows['udot:roads']).toEqual({ mode: 'keyed', reason: null, signsAt: '2026-12-08T03:32:23.000Z' });
+    expect(rows['udot:roads']).toEqual({
+      mode: 'keyed',
+      reason: null,
+      signsAt: '2026-12-08T03:32:23.000Z',
+      signsSeenAt: '2026-12-08T03:44:00.000Z',
+    });
   });
 
   it('reads like the keyless list: same sign lines and travel for the same text, the same event row', () => {
@@ -111,6 +116,30 @@ describe('roads keyed (real api/v2 payload)', () => {
     raw.conditions = [[]];
     raw.passes = [{ Message: 'Invalid Key' }];
     expect(() => run(raw)).toThrow(ValidationError);
+  });
+
+  it('keyed rows take the same pass-only rule: an Empire Pass sign stays unknown, an I-80 event naming it is Parleys', () => {
+    const raw = keyed();
+    const signs = (raw.signs?.[0] ?? []) as Record<string, unknown>[];
+    const empire = signs.find((s) => s.Name === 'Deer Valley Dr / SR-224 SB @ Milepost 5.27, PKC');
+    if (empire) empire.Messages = ['TRACTION\nDEVICES REQ', 'EMPIRE\nPASS']; // live sign 6633 on Dec 7, keyed form
+    const event = {
+      ID: 90001,
+      RoadwayName: 'I 80',
+      EventType: 'accidentsAndIncidents',
+      IsFullClosure: false,
+      StartDate: NOW / 1000 - 3600,
+      PlannedEndDate: null,
+      Location: 'I-80 Parleys Canyon EB MP 129 - 140 and SR-224 Empire Pass',
+      Description: 'Road Restrictions, Traction Devices Required [For All Vehicles]',
+    };
+    raw.events = [...(raw.events as unknown[]), event];
+    const parleys = run(raw)['roads:parleys'];
+    expect(parleys?.crossChecks.map((c) => [c.source, c.state])).toEqual([
+      ['UDOT event', 'traction'],
+      ['UDOT sign 3685', 'unknown'],
+    ]);
+    expect(parleys?.state).toBe('traction');
   });
 
   it('the /api/debug/probe list never holds a keyed URL (the probe output is shown in CI logs)', () => {

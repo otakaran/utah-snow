@@ -11,6 +11,7 @@ import { classifyFeed, type PostFacts } from './classify.ts';
 import { resortSignals } from './cross.ts';
 import { UDOT_ROW, udotState } from './mode.ts';
 import { type RoadsRaw, type Signal, str } from './raw.ts';
+import { type CorridorSigns, carrySigns } from './sign-carry.ts';
 import { type SignRow, signSignal, signView } from './signs.ts';
 import { trafficCarry, trafficFor } from './traffic.ts';
 import { eventKeyed, isKeyedList, keyedRows, passKeyed, segmentKeyed, signKeyed } from './udot-keyed.ts';
@@ -131,18 +132,15 @@ function corridorPass(c: Corridor, u: Udot, prev: RoadStatus | null): RoadStatus
   return hit?.view ?? null;
 }
 
-function corridorSigns(c: Corridor, u: Udot, prev: RoadStatus | null): RoadStatus['signs'] {
+function corridorSigns(c: Corridor, u: Udot, prev: RoadStatus | null, now: number): CorridorSigns {
   const def = CORRIDORS[c].signs;
   // A keyed body and a complete keyless pull (slots 0/4/8) are authoritative: a sign missing there is gone. The
-  // three keyless searches miss 9 of the 17 signs, so those ticks keep the previous row's views.
-  const carry = u.signs === null || !u.signsFull;
-  const out: RoadStatus['signs'] = [];
-  for (const id of [...def.travel, ...def.advisory]) {
+  // three keyless searches miss 9 of the 17 signs, so those ticks carry the previous row's views (sign-carry.ts).
+  const fresh = (id: string) => {
     const row = u.signs?.get(id);
-    const view = row ? signView(row, c) : carry ? prev?.signs.find((s) => s.id === id) : undefined;
-    if (view) out.push(view);
-  }
-  return out;
+    return row ? signView(row, c) : undefined;
+  };
+  return carrySigns([...def.travel, ...def.advisory], fresh, u.signs !== null && u.signsFull, prev, now);
 }
 
 export function parseRoads(raw: RoadsRaw, ctx: ParseCtx): Output {
@@ -165,12 +163,13 @@ export function parseRoads(raw: RoadsRaw, ctx: ParseCtx): Output {
     const def = CORRIDORS[c];
     const prev = prevRow(ctx, c);
     const feed = feeds.get(def.wpSite) ?? null;
-    const signs = corridorSigns(c, u, prev);
+    const { signs, seenAt, note } = corridorSigns(c, u, prev, ctx.now);
     const traffic = u.events ? trafficFor(c, u.events, ctx.now) : trafficCarry(prev, ctx.now);
     const signals: Signal[] = [
       ...absent,
       ...traffic.signals,
       ...signs.map((s) => signSignal(s, c)).filter((s): s is Signal => s !== null),
+      ...(note ? [note] : []),
       ...resortSignals(c, raw, ctx.prev, ctx.now),
     ];
     const segments = u.segments
@@ -179,7 +178,7 @@ export function parseRoads(raw: RoadsRaw, ctx: ParseCtx): Output {
           return s ? [s] : [];
         })
       : (prev?.segments ?? []);
-    rows[rowId(c)] = assembleCorridor({
+    const row = assembleCorridor({
       corridor: c,
       now: ctx.now,
       posts: feed ? feed.filter((p) => p.corridors.includes(c)) : null,
@@ -191,6 +190,7 @@ export function parseRoads(raw: RoadsRaw, ctx: ParseCtx): Output {
       advisories: traffic.advisories,
       prev,
     });
+    rows[rowId(c)] = { ...row, signsSeenAt: seenAt };
   }
   return { rows: { ...rows, [UDOT_ROW]: udotState(raw, rows) } };
 }

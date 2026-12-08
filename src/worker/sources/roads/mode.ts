@@ -23,6 +23,8 @@ export function udotState(raw: RoadsRaw, rows: Record<string, RoadStatus>): Udot
   const reason = reasonOf(raw.fallback);
   let signsAt: string | null = null;
   let newest = Number.NEGATIVE_INFINITY;
+  const seen = Object.values(rows).map((r) => r.signsSeenAt ?? null);
+  const signsSeenAt = seen.reduce((a, b) => ((isoToMs(b) ?? 0) > (isoToMs(a) ?? 0) ? b : a), null);
   for (const row of Object.values(rows)) {
     const travel: readonly string[] = CORRIDORS[row.corridor].signs.travel;
     for (const s of row.signs) {
@@ -34,5 +36,6 @@ export function udotState(raw: RoadsRaw, rows: Record<string, RoadStatus>): Udot
     mode: !raw.keyed ? 'keyless' : reason ? 'keyed-fallback' : 'keyed',
     reason,
     signsAt,
+    signsSeenAt,
   };
 }

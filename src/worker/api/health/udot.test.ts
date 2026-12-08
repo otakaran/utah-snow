@@ -17,6 +17,7 @@ describe('udotHealth', () => {
         mode: 'keyed',
         reason: null,
         signsAt: '2026-12-08T03:48:00.000Z',
+        signsSeenAt: null,
         ranAt: '2026-12-08T03:58:00.000Z',
         signsAgeMin: 12,
       },
@@ -40,5 +41,15 @@ describe('udotHealth', () => {
     expect([frozen.warnings, frozen.failures]).toEqual([[], ['udot-signs:43200m']]);
     expect(udotHealth(row('keyed', SIGNS_FAIL_MIN), NOW, NOW, true).failures).toEqual([]);
     expect(udotHealth(row('keyed', null), NOW, NOW, true).failures).toEqual(['udot-signs:none']);
+  });
+
+  it('signs not observed in a complete pull for over 60 min warn (the rows then ignore carried sign text)', () => {
+    const seen = (min: number | null) => ({
+      ...row('keyless', 10),
+      signsSeenAt: min === null ? null : isoUtc(NOW - min * MIN),
+    });
+    expect(udotHealth(seen(60), NOW, NOW, false).warnings).toEqual([]);
+    expect(udotHealth(seen(61), NOW, NOW, false).warnings).toEqual(['udot-signs:unseen 61m']);
+    expect(udotHealth(seen(null), NOW, NOW, false).warnings).toEqual(['udot-signs:unseen']);
   });
 });
