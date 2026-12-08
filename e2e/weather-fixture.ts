@@ -1,7 +1,8 @@
-// A seeded storm for the weather page (weather.spec.ts): `weatherAt` fixes the page clock AND rewrites every /api
-// response in ONE `**/api/**` handler (it replaces pinTime; the last handler wins), giving /api/snapshot 8 NWS days
-// for the chosen resorts, one Winter Storm Warning and AFD key messages; then it answers Open-Meteo with 7 days of
-// hourly data from local midnight (HRRR stops after 48 h, NBM has no freezing level, GFS has it all).
+// The e2e storm (weather.spec.ts, the wall's week strip and weather page in wall.spec.ts): `weatherAt` fixes the page
+// clock AND rewrites every /api response in ONE `**/api/**` handler (it replaces pinTime; the last handler wins),
+// giving /api/snapshot 8 NWS days for the chosen resorts (`stormSnapshot`: a storm peaking Thursday 2027-01-07, Alta
+// leading), one Winter Storm Warning and AFD key messages; then it answers Open-Meteo (OM_BODY) with 7 days of hourly
+// data from local midnight (HRRR stops after 48 h, NBM has no freezing level, GFS has it all).
 import type { Page } from '@playwright/test';
 import type { NwsDay, PointForecast } from '../src/shared/types.ts';
 
@@ -67,17 +68,18 @@ const AFD = {
   url: 'https://forecast.weather.gov/product.php?site=SLC&issuedby=SLC&product=AFD',
 };
 
-type Snap = { forecast: Record<string, { data: unknown }>; alerts: { data: unknown }; afd: { data: unknown } };
+type Snap = { forecast: Record<string, { data: unknown }>; alerts?: { data: unknown }; afd?: { data: unknown } };
 
-function patch(snap: Snap, ids: readonly string[]): void {
+/** Gives /api/snapshot the storm for `ids` (NWS base and summit rows), the warning and the AFD key messages. */
+export function stormSnapshot(snap: Snap, ids: readonly string[]): void {
   for (const id of ids) {
     for (const p of ['base', 'summit'] as const) {
       const block = snap.forecast[`${id}:${p}`];
       if (block) block.data = point(id, p);
     }
   }
-  snap.alerts.data = [ALERT];
-  snap.afd.data = AFD;
+  if (snap.alerts) snap.alerts.data = [ALERT];
+  if (snap.afd) snap.afd.data = AFD;
 }
 
 // Open-Meteo: 168 hours from local midnight; the window opens at 13:00 (index 13).
@@ -129,7 +131,7 @@ export async function weatherAt(
       return route.fulfill({ response: res, headers });
     }
     const snap = (await res.json()) as Snap;
-    patch(snap, ids);
+    stormSnapshot(snap, ids);
     delete headers['content-length'];
     delete headers['content-encoding'];
     return route.fulfill({ response: res, headers, body: JSON.stringify(snap) });

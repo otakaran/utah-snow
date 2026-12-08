@@ -3,8 +3,10 @@
 // `temperature_2m`, because the C.5 URL asks for no daily temperatures. A value a model lacks (HRRR past ~48 h, a
 // field NBM or ECMWF does not carry, a day the cache no longer holds) stays null and prints '—'.
 // Values arrive imperial and are formatted with src/shared/units.ts only.
+import { MODEL_SNOW } from '../../../../config/strategy.ts';
 import { addDays, formatLocalDate } from '../../../shared/time.ts';
 import { fmt, type Units } from '../../../shared/units.ts';
+import { MODEL_RATIO_NOTE } from '../../data/open-meteo/normalize.ts';
 import { OM_MODELS, type OmLocation, type OmModel, type OmSeries } from '../../data/open-meteo.ts';
 
 export const MODEL_LABEL: Record<OmModel, string> = {
@@ -13,6 +15,11 @@ export const MODEL_LABEL: Record<OmModel, string> = {
   ecmwf_ifs: 'ECMWF',
   ncep_gfs_global: 'GFS',
 };
+
+/** What ratio the model snow shows at: 'ECMWF/GFS at 12:1, HRRR at 7:1' while HRRR is not rescaled (weather#03). */
+export const MODEL_RATIOS = MODEL_SNOW.hrrrAt12
+  ? MODEL_RATIO_NOTE
+  : `${MODEL_RATIO_NOTE}, HRRR at ${MODEL_SNOW.openMeteoRatio}:1`;
 
 export const MODEL_DAYS = 3;
 const DASH = '—';

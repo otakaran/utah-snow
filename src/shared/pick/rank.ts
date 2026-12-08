@@ -1,12 +1,14 @@
 // Score, tie-break and rank (spec §10.2 step 6). net = quality + day term - penalties. Inside the tie band
 // (top net - tieEps) the pick prefers a free day (cls), then more snow, a shorter drive, then registry order.
+import { ALTA_BOARD } from '../../../config/cams/alta.ts';
 import { RESORT_IDS } from '../../../config/resorts.ts';
 import { POWDER_MULT, STRATEGY } from '../../../config/strategy.ts';
 import { group, skiersOnly } from '../caps.ts';
-import type { RankedResort, ResortId, Tier } from '../types.ts';
+import type { PickExcluded, RankedResort, ResortId, Tier } from '../types.ts';
 import { type Ctx, crewMin } from './crew.ts';
+import { type Exclusion, exclusions } from './exclusions.ts';
 import { effOf, fresh } from './fresh.ts';
-import { exclusions, penalties } from './gates.ts';
+import { penalties } from './gates.ts';
 import { dayLine, joinNames, snowLine } from './reasons.ts';
 import { dayTerm } from './threshold.ts';
 
@@ -14,10 +16,11 @@ const EPS = 1e-9;
 
 export interface Scored {
   ranked: RankedResort[]; // by net desc, registry order on equal nets
-  excluded: { resort: ResortId; reasons: string[] }[];
+  excluded: (PickExcluded & { why: Exclusion[] })[];
 }
 
-function score(ctx: Ctx, r: ResortId): RankedResort {
+/** One resort's net and reasons as if nothing excluded it (also the DV nudge's shadow score). */
+export function score(ctx: Ctx, r: ResortId): RankedResort {
   const f = fresh(ctx.snap, r, ctx.mode, ctx.nowMs);
   const eff = effOf(f);
   const quality = POWDER_MULT[r] * eff;
@@ -27,7 +30,7 @@ function score(ctx: Ctx, r: ResortId): RankedResort {
   const pens = penalties(ctx, r, eff);
   const net = quality + term.value - pens.reduce((s, p) => s + p.value, 0);
   const reasons = [
-    snowLine(f, ctx.mode === 'tomorrow', ctx.units),
+    snowLine(f, ctx.mode === 'tomorrow', ctx.units, ctx.hm >= ALTA_BOARD.clears[1]), // 'last night' after 16:00
     dayLine(g, st, term, { eff, sx: ctx.sx, crewMin: crewMin(ctx), units: ctx.units }),
     ...pens.flatMap((p) => (p.reason ? [p.reason] : [])),
   ];
@@ -51,14 +54,17 @@ function score(ctx: Ctx, r: ResortId): RankedResort {
   };
 }
 
-/** Every resort either scored or excluded (with all its reasons). */
+/** Every resort either scored or excluded (with all its reasons, codes and its snow). */
 export function scoreAll(ctx: Ctx): Scored {
   const ranked: RankedResort[] = [];
   const excluded: Scored['excluded'] = [];
   for (const r of RESORT_IDS) {
     const why = exclusions(ctx, r);
-    if (why.length) excluded.push({ resort: r, reasons: why });
-    else ranked.push(score(ctx, r));
+    if (why.length === 0) ranked.push(score(ctx, r));
+    else {
+      const f = fresh(ctx.snap, r, ctx.mode, ctx.nowMs);
+      excluded.push({ resort: r, reasons: why.map((x) => x.text), codes: why.map((x) => x.code), fresh: f, why });
+    }
   }
   ranked.sort((a, b) => b.net - a.net); // stable: registry order breaks exact ties
   return { ranked, excluded };

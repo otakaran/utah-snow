@@ -7,17 +7,18 @@
 import type { ComponentChildren } from 'preact';
 import { useErrorBoundary } from 'preact/hooks';
 import { ageMin, type Badge, badge, freshLabel } from '../shared/freshness.ts';
+import { formatLocalDate } from '../shared/time.ts';
 import { CLIENT_BUILD, globalFresh, sources } from './data/health.ts';
 import { firstLoadFailed, offline, serverNow, snapshot, snapshotError } from './data/snapshot.ts';
 import { Briefing } from './features/briefing/index.ts';
 import { CamsPage } from './features/cams/index.ts';
-import { crewPick } from './features/pick-card/index.ts';
+import { flagPick } from './features/pick-card/index.ts';
 import { Resort } from './features/resort/index.ts';
 import { BaseChip, IAmChip, Settings, ThemeToggle, UnitsToggle } from './features/settings/index.ts';
 import { TrackerPage } from './features/tracker/index.ts';
 import { Wall } from './features/wall/index.ts';
 import { WeatherPage } from './features/weather/index.ts';
-import { clock, clockRel, shortDate, tzAbbr } from './lib/format.ts';
+import { clock, clockRel, tzAbbr } from './lib/format.ts';
 import { type Route, type RouteName, route } from './router.ts';
 import { Attribution } from './ui/Attribution.tsx';
 import { FreshnessBadge } from './ui/FreshnessBadge.tsx';
@@ -84,7 +85,8 @@ function Header({ current, now }: { current: RouteName; now: number }) {
         <p class="app-clock" data-testid="header-clock">
           <span class="clock-time num">{clock(now)}</span>
           <span class="clock-date">
-            {shortDate(now)}
+            <span class="clock-wd">{formatLocalDate(now, 'weekday')}, </span>
+            {formatLocalDate(now, 'md')}
             <span class="clock-tz"> · {tzAbbr(now)}</span>
           </span>
         </p>
@@ -160,7 +162,7 @@ function Outlet({ r }: { r: Route }) {
     case 'weather':
       return <WeatherPage resort={r.resort} />;
     case 'cams': // ★ on the crew pick's cams, as on the briefing and resort pages
-      return <CamsPage pick={crewPick.value?.pick ?? null} />;
+      return <CamsPage pick={flagPick.value?.pick ?? null} />;
     case 'tracker':
       return <TrackerPage />;
     case 'wall':

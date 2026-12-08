@@ -31,11 +31,15 @@ test('a 5xx on the first load says the data cannot be reached, not OK and "Waiti
   allowErrors,
 }) => {
   allowErrors.push(/status of 503/);
-  await page.route(isSnapshot, (route) => route.fulfill({ status: 503, body: 'down' }));
+  let down = true;
+  await page.route(isSnapshot, (route) => (down ? route.fulfill({ status: 503, body: 'down' }) : route.fallback()));
   await page.goto('/');
   await expect(page.locator('.app-banner[role="status"]')).toHaveText("Can't reach the data (HTTP 503) – retrying");
   await expect(page.locator('#pick-title')).toHaveText('No data');
   await expect(page.getByTestId('global-fresh').locator('.fresh')).toHaveAttribute('data-badge', 'red');
+  // Wave-1 review: recovery waited for the 2-minute poll. The first load retries after 5 s, 15 s and 30 s.
+  down = false;
+  await expect(page.locator('#pick-title')).not.toHaveText('No data', { timeout: 8_000 });
 });
 
 test('a stalled snapshot request times out as offline and the next focus retries', async ({ page }) => {
@@ -91,4 +95,14 @@ test('when the connection returns, the snapshot and cam states refresh at once',
   await expect(page.locator('.app-banner')).toHaveCount(0);
   expect(asked.snapshot).toBe(before.snapshot + 1);
   await expect.poll(() => asked.cams).toBe(before.cams + 1);
+});
+
+// Live check 2026-12-08: going offline showed only at the next failed poll (up to 2 min).
+test('losing the connection shows Offline at once', async ({ page }) => {
+  await snapshotAt(page, '2027-01-05T14:45:00Z');
+  await page.goto('/');
+  await expect(page.getByTestId('pick')).toBeVisible();
+  await page.evaluate(() => dispatchEvent(new Event('offline'))); // no clock time passes, no poll runs
+  await expect(page.locator('.app-banner')).toHaveText(/^Offline –/);
+  await expect(page.getByTestId('global-fresh').locator('.fresh')).toContainText('Offline');
 });

@@ -1,20 +1,18 @@
-// ForecastPanel (spec §8.2 `forecast`): per resort, NWS snow for today (08-16), tonight (16-08) and tomorrow
-// (08-16) as base–summit ranges, the Open-Meteo model spread for today + tomorrow, summit wind, then snow level and
-// summit temperatures as notes, and the AFD KEY MESSAGES (AfdNotes) in a collapsible block. Units follow the toggle.
-// `compact` (the briefing teaser) drops the wind column, the level/temperature notes and the AFD for the week's
-// leader line and a "Full weather →" link to #/weather. From 900 px the notes sit beside the table (conditions.css).
+// ForecastPanel (spec §8.2 `forecast`, the briefing teaser; #/weather has the rest): per resort, NWS snow for today
+// (08-16), tonight (16-08) and tomorrow (08-16) as base–summit ranges and the Open-Meteo model spread for today +
+// tomorrow, then the week's leader line and a "Full weather →" link. From 16:00 the past "Today" column drops, so
+// the table leads with Tonight. Units follow the toggle. From 900 px the notes sit beside the table (conditions.css).
 import { useEffect } from 'preact/hooks';
 import { RESORT_IDS } from '../../../../config/resorts.ts';
 import { addDays, formatLocalDate, localDate } from '../../../shared/time.ts';
-import type { ResortId } from '../../../shared/types.ts';
 import { type Units, unitOf } from '../../../shared/units.ts';
 import { omFor, openMeteo, openMeteoRetryAt, openMeteoStatus, startOpenMeteo } from '../../data/open-meteo.ts';
 import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { ageText, clock, isDrySnow } from '../../lib/format.ts';
 import { weatherHref } from '../../router.ts';
 import { Section } from '../../ui/Section.tsx';
-import { AfdNotes } from './AfdNotes.tsx';
-import { forecastRow, snowLevelNote, tempNote } from './forecast-rows.ts';
+import { forecastRow, SLOTS, type Slot, slotsNow, todayPast } from './forecast-rows.ts';
+import { MODEL_RATIOS } from './model-rows.ts';
 import { worstMeta } from './panel-meta.ts';
 import { SourceLine } from './SourceLine.tsx';
 import { leaderText, weekDates, weekLeader, weekRows } from './week-rows.ts';
@@ -22,24 +20,20 @@ import { leaderText, weekDates, weekLeader, weekRows } from './week-rows.ts';
 export interface ForecastPanelProps {
   /** Display units (settings); stored values are imperial. Default 'imperial'. */
   units?: Units;
-  /** Resorts to show, in this order. Default: all six. */
-  resorts?: readonly ResortId[];
-  /** Show the AFD KEY MESSAGES block. Default true. */
-  afd?: boolean;
   /** Channel number in the heading ('06' on the briefing). */
   no?: string;
-  /** Section data-testid (also its heading id). Default 'forecast'. */
-  testId?: string;
-  /** The briefing teaser: no wind column, level/temperature notes or AFD; the week's leader and a link instead. */
-  compact?: boolean;
 }
 
-const rangesNote = (units: Units, wd: string): string =>
-  `Snow in ${units === 'metric' ? 'cm' : 'inches'}, base to summit: today 8 AM–4 PM, tonight 4 PM–8 AM, ${wd} 8 AM–4 PM.`;
+const WINDOW: Record<Slot, (wd: string) => string> = {
+  today: () => 'today 8 AM–4 PM',
+  tonight: () => 'tonight 4 PM–8 AM',
+  tomorrow: (wd) => `${wd} 8 AM–4 PM`,
+};
+const rangesNote = (units: Units, slots: readonly Slot[], wd: string): string =>
+  `Snow in ${units === 'metric' ? 'cm' : 'inches'}, base to summit: ${slots.map((s) => WINDOW[s](wd)).join(', ')}.`;
 const BLANK_NOTE = '— = NWS grid not reported.';
-const SLOT = ['today', 'tonight', 'tomorrow'] as const;
 
-function ModelsNote({ now, wd }: { now: number; wd: string }) {
+function ModelsNote({ now, days }: { now: number; days: string }) {
   const om = openMeteo.value;
   const status = openMeteoStatus.value;
   const retry = openMeteoRetryAt.value;
@@ -48,27 +42,28 @@ function ModelsNote({ now, wd }: { now: number; wd: string }) {
   const held = retry > now ? `; Open-Meteo is rate-limited, next try ${clock(retry)}` : '';
   return (
     <p class="cond-note">
-      Models: range of 4 Open-Meteo models (HRRR, NBM, ECMWF, GFS) for today + {wd}, updated {age}
+      Models: range of 4 Open-Meteo models (HRRR, NBM, ECMWF, GFS) for {days} ({MODEL_RATIOS}), updated {age}
       {held}.
     </p>
   );
 }
 
-export function ForecastPanel({
-  units = 'imperial',
-  resorts = RESORT_IDS,
-  afd = true,
-  no,
-  testId = 'forecast',
-  compact = false,
-}: ForecastPanelProps) {
+const HEAD: Record<Slot, (wd: string) => string> = {
+  today: () => 'Today',
+  tonight: () => 'Tonight',
+  tomorrow: (wd) => wd,
+};
+
+export function ForecastPanel({ units = 'imperial', no }: ForecastPanelProps) {
   useEffect(() => startOpenMeteo(), []);
   const snap = snapshot.value;
   const now = serverNow.value;
   const today = localDate(now);
-  const dates = { today, tomorrow: today ? addDays(today, 1) : '' };
+  const tomorrow = today ? addDays(today, 1) : '';
+  const evening = todayPast(now); // the table leads with Tonight; the models sum tomorrow only
+  const dates = { today, tomorrow, models: evening ? [tomorrow] : [today, tomorrow] };
   const om = openMeteo.value;
-  const rows = resorts.map((id) =>
+  const rows = RESORT_IDS.map((id) =>
     forecastRow(
       id,
       snap?.forecast[`${id}:base`]?.data,
@@ -79,24 +74,18 @@ export function ForecastPanel({
     ),
   );
   const fresh = worstMeta(
-    resorts.flatMap((id) => [snap?.forecast[`${id}:base`]?.meta, snap?.forecast[`${id}:summit`]?.meta]),
+    RESORT_IDS.flatMap((id) => [snap?.forecast[`${id}:base`]?.meta, snap?.forecast[`${id}:summit`]?.meta]),
     now,
   );
-  const wd = dates.tomorrow ? formatLocalDate(dates.tomorrow, 'weekday') : 'tomorrow';
-  const blank = rows.some((r) => [r.today, r.tonight, r.tomorrow].every((v) => v === '—'));
-  const notes = [
-    rangesNote(units, wd),
-    blank ? BLANK_NOTE : '',
-    compact ? '' : snowLevelNote(rows, units),
-    compact ? '' : tempNote(rows, units),
-  ].filter(Boolean);
-  const lead = compact
-    ? leaderText(weekLeader(weekRows(snap?.forecast, weekDates(today), units, om?.data)), today)
-    : null;
+  const wd = tomorrow ? formatLocalDate(tomorrow, 'weekday') : 'tomorrow';
+  const slots = slotsNow(now);
+  const blank = rows.some((r) => SLOTS.every((s) => r[s] === '—'));
+  const notes = [rangesNote(units, slots, wd), blank ? BLANK_NOTE : ''].filter(Boolean);
+  const lead = leaderText(weekLeader(weekRows(snap?.forecast, weekDates(today), units, om?.data)), today);
   const snowUnit = unitOf('snow', units);
   return (
     <Section
-      testid={testId}
+      testid="forecast"
       title="Forecast"
       index={no}
       class="cond-fc"
@@ -108,24 +97,24 @@ export function ForecastPanel({
             <thead>
               <tr>
                 <th scope="col">Resort</th>
-                <th scope="col">Today</th>
-                <th scope="col">Tonight</th>
-                <th scope="col">{wd}</th>
+                {slots.map((s) => (
+                  <th key={s} scope="col">
+                    {HEAD[s](wd)}
+                  </th>
+                ))}
                 <th scope="col">Models</th>
-                {compact ? null : <th scope="col">Wind {unitOf('wind', units)}</th>}
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} data-testid="forecast-row" data-resort={r.id}>
                   <th scope="row">{r.name}</th>
-                  {[r.today, r.tonight, r.tomorrow].map((t, i) => (
-                    <td key={SLOT[i]} class={isDrySnow(t) ? 'cond-fc-snow is-dry' : 'cond-fc-snow'}>
-                      {t}
+                  {slots.map((s) => (
+                    <td key={s} class={isDrySnow(r[s]) ? 'cond-fc-snow is-dry' : 'cond-fc-snow'}>
+                      {r[s]}
                     </td>
                   ))}
                   <td>{r.models}</td>
-                  {compact ? null : <td>{r.wind}</td>}
                 </tr>
               ))}
             </tbody>
@@ -142,13 +131,10 @@ export function ForecastPanel({
                 {n}
               </p>
             ))}
-            <ModelsNote now={now} wd={wd} />
-            {afd && !compact ? <AfdNotes now={now} /> : null}
-            {compact ? (
-              <a class="cond-link" href={weatherHref()}>
-                Full weather →
-              </a>
-            ) : null}
+            <ModelsNote now={now} days={evening ? wd : `today + ${wd}`} />
+            <a class="cond-link" href={weatherHref()}>
+              Full weather →
+            </a>
           </div>
         </div>
       ) : (

@@ -1,16 +1,29 @@
 // Pure view helpers for the resort page's lift and gate lists (spec §8.7.4): the status plate under the C.8
-// "closed is news only while lifts run" rule, the one state every gate shares, and the list's "as of" age.
+// "closed is news only while lifts run" rule (open plates go quiet outside hours too), the one state every gate shares, and the list's "as of" age.
 import { SEASON_FLOOR } from '../../../../config/resorts.ts';
+import { liftDay, liftsRunning } from '../../../shared/lifts.ts';
 import { formatClock, formatLocalDate, isoToMs, localDate } from '../../../shared/time.ts';
-import type { Gate, LiftState, LiftStatus, ResortSnapshot } from '../../../shared/types.ts';
+import type { Gate, LiftState, LiftStatus, ResortId, ResortSnapshot } from '../../../shared/types.ts';
 import { LIFT_STATUS, type StatusWord } from '../../ui/status.ts';
 
-const QUIET_CLOSED: StatusWord = { tone: 'off', word: 'Closed' };
+/** 'day': lifts run (liftsRunning); 'night': only Brighton's night lifts run; 'off': outside hours or out of season. */
+export type LiftClock = 'day' | 'night' | 'off';
 
-/** Lift or gate plate: Closed is the red ◆ plate only while lifts run (liftsRunning), else the grey ◌ 'Closed'. */
-export function liftWord(state: LiftState, running: boolean): StatusWord {
-  if (state === 'closed' && !running) return QUIET_CLOSED;
-  return LIFT_STATUS[state] ?? LIFT_STATUS.unknown;
+export function liftClock(id: ResortId, r: Partial<ResortSnapshot> | null | undefined, now: number): LiftClock {
+  if (liftsRunning(id, r, now)) return 'day';
+  const inSeason = r?.season === 'open' || r?.season === 'closed-for-day';
+  return inSeason && liftDay(id, r?.lifts, now).night ? 'night' : 'off';
+}
+
+/**
+ * Lift or gate plate: Closed is the red ◆ plate only while lifts run, else the grey ◌ 'Closed'. Outside hours an
+ * 'open' or 'hold' row (Snowbasin keeps 'open' rows overnight) keeps its word in the quiet off tone.
+ */
+export function liftWord(state: LiftState, clock: LiftClock): StatusWord {
+  const w = LIFT_STATUS[state] ?? LIFT_STATUS.unknown;
+  if (state === 'closed' && clock !== 'day') return { tone: 'off', word: w.word };
+  if ((state === 'open' || state === 'hold') && clock === 'off') return { tone: 'off', word: w.word };
+  return w;
 }
 
 /** The state every gate shares, else null (also for an empty list). */

@@ -165,3 +165,9 @@ it('parking copy carries no internal notes (review parking#06) and every release
     if (rule.release) expect(rule.release.dow).toBeLessThan(7);
   }
 });
+
+it('every clock time in a parking release text names its zone (review critic#02: the crew is still on Pacific time)', () => {
+  for (const rule of Object.values(parking.PARKING) as parking.ParkingRule[]) {
+    for (const hm of rule.releases?.match(/\b\d{2}:\d{2}\b(?! MT)/g) ?? []) expect(`${hm} without MT`).toBe('');
+  }
+});

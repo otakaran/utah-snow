@@ -4,6 +4,7 @@
 // (below 720 px, briefing/cards.css) the cards are compact: closed name rows, only the pick open.
 import type { ComponentChildren } from 'preact';
 import { RESORT_IDS } from '../../../../config/resorts.ts';
+import { usable } from '../../../shared/freshness.ts';
 import { localDate } from '../../../shared/time.ts';
 import type { ResortId } from '../../../shared/types.ts';
 import { me as meSetting, units } from '../../data/settings.ts';
@@ -12,7 +13,7 @@ import { people, skiDays } from '../../data/tracker.ts';
 import { useMediaQuery } from '../../lib/media.ts';
 import { Section } from '../../ui/Section.tsx';
 import { SourceLine, worstMeta } from '../conditions/index.ts';
-import { crewIds, crewPick, drive } from '../pick-card/index.ts';
+import { crewIds, drive, flagPick, pickFlag } from '../pick-card/index.ts';
 import { ResortCard } from './ResortCard.tsx';
 import { daysLeft, driveText } from './resort-facts.ts';
 
@@ -24,11 +25,12 @@ export function ResortCards({ hero }: { hero: (id: ResortId, isPick: boolean) =>
   const snap = snapshot.value;
   const now = serverNow.value;
   const u = units.value;
-  const pick = crewPick.value;
+  const pick = flagPick.value;
   const d = drive.value;
   const crew = crewIds.value;
   const meId = people.value.some((p) => p.id === meSetting.value) ? meSetting.value : null;
   const date = pick?.date ?? localDate(now);
+  const obs = snap?.obs && usable(snap.obs.meta, now) ? snap.obs.data : null;
   const fresh = worstMeta(
     RESORT_IDS.map((id) => snap?.resorts?.[id]?.meta),
     now,
@@ -51,6 +53,8 @@ export function ResortCards({ hero }: { hero: (id: ResortId, isPick: boolean) =>
               now={now}
               units={u}
               isPick={isPick}
+              flag={pickFlag(pick?.mode)}
+              obs={obs}
               date={date}
               drive={driveText(d.min[id], d.live[id], !d.exact[id])}
               daysLeft={daysLeft(id, skiDays.value, crew, meId)}

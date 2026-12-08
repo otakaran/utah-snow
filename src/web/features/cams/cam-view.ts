@@ -55,6 +55,14 @@ export function shownCam(def: CamDef, states: States, nowMs: number): CamDef {
   return pictured.find((cam) => !isDown(states.get(cam.id))) ?? pictured[0] ?? def;
 }
 
+/** The tile's picture comes from a cam that is offline, even after its fallback chain (its Offline plate over a
+ * frozen still): the wall leaves such tiles out while other cams can fill the cell. DV's live slot showing its
+ * healthy -still twin is not. */
+export function pictureDown(def: CamDef, states: States, nowMs: number): boolean {
+  const s = states.get(shownCam(def, states, nowMs).id);
+  return s?.status === 'offline' || s?.online === false;
+}
+
 /** The URL a tile of `def` requests at nowMs (its shownCam's still), or null: what the wall preloads. */
 export function tileStillUrl(def: CamDef, states: States, variant: Variant, nowMs: number): string | null {
   const shown = shownCam(def, states, nowMs);
@@ -105,6 +113,22 @@ export function visibleCams(list: readonly CamDef[], states: States, variant: Va
     const shown = shownCam(d, states, nowMs).id;
     return shown === d.id || !ids.has(shown);
   });
+}
+
+/**
+ * A gallery in display order: the lead (2x2) first when it has a picture, the tiles with a picture, then those
+ * without one ("No preview"), so no gallery leads with an empty tile while another has a picture (Brighton's page
+ * led with its parking-lot YouTube slot). A lead without a picture hands the lead to the first pictured tile.
+ */
+export function galleryOrder(
+  shown: readonly CamDef[],
+  lead: CamDef | null,
+  pictured: (d: CamDef) => boolean,
+): { ordered: CamDef[]; lead: CamDef | null } {
+  const withPic = shown.filter(pictured);
+  const top = !lead || pictured(lead) ? lead : (withPic[0] ?? lead);
+  const rest = [...withPic, ...shown.filter((d) => !pictured(d))].filter((d) => d !== top);
+  return { ordered: top ? [top, ...rest] : rest, lead: top };
 }
 
 /** A gallery's lead (2x2) tile: its first shown stake, else the cam `heroId` (the resort's hero); null if neither. */

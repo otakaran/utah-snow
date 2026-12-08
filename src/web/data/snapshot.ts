@@ -13,6 +13,7 @@ const CACHE_KEY = 'utahsnow.snap';
 const TICK_MS = 15_000;
 const FOCUS_GAP_MS = 10_000;
 const FETCH_TIMEOUT_MS = 15_000;
+const FIRST_RETRY_MS = [5_000, 15_000, 30_000]; // a failed first load (5xx): try again soon, then the normal cadence
 
 const server = signal<Snapshot | null>(readCache()); // the Worker's /api/snapshot body (cached, then polled)
 /** What every view reads: the Worker's snapshot plus newer browser-fetched MtnPowder rows (meta.via 'browser'). */
@@ -107,6 +108,17 @@ async function refresh(): Promise<void> {
 
 const visible = () => document.visibilityState === 'visible';
 
+/** The first load, retried after FIRST_RETRY_MS while it fails with an HTTP or payload error and nothing is cached
+ * (`firstLoadFailed`), so a Worker blip at startup does not leave "No data" up for a whole poll period. */
+async function firstLoad(attempt = 0): Promise<void> {
+  await refresh();
+  const wait = FIRST_RETRY_MS[attempt];
+  if (wait === undefined || !firstLoadFailed.peek()) return;
+  setTimeout(() => {
+    if (firstLoadFailed.peek()) void firstLoad(attempt + 1);
+  }, wait);
+}
+
 /** Starts polling; `periodMs` is read on every tick (120 s, or 60 s on the wall). Call once. */
 export function startSnapshot(periodMs: () => number): void {
   const soon = () => {
@@ -118,10 +130,14 @@ export function startSnapshot(periodMs: () => number): void {
   }, TICK_MS);
   document.addEventListener('visibilitychange', soon);
   addEventListener('focus', soon);
-  // Signal back (out of a canyon, airplane mode off): refresh now instead of on the next 2-min tick.
+  // Signal back (out of a canyon, airplane mode off): refresh now instead of on the next 2-min tick. Signal lost:
+  // say so now, not at the next failed poll up to 2 min later.
   addEventListener('online', () => {
     if (visible()) void refresh();
   });
-  void refresh();
+  addEventListener('offline', () => {
+    offline.value = true;
+  });
+  void firstLoad();
   startMtnPowder(server, () => Date.now() + skewMs.peek());
 }

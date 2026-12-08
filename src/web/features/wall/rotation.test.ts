@@ -7,12 +7,14 @@ import { WALL_SETS } from '../../router.ts';
 import {
   nightCams,
   nightStakes,
+  ownRoadIds,
   pageCount,
   pageOf,
   roadFill,
   setCams,
   stepSet,
   topUp,
+  upFirst,
   wallPage,
   wxSequence,
   ytOrder,
@@ -38,6 +40,21 @@ describe('wallPage', () => {
   it('prefers a ★ road cam outside the list for the swap, and tops up a short list', () => {
     expect(page(0, 'c', 'xy').join('')).toBe('abxde');
     expect(ids(wallPage(cams('ab'), 0, 5, new Set(['a']), cams('xyz')))).toEqual(['x', 'b', 'y', 'z']);
+  });
+
+  // Wave-1 review: set=bcc swapped the LCC mouth cam in for the featured Solitude stake.
+  it("swaps in the set's own corridor cam before another corridor's", () => {
+    const own = new Set(['k']); // the set's ★ road cam, at the end of its list
+    expect(ids(wallPage(list, 0, 5, new Set(['c']), cams('xk'), own)).join('')).toBe('abkde');
+    const real = wallPage(
+      setCams('bcc'),
+      0,
+      5,
+      new Set([setCams('bcc')[0]?.id ?? '']),
+      roadFill('bcc'),
+      ownRoadIds('bcc'),
+    );
+    expect(CORRIDORS.bcc.briefingCams).toContain(real[0]?.id);
   });
 });
 
@@ -172,6 +189,18 @@ describe('roadFill and topUp', () => {
       expect(night).toHaveLength(9);
       expect(new Set(night).size).toBe(9);
     }
+  });
+});
+
+// Live check 2026-12-08: a frozen Snowbird Little Cloud still with an OFFLINE plate took a cell on the all and lcc sets.
+describe('upFirst', () => {
+  const cams = (s: string) => s.split('').map((id) => ({ id }) as CamDef);
+  const down = (d: CamDef) => d.id === 'b' || d.id === 'y';
+  it('leaves down cams out of the rotation and puts them last in the top-up', () => {
+    const { rotating, fill } = upFirst(cams('abc'), cams('xyz'), down);
+    expect(ids(rotating)).toEqual(['a', 'c']);
+    expect(ids(fill)).toEqual(['x', 'z', 'b', 'y']);
+    expect(ids(wallPage(rotating, 0, 5, new Set(), fill))).toEqual(['a', 'c', 'x', 'z', 'b']); // only to fill
   });
 });
 

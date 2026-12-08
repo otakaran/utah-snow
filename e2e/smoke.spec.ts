@@ -121,6 +121,9 @@ test('header clock shows Denver time and the pick runs for today on a trip morni
   await page.goto('/');
   await expect(page.getByTestId('header-clock')).toContainText('6:30');
   await expect(page.getByTestId('header-clock')).toContainText('AM');
+  // The zone is visible on every screen, phones included (review critic#02): a Pacific visitor reads Denver time.
+  await expect(page.getByTestId('header-clock').locator('.clock-tz')).toBeVisible();
+  await expect(page.getByTestId('header-clock')).toContainText('MST');
   await expect(page.getByTestId('pick')).toContainText("Today's pick");
 });
 

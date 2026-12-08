@@ -4,6 +4,7 @@
 import type { ComponentChildren } from 'preact';
 import type { CamDef } from '../../../shared/types.ts';
 import { StatusChip } from '../../ui/StatusChip.tsx';
+import { flagPick, pickFlag } from '../pick-card/index.ts';
 import type { LiveSource, TileStatus } from './cam-view.ts';
 import { HlsPlayer } from './HlsPlayer.tsx';
 import { NOTE } from './notes.ts';
@@ -24,13 +25,14 @@ interface CaptionProps {
 }
 
 export function Caption({ star, resort, name, age, note, extra, onStop, onTimelapse }: CaptionProps) {
+  const flag = star ? pickFlag(flagPick.value?.mode) : '';
   return (
     <figcaption class="cam-cap">
       <span class="cam-title">
         {star ? (
-          <span class="cam-star" title="Today's pick resort">
+          <span class="cam-star" title={`${flag} resort`}>
             <span aria-hidden="true">★</span>
-            <span class="sr-only">Today's pick: </span>
+            <span class="sr-only">{flag}: </span>
           </span>
         ) : null}
         {resort ? <b class="cam-resort">{resort} </b> : null}

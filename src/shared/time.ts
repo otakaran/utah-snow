@@ -14,7 +14,17 @@ export {
   pickMode,
   tripDayNumber,
 } from './time/days.ts';
-export { type DateStyle, formatClock, formatClockRel, formatLocalDate, hm24, monthNum } from './time/format.ts';
+export {
+  type DateStyle,
+  formatClock,
+  formatClockRel,
+  formatLocalDate,
+  hm12,
+  hm24,
+  hmPlus,
+  monthNum,
+  times12,
+} from './time/format.ts';
 export { httpDateToMs, isoLocal, isoUtc } from './time/iso.ts';
 export {
   denverOffsetMin,

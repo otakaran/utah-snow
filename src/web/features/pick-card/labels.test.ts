@@ -1,6 +1,85 @@
 import { describe, expect, it } from 'vitest';
 import type { CapDay } from '../../../shared/caps.ts';
-import { altReason, crewNames, memberCosts, peakShares, scoreText, snowQty } from './labels.ts';
+import { zonedToUtc } from '../../../shared/time.ts';
+import { crewIdsFor, setCrewFor } from '../../data/settings.ts';
+import {
+  altReason,
+  chipDate,
+  crewNames,
+  memberCosts,
+  modeLabel,
+  overnightCaption,
+  peakShares,
+  pickFlag,
+  scoreExplainer,
+  scoreText,
+  snowQty,
+  wallReason,
+} from './labels.ts';
+
+const at = (local: string): number => zonedToUtc(local) ?? Number.NaN;
+
+describe('mode-aware labels', () => {
+  it("names tomorrow's run in the band and keeps one 'Trip over' after the trip", () => {
+    const crew = { mode: 'tomorrow', scope: 'crew', date: '2026-12-28' } as const;
+    expect(modeLabel(crew, at('2026-12-27 17:00'))).toEqual({
+      long: "Tomorrow's pick · Mon, Dec 28",
+      short: 'Tomorrow · Mon, Dec 28',
+    });
+    expect(modeLabel({ ...crew, scope: 'me' }, at('2026-12-27 17:00')).long).toBe('My pick tomorrow · Mon, Dec 28');
+    expect(modeLabel({ mode: 'today', scope: 'crew', date: '2027-01-05' }, at('2027-01-05 07:00')).long).toBe(
+      "Today's pick · Tue, Jan 5",
+    );
+    expect(modeLabel({ mode: 'post', scope: 'crew', date: '2027-02-01' }, at('2027-02-01 07:00')).long).not.toMatch(
+      /Trip over/,
+    );
+  });
+
+  it('shortens a reason for the wall by leaving out its parentheticals', () => {
+    expect(wallReason('0″ overnight (resort report 6:10 AM), 5″ in 24 h')).toBe('0″ overnight, 5″ in 24 h');
+    expect(wallReason('Spends 1 Alta/Snowbird day (crew min 7 → 6): 13″ ≥ save-threshold 2.4″')).toBe(
+      'Spends 1 Alta/Snowbird day: 13″ ≥ save-threshold 2.4″',
+    );
+    expect(wallReason('No Solitude parking reservation → UTA 972 (free with Ikon) (−1.5)')).toBe(
+      'No Solitude parking reservation → UTA 972',
+    );
+  });
+
+  it("flags a preview as 'Preview pick', never today's (pick#12)", () => {
+    expect(pickFlag('preview')).toBe('Preview pick');
+    expect(pickFlag('today')).toBe("Today's pick");
+  });
+
+  it("captions this morning's report 'Last night' after the 16:00 board clear (pick#07)", () => {
+    expect(overnightCaption(at('2027-01-05 07:00'))).toBe('Overnight');
+    expect(overnightCaption(at('2027-01-05 15:59'))).toBe('Overnight');
+    expect(overnightCaption(at('2027-01-05 21:00'))).toBe('Last night');
+    expect(overnightCaption(at('2027-01-05 23:59'))).toBe('Last night');
+  });
+
+  it('explains the score with the STRATEGY tiers (pick#09)', () => {
+    const line = scoreExplainer('imperial');
+    expect(line).toContain('Quiet < 3″, Soft 3–6″, Good 6–10″, Deep 10″+');
+    expect(scoreExplainer('metric')).toContain('Deep 25 cm+');
+  });
+
+  it("edits tomorrow's crew from the evening card without touching today's, read back the next morning (pick#15)", () => {
+    const evening = at('2027-01-05 21:00');
+    const date = chipDate({ mode: 'tomorrow', date: '2027-01-06' }, evening);
+    expect(date).toBe('2027-01-06');
+    expect(chipDate({ mode: 'today', date: '2027-01-05' }, evening)).toBe('2027-01-05');
+    expect(chipDate({ mode: 'preview', date: '2026-12-27' }, at('2026-12-07 09:00'))).toBe('2026-12-07');
+    setCrewFor('2027-01-05', ['ana', 'eva'], '2027-01-05'); // today's crew, chosen this morning
+    setCrewFor(date, ['ana'], '2027-01-05');
+    expect(crewIdsFor('2027-01-06')).toEqual(['ana']); // what the 07:00 pick on Jan 6 reads
+    expect(crewIdsFor('2027-01-05')).toEqual(['ana', 'eva']); // review 2026-12-08: today's stays as chosen
+    setCrewFor('2027-01-07', ['eva'], '2027-01-06'); // next day: the Jan 5 entry is trimmed
+    expect(crewIdsFor('2027-01-05')).toBeNull();
+    expect(crewIdsFor('2027-01-06')).toEqual(['ana']);
+    setCrewFor('2027-01-06', null, '2027-01-06');
+    setCrewFor('2027-01-07', null, '2027-01-06');
+  });
+});
 
 describe('altReason', () => {
   it('prefers a scored effect, then the day cost, then the first reason', () => {

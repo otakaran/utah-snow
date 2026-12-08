@@ -23,6 +23,7 @@ export interface LiftHours {
   day: readonly LiftWindow[];
   early?: LiftWindow; // early-season hours
   night?: LiftWindow & { noWeekdays: readonly number[]; noDates: readonly string[] }; // weekday 0 = Sunday
+  outliers?: readonly string[]; // feed names that do not set first/last chair (beginner chairs, odd rows)
   source: string;
 }
 export interface ResortDef {
@@ -107,8 +108,9 @@ export const RESORTS = {
         { lifts: ['Tram', 'Little Cloud'], open: '09:00', close: '15:45' },
         { lifts: 'all', open: '09:00', close: '16:00' },
         { lifts: ['Wilbere'], open: '09:00', close: '16:30' },
-        { lifts: ['Chickadee'], open: '09:00', close: '17:00' },
+        { lifts: ['Chickadee'], open: '09:00', close: '17:00' }, // beginner chair: an outlier
       ],
+      outliers: ['Chickadee'],
       source: 'live lifts[].hours (api.snowbird.com, 2026-12-07); the live rows win',
     },
     projectedOpen: '2026-11-27',
@@ -188,7 +190,7 @@ export const RESORTS = {
     openMeteo: { lat: 40.6124, lon: -111.5275, elevM: 2911 },
     snowArea: 'MidMountainArea', // Summit is stored too
     links: { conditions: 'https://www.deervalley.com/explore-the-mountain/mountain-report' },
-    liftHours: { day: NINE_TO_FOUR, source: 'FAQ' },
+    liftHours: { day: NINE_TO_FOUR, outliers: ['Hail Peak Express'], source: 'FAQ' }, // feed row 07:00-17:00
     projectedOpen: '2026-12-05',
   },
   snowbasin: {
@@ -232,11 +234,10 @@ export const SNOTEL = {
   '1300:UT:SNTL': { name: 'Powder Mountain', elevFt: 8490, median: false },
 } as const satisfies Record<string, { name: string; elevFt: number; median: boolean }>;
 
-// Appendix C.4.
 export const UAC_ZONES = {
   1738: { name: 'Salt Lake', url: 'https://utahavalanchecenter.org/forecast/salt-lake' },
   1737: { name: 'Ogden', url: 'https://utahavalanchecenter.org/forecast/ogden' },
-} as const satisfies Record<number, { name: string; url: string }>;
+} as const satisfies Record<number, { name: string; url: string }>; // Appendix C.4
 
 // NAC danger colors (C.4). The badge always shows the danger text too. Level 5 is a fallback (never observed).
 export const NAC_LEVELS = [

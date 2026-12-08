@@ -9,8 +9,8 @@ import type { CamDef, ResortId } from '../../../shared/types.ts';
 import { type CamApiState, camStates } from '../../data/cams.ts';
 import { serverNow } from '../../data/snapshot.ts';
 import type { WallParams } from '../../router.ts';
-import { CamTile, liveSource, visibleCams, YouTubePlayer } from '../cams/index.ts';
-import { crewPick } from '../pick-card/index.ts';
+import { CamTile, liveSource, pictureDown, visibleCams, YouTubePlayer } from '../cams/index.ts';
+import { flagPick } from '../pick-card/index.ts';
 import { nightCams, topUp, ytOrder } from './rotation.ts';
 import { Turn } from './Turn.tsx';
 
@@ -87,7 +87,7 @@ export const featuredIds = (yt: CamDef | null): ReadonlySet<string> =>
 
 export function WallGrid({ params, night, paused, stills, paging, step, ytPage, yts, fill }: Props) {
   const states = camStates.value;
-  const pick = crewPick.value?.pick ?? null;
+  const pick = flagPick.value?.pick ?? null;
   const now = serverNow.value;
 
   if (night) {
@@ -95,7 +95,11 @@ export function WallGrid({ params, night, paused, stills, paging, step, ytPage, 
     // 9 cells hold a picture before 06:30 whatever the set.
     return (
       <ul class="wall-grid" data-testid="wall-grid">
-        {topUp(visibleCams(nightCams(params.set), states, 'wall', now), fill, CELLS).map((d) => (
+        {topUp(
+          visibleCams(nightCams(params.set), states, 'wall', now).filter((d) => !pictureDown(d, states, now)),
+          fill,
+          CELLS,
+        ).map((d) => (
           <li key={d.id} class="wall-cell" data-testid="wall-tile" data-slot={d.isStake ? 'stake' : 'road'}>
             <CamTile cam={d} variant="wall" pick={pick} archive={d.id === ALTA} everyS={WALL_NIGHT_STILL_S} />
           </li>

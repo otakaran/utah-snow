@@ -1,14 +1,16 @@
-// Pick signals (spec §8.2, §10): the crew pick, the "as me" pick and the 15:00 tomorrow outlook, recomputed once a
-// minute or when the snapshot, tracker, settings or crew choice change. The wall reads `crewPick` only.
+// Pick signals (spec §8.2, §10): the crew pick, the "as me" pick and the 15:00 tomorrow run, recomputed once a
+// minute or when the snapshot, tracker, settings or crew choice change. The wall, the ★ flags and the resort cards
+// read `crewPick` (today until midnight); the card reads `shownPick`, which from the last chair is tomorrow's run.
 import { computed } from '@preact/signals';
 import { driveMatrix, liveDelays } from '../../../shared/geo.ts';
+import { addDays, localDate } from '../../../shared/time.ts';
 import type { PickArgs, PickResult, PickScope } from '../../../shared/types.ts';
 import { customDrive } from '../../data/drive.ts';
 import { baseInfo, skiFraction, units } from '../../data/settings.ts';
 import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { people, pickTracker } from '../../data/tracker.ts';
-import { type PickTarget, runPick } from './pick-adapter.ts';
-import { crewIds, effectiveView, me } from './prefs.ts';
+import { cardPicks, flagResult, isEvening, type PickTarget, runPick } from './pick-adapter.ts';
+import { crewIds, crewIdsOn, effectiveView, me } from './prefs.ts';
 
 const minute = computed(() => Math.floor(serverNow.value / 60_000) * 60_000);
 
@@ -52,13 +54,36 @@ export const personPicks = computed(() =>
   people.value.map((p) => ({ id: p.id, name: p.name, pick: run('me', [p.id], 'today') })),
 );
 
-/** What the card shows for the current [Crew | As me] choice. */
-export const shownPick = computed<PickResult | null>(() =>
+/** Today's result for the current [Crew | As me] choice. */
+const todayPick = computed<PickResult | null>(() =>
   effectiveView.value === 'me' && mePick.value ? mePick.value : crewPick.value,
 );
 
-/** From 15:00 on the eve of a trip day: the forecast-based outlook for tomorrow in the shown scope, else null. */
+/** From 15:00 on the eve of a trip day: the crew's forecast-based run for tomorrow (tomorrow's chips), else null. */
+const crewTomorrow = computed<PickResult | null>(() => {
+  const today = localDate(minute.value);
+  return today ? run('crew', crewIdsOn(addDays(today, 1)), 'tomorrow') : null;
+});
+
+/** The tomorrow run in the shown scope ([Crew | As me]). */
 export const tomorrowPick = computed<PickResult | null>(() => {
   const m = me.value;
-  return effectiveView.value === 'me' && m ? run('me', [m.id], 'tomorrow') : run('crew', crewIds.value, 'tomorrow');
+  return effectiveView.value === 'me' && m ? run('me', [m.id], 'tomorrow') : crewTomorrow.value;
 });
+
+/**
+ * The crew result every ★ flag and the wall show: today's (or the trip-start preview) until midnight, except on the
+ * trip's eve after the last chair, when the preview and tomorrow's run cover the same day and the card already
+ * shows tomorrow's: then that one, so Dec 27 has one answer everywhere.
+ */
+export const flagPick = computed<PickResult | null>(() =>
+  flagResult(crewPick.value, crewTomorrow.value, isEvening(snapshot.value, minute.value)),
+);
+
+const card = computed(() => cardPicks(todayPick.value, tomorrowPick.value, isEvening(snapshot.value, minute.value)));
+
+/** What the card shows: today's pick (or the preview), and from the last chair tomorrow's run. */
+export const shownPick = computed<PickResult | null>(() => card.value.shown);
+
+/** The outlook slot under it: tomorrow's outlook, or in the evening a recap of today's pick (`recap`). */
+export const sidePick = computed(() => ({ r: card.value.side, recap: card.value.recap }));

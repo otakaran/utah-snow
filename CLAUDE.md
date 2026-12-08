@@ -8,8 +8,8 @@
 ## Repo map
 - `config/`: typed registries, data only (ikon, resorts, cams/, youtube, roads, bases, parking, strategy, schedule, site, wall).
 - `migrations/`: D1 SQL, `0001_init.sql` (state, histories, frames index, counters, drive_cache) and `0002_tracker.sql`.
-- `src/shared/`: pure, runtime-agnostic logic with colocated tests: `types.ts` (+ `types/`), time (+ `time/`), units, num,
-  caps, freshness, json, season, lifts, road-hint, mtnpowder, stake-archive, alta-page, parking (`parkingCal`), cam-url,
+- `src/shared/`: pure, runtime-agnostic logic with colocated tests: `types.ts` (+ `types/`), time (+ `time/`; `hm12`/`times12` print every UI clock), units, num,
+  caps, freshness, json, season, lifts (`liftDay`, `lastChair`; `outliers` in `config/resorts.ts` never set the ski day), obs-weather, road-hint, mtnpowder, stake-archive, alta-page, parking (`parkingCal`), cam-url,
   geo (drive matrix, corridors, live-sign delay), `pick/` (the pick engine). `config.test.ts` checks the registries.
 - `src/worker/index.ts`: `export default { fetch, scheduled }` + the `Scheduler` DO (`scheduler.ts`); `/api/*` -> router, else 404 text/plain no-store.
 - `src/worker/{router,http}.ts`: `/api` path table (health, snapshot, cams[/report], stake, drive, tracker, debug/{probe,tick}) + helpers.
@@ -92,7 +92,7 @@
 - Scheduling: every tick runs inside the `Scheduler` DO (`scheduler.ts`): a stateless Worker gets 10 ms CPU per invocation on the free plan and a tick needs 20-25 ms, a DO gets 30 s. Triggers: the cron trigger, the DO alarm chain (5 min + 90 s, armed by `scheduled`, `/api/health`, `/api/debug/tick`) and `tick.yml`; the DO runs one tick at a time and skips when `cron:last` < 4 min old.
 - `caches.default` fronts only `/api/snapshot`, `/api/cams`, `/api/stake/*`. No Workers Cache, no R2.
 - Open-Meteo is called from the browser only (30 min; 60 on the wall, only if `wx` > 0; visible only, shared cache, 429 backoff). Snowfall is normalized once per fresh payload (`data/open-meteo/normalize.ts`, cache `v` 2, never on the cache): NBM repeats each 6 h (or 3 h) total in every hour from run + 36 h; ECMWF/GFS go from 7:1 to 12:1 (`MODEL_SNOW`; HRRR waits for a storm).
-- The pick runs in the browser (`src/shared/pick/`): crew pick by default, "as me" per person; the wall shows crew.
+- The pick runs in the browser (`src/shared/pick/`): crew pick by default, "as me" per person; the wall shows crew. From today's last chair (`lastChair`, else 16:30) to midnight the card leads with tomorrow's run; the wall and ★ flags stay on today (`flagPick`: tomorrow's run only on the Dec 26 eve).
 - YouTube works keyless first; `YT_API_KEY` only adds liveness/discovery.
 - Worker secrets: `IP_HASH_SALT`, `PROBE_KEY` (required); `YT_API_KEY`, `UDOT_API_KEY` (optional; CI uploads these two from GitHub secrets after each deploy, only when set).
 - `SITE.origin` in `config/site.ts` is the single source of the public origin (no wrangler var).

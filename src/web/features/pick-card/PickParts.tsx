@@ -3,7 +3,7 @@
 import { RESORTS } from '../../../../config/resorts.ts';
 import type { PickResult, ResortId } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
-import { snapshot } from '../../data/snapshot.ts';
+import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { skiDays } from '../../data/tracker.ts';
 import { altReason, isDayCost, memberCosts, scoreText, snowQty } from './labels.ts';
 import { overnightFor } from './snow-values.ts';
@@ -56,7 +56,7 @@ export function Divergences({ r }: { r: PickResult }) {
       {r.divergences.map((d, i) => (
         <span key={d.personId}>
           {i > 0 ? ' · ' : ''}
-          <b>{d.name}</b> would rather {RESORTS[d.resort].name} (+{scoreText(d.gain)})
+          <b>{d.name}</b> would rather ski {RESORTS[d.resort].name} (+{scoreText(d.gain)})
         </span>
       ))}
     </p>
@@ -67,7 +67,7 @@ export function Alternatives({ r, units }: { r: PickResult; units: Units }) {
   const alts = r.ranked.filter((x) => x.resort !== r.pick).slice(0, 3);
   if (alts.length === 0) return null;
   const alt = (id: ResortId) => {
-    const inches = overnightFor(snapshot.value, r, id).inches;
+    const inches = overnightFor(snapshot.value, r, id, serverNow.value).inches;
     return inches === null ? null : <span class="num pick-alt-in">{snowQty(inches, units).text}</span>;
   };
   return (
@@ -99,7 +99,7 @@ export function Actions({ r }: { r: PickResult }) {
   return (
     <ul class="pick-actions">
       {r.actions.map((a) => (
-        <li key={a.url}>
+        <li key={a.label}>
           <a class="pick-action" href={a.url} target="_blank" rel="noreferrer">
             {a.label} ↗
           </a>

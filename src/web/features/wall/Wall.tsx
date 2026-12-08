@@ -14,11 +14,21 @@ import { startOpenMeteo } from '../../data/open-meteo.ts';
 import { units } from '../../data/settings.ts';
 import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { parseHash, type WallParams, wallHref } from '../../router.ts';
-import { tileStillUrl, visibleCams } from '../cams/index.ts';
+import { pictureDown, tileStillUrl, visibleCams } from '../cams/index.ts';
 import { weekDates, weekRows } from '../conditions/index.ts';
-import { crewPick } from '../pick-card/index.ts';
+import { flagPick } from '../pick-card/index.ts';
 import { useKiosk, useWallReliability } from './reliability.ts';
-import { pageCount, ROTATING, roadFill, setCams, stepSet, wallPage, wxSequence } from './rotation.ts';
+import {
+  ownRoadIds,
+  pageCount,
+  ROTATING,
+  roadFill,
+  setCams,
+  stepSet,
+  upFirst,
+  wallPage,
+  wxSequence,
+} from './rotation.ts';
 import { featuredAt, featuredCams, featuredIds, WallGrid } from './WallGrid.tsx';
 import { WallLaunch } from './WallLaunch.tsx';
 import { WallSidebar } from './WallSidebar.tsx';
@@ -119,11 +129,12 @@ function TvWall({ params, fit }: { params: WallParams; fit: number }) {
   // or as its still) is swapped out of the page it is on, so no stake shows twice (wallPage).
   const pictured = (list: readonly CamDef[]) =>
     visibleCams(list, states, 'wall', now).filter((d) => tileStillUrl(d, states, 'wall', now) !== null);
-  const rotating = pictured(setCams(params.set));
+  const isDown = (d: CamDef) => pictureDown(d, states, now);
+  const { rotating, fill } = upFirst(pictured(setCams(params.set)), pictured(roadFill(params.set)), isDown);
   // A short page (the stakes set, a cam set with few working cams; WallGrid at night) tops up from the ★ road cams.
-  const fill = pictured(roadFill(params.set));
   const pages = pageCount(rotating.length, ROTATING);
-  const page = (n: number) => wallPage(rotating, n, ROTATING, featured, fill);
+  const own = ownRoadIds(params.set);
+  const page = (n: number) => wallPage(rotating, n, ROTATING, featured, fill, own);
   const nextPage = wxSequence(step + 1, params.wx).camPage;
   usePreloadNext(() => page(nextPage), step, !paused && !night && pages > 1, params.rotate);
 
@@ -133,7 +144,7 @@ function TvWall({ params, fit }: { params: WallParams; fit: number }) {
   const forecast = snapshot.value?.forecast;
   const rows = useMemo(() => weekRows(forecast, weekDates(today), u), [forecast, today, u]);
   const storm = useMemo(() => stormHeadline(rows, u), [rows, u]);
-  const pick = crewPick.value?.pick ?? null;
+  const pick = flagPick.value?.pick ?? null;
 
   const cls = ['wall', night && 'wall-night', kiosk.idle && 'wall-idle'].filter(Boolean).join(' ');
   return (

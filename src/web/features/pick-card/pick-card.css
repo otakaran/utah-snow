@@ -195,6 +195,12 @@
     min-height: 760px;
   }
 
+  /* from 15:00 the loaded card ends with the outlook or today's recap: an evening cold load jumped 67 px
+     (806 px at 393 px) */
+  .pick--wait.pick--side {
+    min-height: 800px;
+  }
+
   .pick--wait .ridge {
     display: none;
   }

@@ -11,7 +11,7 @@ import { units } from '../../data/settings.ts';
 import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { resortHref } from '../../router.ts';
 import { weekDates, weekRows } from '../conditions/index.ts';
-import { crewPick } from '../pick-card/index.ts';
+import { flagPick } from '../pick-card/index.ts';
 import { AlertsStrip } from './AlertsStrip.tsx';
 import { alertsView } from './alerts-view.ts';
 import { DiscussionPanel } from './DiscussionPanel.tsx';
@@ -24,8 +24,8 @@ const toOutlook = () => document.getElementById('outlook')?.scrollIntoView({ blo
 
 export function WeatherPage({ resort }: { resort: ResortId | null }) {
   useEffect(() => startOpenMeteo(), []);
-  const pick = crewPick.value?.pick ?? null;
-  const [latched, setLatched] = useState<ResortId | null>(() => crewPick.peek()?.pick ?? null);
+  const pick = flagPick.value?.pick ?? null;
+  const [latched, setLatched] = useState<ResortId | null>(() => flagPick.peek()?.pick ?? null);
   useEffect(() => {
     if (latched === null && pick !== null) setLatched(pick);
   }, [latched, pick]);

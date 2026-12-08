@@ -1,6 +1,6 @@
 // Accessibility and the 320 px floor (review 2026-12-07): one h1 and a page-specific document.title per route,
-// form selects at least 44 px tall on the phone (WebKit drew a 24 px menulist), and at 320 px ridge names apart, the
-// card chevron inside its card and the cam "Play" word clear of the LIVE plate. Every project.
+// form selects at least 44 px tall on the phone (WebKit drew a 24 px menulist), and at 320 px the card chevron inside
+// its card and the cam "Play" word clear of the LIVE plate (ridge names: ridge.spec.ts). Every project.
 import { expect, pinTime, test } from './fixtures.ts';
 import { patchCams } from './wall-at.ts';
 
@@ -38,37 +38,10 @@ test('every form select is a 44 px tap target', async ({ page }) => {
 test.describe('320 px', () => {
   test.use({ viewport: { width: 320, height: 568 } });
 
-  test('ridge names keep apart and a long status chip keeps the card chevron inside the card', async ({ page }) => {
+  test('a long status chip keeps the card chevron inside the card', async ({ page }) => {
     await pinTime(page, AT);
     await page.goto('/');
-    await expect(page.getByTestId('pick-ridge')).toBeVisible();
-    // Names alternate between two lines here (side by side they touched on Linux Chromium): any two on one line keep
-    // the 393 px floor of 6 px, and none runs past the ridge (it clips). Measured 2026-12-08 (macOS Chromium and WebKit):
-    // 34 px with the webfont, 25 px with it blocked (fallback face), 27 px with +0.4 px letter-spacing.
-    const got = await page.evaluate(async () => {
-      await document.fonts.ready;
-      const box = (document.querySelector('[data-testid="pick-ridge"]') as HTMLElement).getBoundingClientRect();
-      const text = [...document.querySelectorAll('[data-testid="pick-ridge"] .ridge-name')].map((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return range.getBoundingClientRect();
-      });
-      const gaps = text.flatMap((a, i) =>
-        text
-          .slice(i + 1)
-          .flatMap((b) => (Math.abs(a.top - b.top) < 4 ? [Math.max(b.left - a.right, a.left - b.right)] : [])),
-      );
-      const inside = text.every((t) => t.left >= box.left + 4 && t.right <= box.right - 4);
-      return { gaps, inside, lines: new Set(text.map((t) => Math.round(t.top))).size };
-    });
-    expect(got.lines).toBe(2);
-    expect(
-      Math.min(...got.gaps),
-      `same-line gaps ${got.gaps.map((g) => g.toFixed(1)).join(' ')}`,
-    ).toBeGreaterThanOrEqual(6);
-    expect(got.inside).toBe(true);
-
-    // The longest status word a card head carries (evenings): it must wrap inside its chip, not push the chevron out.
+    // The longest status word a card head carries (evenings): the chip stays on one line, the chevron in the card.
     const summaries = page.locator('summary.rc-top');
     await expect(summaries.first()).toBeVisible();
     const overflow = await summaries.evaluateAll((els) =>

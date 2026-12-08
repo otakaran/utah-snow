@@ -6,7 +6,7 @@ import { TRIP } from '../../../../config/ikon.ts';
 import { PARKING, type ParkingRule } from '../../../../config/parking.ts';
 import { RESORTS } from '../../../../config/resorts.ts';
 import { type ParkingDay, parkingCal } from '../../../shared/parking.ts';
-import { addDays, formatLocalDate } from '../../../shared/time.ts';
+import { addDays, formatLocalDate, hm12, times12 } from '../../../shared/time.ts';
 import type { ResortId } from '../../../shared/types.ts';
 import { Section } from '../../ui/Section.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
@@ -38,7 +38,7 @@ function ParkingCard({ label, p }: { label: string; p: ParkingDay }) {
       ) : null}
       {p.book ? (
         <a class="rs-tap rs-btn rs-label" href={p.book} target="_blank" rel="noreferrer">
-          {bookLabel(p)} ↗{p.cancelBy && need ? ` · cancel by ${p.cancelBy}` : ''}
+          {bookLabel(p)} ↗{p.cancelBy && need ? ` · cancel by ${hm12(p.cancelBy)}` : ''}
         </a>
       ) : null}
     </div>
@@ -91,7 +91,7 @@ export function ParkingInfo({ id, today }: { id: ResortId; today: string }) {
       </div>
       {rule.releases || rule.limits ? (
         <ul class="rs-list rs-small">
-          {rule.releases ? <li>Booking windows: {rule.releases}</li> : null}
+          {rule.releases ? <li>Booking windows: {times12(rule.releases)}</li> : null}
           {rule.limits ? <li>Limits: {rule.limits}</li> : null}
         </ul>
       ) : null}

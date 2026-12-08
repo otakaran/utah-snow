@@ -3,7 +3,17 @@ import { RESORT_CAMS, UDOT_CAMS } from '../../../../config/cams/index.ts';
 import { isoUtc as iso, MIN } from '../../../shared/time.ts';
 import type { CamDef } from '../../../shared/types.ts';
 import type { CamApiState } from '../../data/cams.ts';
-import { ageLabel, CAM_BY_ID, leadCam, shownCam, stakeEveryS, stillUrl, visibleCams } from './cam-view.ts';
+import {
+  ageLabel,
+  CAM_BY_ID,
+  galleryOrder,
+  leadCam,
+  pictureDown,
+  shownCam,
+  stakeEveryS,
+  stillUrl,
+  visibleCams,
+} from './cam-view.ts';
 
 const NOW = Date.parse('2027-01-05T13:30:00Z');
 const LIVE = 'deer-valley-ontario-snowstake-live';
@@ -46,6 +56,33 @@ describe('leadCam', () => {
     expect(leadCam([other, stake], other.id)).toBe(stake);
     expect(leadCam([other], other.id)).toBe(other);
     expect(leadCam([other], 'nope')).toBeNull();
+  });
+});
+
+describe('pictureDown (the wall leaves such tiles out)', () => {
+  it('is an offline cam with no healthy fallback, not a live slot showing its healthy twin', () => {
+    const live = CAM_BY_ID.get(LIVE);
+    const superior = CAM_BY_ID.get('alta-mount-superior');
+    if (!live || !superior) throw new Error('fixture');
+    const off = state('x', { status: 'offline', online: false });
+    const states = new Map([
+      [LIVE, { ...off, id: LIVE }],
+      [superior.id, { ...off, id: superior.id }],
+    ]);
+    expect(pictureDown(superior, states, NOW)).toBe(true);
+    expect(pictureDown(live, states, NOW)).toBe(false);
+    expect(pictureDown(superior, new Map([[superior.id, state(superior.id, { status: 'stale' })]]), NOW)).toBe(false);
+  });
+});
+
+describe('galleryOrder', () => {
+  const cam = (id: string) => ({ id }) as CamDef;
+  const [a, b, c, d] = [cam('a'), cam('b'), cam('c'), cam('d')];
+  const pic = (x: CamDef) => x !== a && x !== c;
+  it('puts tiles without a picture last and never leads with one (Brighton led with No preview)', () => {
+    expect(galleryOrder([a, b, c, d], null, pic)).toEqual({ ordered: [b, d, a, c], lead: null });
+    expect(galleryOrder([a, b, c, d], a, pic)).toEqual({ ordered: [b, d, a, c], lead: b });
+    expect(galleryOrder([a, b, c, d], d, pic)).toEqual({ ordered: [d, b, a, c], lead: d });
   });
 });
 

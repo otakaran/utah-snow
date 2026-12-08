@@ -8,14 +8,15 @@
 // .pick--wait (pick-card.css): the card keeps about its data height and no empty ridge, so nothing moves on arrival.
 // Likewise [Crew | As me] shows the saved view while a set "I am" waits for the tracker, so the band never grows.
 import { RESORTS } from '../../../../config/resorts.ts';
-import { formatLocalDate } from '../../../shared/time.ts';
+import { STRATEGY } from '../../../../config/strategy.ts';
+import { pickMode } from '../../../shared/time.ts';
 import type { PickResult, PickScope } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
 import { me as meSetting, pickView, setPickView, units } from '../../data/settings.ts';
 import { firstLoadFailed, serverNow, snapshot } from '../../data/snapshot.ts';
 import { people, trackerStatus } from '../../data/tracker.ts';
 import { Toggle, type ToggleOption } from '../../ui/Toggle.tsx';
-import { crewNames, previewLabel, scoreText, snowQty, TIER_LABEL } from './labels.ts';
+import { crewNames, modeLabel, overnightCaption, scoreText, snowQty, TIER_LABEL } from './labels.ts';
 import { PickMore } from './PickMore.tsx';
 import { Actions, Alternatives, Divergences, Reasons } from './PickParts.tsx';
 import { effectiveView, me } from './prefs.ts';
@@ -25,15 +26,8 @@ import { TomorrowOutlook } from './TomorrowOutlook.tsx';
 import { shownPick } from './use-pick.ts';
 import './pick-card.css';
 
-/** The band's label, and a short form for phones (`short` null: the long one fits). */
-function modeLabel(r: PickResult | null, now: number): { long: string; short: string | null } {
-  if (r?.mode === 'preview') return { long: previewLabel(), short: previewLabel(true) };
-  if (r?.mode === 'post') return { long: 'Trip over', short: null };
-  const day = formatLocalDate(now, 'short');
-  return r?.scope === 'me'
-    ? { long: `My pick · ${day}`, short: null }
-    : { long: `Today's pick · ${day}`, short: `Today · ${day}` };
-}
+/** From 15:00 on the eve of a trip day the card ends with the outlook or today's recap: wait at that height. */
+const sideSoon = (now: number): boolean => pickMode(now, STRATEGY.tomorrowFrom).tomorrow !== null;
 
 /** The title while no snapshot exists because the first load failed (not merely still loading). */
 export const NO_DATA = 'No data'; // one line at 320 px in the display face; the banner above says it is retrying
@@ -65,8 +59,10 @@ function Who({ r }: { r: PickResult }) {
 /** Name, overnight number + caption, the report's 7-day snow and base depth (`context`; not on the wall), tier,
  * score and drive. Shared with the compact wall variant. */
 export function PickHero({ r, units: u, context = false }: { r: PickResult; units: Units; context?: boolean }) {
+  const now = serverNow.value;
   const top = r.ranked.find((x) => x.resort === r.pick);
-  const o = pickOvernight(snapshot.value, r);
+  const o = pickOvernight(snapshot.value, r, now);
+  const cap = r.mode === 'tomorrow' ? 'Tonight · forecast' : overnightCaption(now) + (o.note ? ` · ${o.note}` : '');
   const snow = snowQty(o.inches, u);
   const more = context ? snowContext(snapshot.value, r.pick) : [];
   return (
@@ -80,7 +76,7 @@ export function PickHero({ r, units: u, context = false }: { r: PickResult; unit
             {snow.value}
             {snow.unit ? <span class="pick-unit">{snow.unit}</span> : null}
           </span>
-          <span class="pick-cap">Overnight{o.note ? ` · ${o.note}` : ''}</span>
+          <span class="pick-cap">{cap}</span>
         </p>
         {more.length > 0 ? (
           <dl class="pick-context" data-testid="pick-context">
@@ -117,7 +113,7 @@ export function PickCard() {
     <section
       id="pick"
       data-testid="pick"
-      class={waiting ? 'pick pick--wait' : 'pick'}
+      class={waiting ? `pick pick--wait${sideSoon(serverNow.value) ? ' pick--side' : ''}` : 'pick'}
       aria-live="polite"
       aria-labelledby="pick-title"
     >
@@ -160,7 +156,7 @@ export function PickCard() {
           {live ? <PickMore r={r} /> : null}
         </div>
         <div class="pick-aside">
-          <Ridge values={overnightAll(snapshot.value, r)} pick={live ? r.pick : null} units={u} />
+          <Ridge values={overnightAll(snapshot.value, r, serverNow.value)} pick={live ? r.pick : null} units={u} />
           {live ? (
             <>
               <Alternatives r={r} units={u} />

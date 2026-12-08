@@ -41,8 +41,8 @@ describe('releaseHint (review parking#04)', () => {
   const mon = Date.parse('2026-12-07T07:00:00Z'); // Mon Dec 7 00:00 MST
 
   it('names the next weekly release while it still comes before the day', () => {
-    expect(releaseHint('alta-parking', '2027-01-02', mon)).toBe('next release Sun 15:00 MT');
-    expect(releaseHint('brighton-parking', '2027-01-02', mon)).toBe('next release Mon 18:00 MT');
+    expect(releaseHint('alta-parking', '2027-01-02', mon)).toBe('next release Sun 3:00 PM MT');
+    expect(releaseHint('brighton-parking', '2027-01-02', mon)).toBe('next release Mon 6:00 PM MT');
     expect(releaseHint('alta-parking', '2026-12-12', mon)).toBeNull(); // Sat before that Sunday
     expect(releaseHint('dv-lift', '2027-01-02', mon)).toBeNull();
     expect(releaseHint('snowbird-parking', '2027-01-02', mon)).toBeNull();

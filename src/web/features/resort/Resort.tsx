@@ -3,22 +3,23 @@
 // with its data-testid (also its id): head, cams, snow, lifts, weather, roads, avalanche, info. Unknown ids never get
 // here (router.ts redirects to #/).
 import { RESORT_IDS, RESORTS } from '../../../../config/resorts.ts';
-import { badge } from '../../../shared/freshness.ts';
+import { badge, usable } from '../../../shared/freshness.ts';
 import { routeCorridors } from '../../../shared/geo.ts';
-import { liftsRunning } from '../../../shared/lifts.ts';
 import { localDate } from '../../../shared/time.ts';
 import type { ResortId } from '../../../shared/types.ts';
 import { baseInfo, units } from '../../data/settings.ts';
 import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { skiDays } from '../../data/tracker.ts';
 import { JumpBar, type JumpItem } from '../../ui/JumpBar.tsx';
+import { isStale } from '../../ui/status.ts';
 import { AvalanchePanel, RoadsPanel } from '../conditions/index.ts';
-import { crewIds, crewPick, drive, me } from '../pick-card/index.ts';
+import { crewIds, drive, flagPick, me } from '../pick-card/index.ts';
 import { LiftList } from './LiftList.tsx';
+import { liftClock } from './lift-view.ts';
 import { ParkingInfo } from './ParkingInfo.tsx';
 import { ResortCams, RoadCams } from './ResortCams.tsx';
 import { ResortHead } from './ResortHead.tsx';
-import { daysLeft, driveInfo, isStale, resortData } from './resort-model.ts';
+import { daysLeft, driveInfo, resortData } from './resort-model.ts';
 import { SnowReport } from './SnowReport.tsx';
 import { WeatherPanel } from './WeatherPanel.tsx';
 import './resort.css';
@@ -60,7 +61,7 @@ export function Resort({ id }: { id: ResortId }) {
   const stale = block ? isStale(badge(block.meta, now)) : false;
   const days = daysLeft(id, skiDays.value, crewIds.value, me.value?.id ?? null);
   const d = drive.value;
-  const pick = crewPick.value?.pick ?? null;
+  const pick = flagPick.value?.pick ?? null;
 
   return (
     <article class="rs" data-resort={id} aria-label={RESORTS[id].name}>
@@ -83,8 +84,16 @@ export function Resort({ id }: { id: ResortId }) {
         units={u}
         snotel={snap?.snotel?.data?.[RESORTS[id].snotel.primary]}
       />
-      <LiftList r={r} today={today} stale={stale} running={liftsRunning(id, r?.season, now)} />
-      <WeatherPanel id={id} r={r} forecast={snap?.forecast} today={today} now={now} units={u} />
+      <LiftList r={r} today={today} stale={stale} clock={liftClock(id, r, now)} />
+      <WeatherPanel
+        id={id}
+        r={r}
+        obs={snap?.obs && usable(snap.obs.meta, now) ? snap.obs.data : null}
+        forecast={snap?.forecast}
+        today={today}
+        now={now}
+        units={u}
+      />
       <RoadsPanel
         units={u}
         corridors={routeCorridors(base.lon, id)}

@@ -5,7 +5,7 @@
 import { LIFT_RESERVATION } from '../../config/ikon.ts';
 import { ASSUMED_HOLIDAYS, PARKING, type ParkingRule, type Price, type Reservation } from '../../config/parking.ts';
 import { type LiftHours, RESORTS } from '../../config/resorts.ts';
-import { addDays, daysBetween, formatLocalDate, localParts, zonedToUtc } from './time.ts';
+import { addDays, daysBetween, formatLocalDate, localParts, times12, zonedToUtc } from './time.ts';
 import type { ResortId } from './types.ts';
 
 export interface ParkingDay {
@@ -22,7 +22,7 @@ export interface ParkingDay {
   nightRiding: boolean | null; // Brighton 16:00–21:00; null where there is none
   book: string | null; // booking link: parking, the DV lift reservation, or Snowbird's optional paid lots
   cancelBy: string | null;
-  summary: string; // one line for chips and the head
+  summary: string; // one line for chips and the head (clock times in 12 h form, like every note)
   notes: string[];
 }
 
@@ -66,6 +66,12 @@ function nightOn(id: ResortId, date: string, dow: number): boolean | null {
   return n ? !n.noWeekdays.includes(dow) && !n.noDates.includes(date) : null;
 }
 
+/** 'Night riding 16:00–21:00' from the config night window (printed in 12 h form). */
+function nightText(id: ResortId): string {
+  const n = (RESORTS[id].liftHours as LiftHours).night;
+  return n ? `Night riding ${n.open}–${n.close}` : 'Night riding';
+}
+
 const firstUrl = (s: string | undefined): string | null => /https?:\/\/\S+/.exec(s ?? '')?.[0] ?? null;
 
 type Extra = Pick<ParkingDay, 'summary' | 'notes' | 'book' | 'cancelBy'>;
@@ -88,13 +94,13 @@ function extra(id: ResortId, rule: ParkingRule, d: ParkingDay): Extra {
           `Before ${e.before}: Early Morning reservation ${price} (${e.from}–${e.before}; cancel by ${e.cancelBy})`,
         );
       }
-      if (rule.fines) notes.push(`Fines: ${rule.fines}`);
+      if (rule.fines && (d.required || e)) notes.push(`Fines: ${rule.fines}`); // never under "No reservation needed"
       const summary = d.required ? reqText(rule, d.window) : e ? 'No reservation after 08:00 · free' : free;
       return { summary, notes, book, cancelBy };
     }
     case 'brighton':
       if (rule.lotClosed) notes.push(`Lot closed ${rule.lotClosed.replace('-', '–')}`);
-      notes.push(d.nightRiding ? 'Night riding 16:00–21:00' : 'No night riding');
+      notes.push(d.nightRiding ? nightText(id) : 'No night riding');
       if (rule.midweek && !d.required && d.weekday >= 1 && d.weekday <= 4) notes.push(rule.midweek);
       return { summary: d.required ? reqText(rule, d.window) : free, notes, book, cancelBy };
     case 'solitude':
@@ -161,7 +167,8 @@ export function parkingCal(resort: ResortId, date: string): ParkingDay {
     summary: '',
     notes: [],
   };
-  return { ...day, ...extra(resort, rule, day) };
+  const text = extra(resort, rule, day);
+  return { ...day, ...text, summary: times12(text.summary), notes: text.notes.map(times12) };
 }
 
 /**

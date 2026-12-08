@@ -14,7 +14,7 @@ import {
   startOpenMeteo,
 } from '../../data/open-meteo.ts';
 import { ageText, clock, qty } from '../../lib/format.ts';
-import { MODEL_LABEL, modelRows } from './model-rows.ts';
+import { MODEL_LABEL, MODEL_RATIOS, modelRows } from './model-rows.ts';
 
 export interface ModelTableProps {
   id: ResortId;
@@ -91,8 +91,8 @@ export function ModelTable({ id, today, now, units = 'imperial' }: ModelTablePro
         </div>
       )}
       <p class="cond-note">
-        Daily snowfall, then the high / low in {unitOf('temp', units)}. HRRR reaches about 48 h, so its later days stay
-        blank.
+        Daily snowfall ({MODEL_RATIOS}), then the high / low in {unitOf('temp', units)}. HRRR reaches about 48 h, so its
+        later days stay blank.
       </p>
       {om ? <Status at={om.at} now={now} /> : null}
     </div>

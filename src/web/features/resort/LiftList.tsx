@@ -6,21 +6,21 @@ import type { Gate, LiftStatus, ResortSnapshot } from '../../../shared/types.ts'
 import { Section } from '../../ui/Section.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
 import { Tile } from './Amount.tsx';
-import { asOf, liftWord, newestUpdate, sharedState, updatedToday } from './lift-view.ts';
+import { asOf, type LiftClock, liftWord, newestUpdate, sharedState, updatedToday } from './lift-view.ts';
 import { groupByArea, ofTotal, span12 } from './resort-model.ts';
 
 interface Props {
   r: ResortSnapshot | null;
   today: string; // Denver date
   stale: boolean;
-  /** In season and inside C.8 lift hours: a closed lift or gate is the red plate. */
-  running: boolean;
+  /** 'day' (in season, inside the lift day): a closed lift or gate is the red plate; 'off': every plate is quiet. */
+  clock: LiftClock;
 }
 
-type RowProps = { stale: boolean; running: boolean };
+type RowProps = { stale: boolean; clock: LiftClock };
 
-function LiftRow({ l, today, stale, running }: RowProps & { l: LiftStatus; today: string }) {
-  const s = liftWord(l.state, running);
+function LiftRow({ l, today, stale, clock }: RowProps & { l: LiftStatus; today: string }) {
+  const s = liftWord(l.state, clock);
   const fresh = updatedToday(l.updatedAt, today);
   const raw = fresh && l.raw && l.raw.toLowerCase() !== l.state ? `resort says “${l.raw}”` : '';
   const meta = [span12(l.opensAt, l.closesAt), raw, fresh ? (l.note ?? '') : ''].filter(Boolean).join(' · ');
@@ -33,11 +33,11 @@ function LiftRow({ l, today, stale, running }: RowProps & { l: LiftStatus; today
   );
 }
 
-function GateRows({ gates, stale, running }: RowProps & { gates: readonly Gate[] }) {
+function GateRows({ gates, stale, clock }: RowProps & { gates: readonly Gate[] }) {
   return (
     <ul class="rs-rows rs-grid">
       {gates.map((g) => {
-        const s = liftWord(g.state, running);
+        const s = liftWord(g.state, clock);
         return (
           <li key={g.name}>
             <span class="rs-strong">{g.name}</span>
@@ -51,10 +51,10 @@ function GateRows({ gates, stale, running }: RowProps & { gates: readonly Gate[]
 }
 
 /** Gates in one card; when they all share a state, one summary row and the per-gate list folded away. */
-export function GateList({ gates, stale, running }: RowProps & { gates: readonly Gate[] }) {
+export function GateList({ gates, stale, clock }: RowProps & { gates: readonly Gate[] }) {
   if (gates.length === 0) return null;
   const one = sharedState(gates);
-  const s = one ? liftWord(one, running) : null;
+  const s = one ? liftWord(one, clock) : null;
   return (
     <>
       <h3 class="rs-h3">Gates</h3>
@@ -69,18 +69,18 @@ export function GateList({ gates, stale, running }: RowProps & { gates: readonly
             </ul>
             <details class="rs-details">
               <summary class="rs-label">Each gate</summary>
-              <GateRows gates={gates} stale={stale} running={running} />
+              <GateRows gates={gates} stale={stale} clock={clock} />
             </details>
           </>
         ) : (
-          <GateRows gates={gates} stale={stale} running={running} />
+          <GateRows gates={gates} stale={stale} clock={clock} />
         )}
       </div>
     </>
   );
 }
 
-export function LiftList({ r, today, stale, running }: Props) {
+export function LiftList({ r, today, stale, clock }: Props) {
   const lifts = r?.lifts;
   const trails = r?.trails;
   const list = lifts?.list ?? [];
@@ -110,12 +110,12 @@ export function LiftList({ r, today, stale, running }: Props) {
           {groups.length > 1 || g.area !== 'Lifts' ? <h4 class="rs-label rs-dim rs-area">{g.area}</h4> : null}
           <ul class="rs-rows rs-grid">
             {g.lifts.map((l) => (
-              <LiftRow key={l.id} l={l} today={today} stale={stale} running={running} />
+              <LiftRow key={l.id} l={l} today={today} stale={stale} clock={clock} />
             ))}
           </ul>
         </div>
       ))}
-      <GateList gates={r?.gates ?? []} stale={stale} running={running} />
+      <GateList gates={r?.gates ?? []} stale={stale} clock={clock} />
     </Section>
   );
 }

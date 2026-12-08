@@ -60,6 +60,17 @@ export function reportIsToday(reportAt: When | null | undefined, now: number, lo
 }
 
 /**
+ * A report that is not this morning's: the stored flag says so, or its stamp, rechecked against the clock, is from
+ * before today (a row stored before midnight). Its overnight figure is yesterday's, not last night's.
+ */
+export function oldReport(
+  s: { reportIsToday?: boolean; reportAt?: string | null } | null | undefined,
+  now: number,
+): boolean {
+  return s?.reportIsToday === false || (!!s?.reportAt && !reportIsToday(s.reportAt, now));
+}
+
+/**
  * A pre-season resort's opening as the pages word it: 'projected open Nov 27' ('Fri, Nov 27' with `short`),
  * 'projected to open today', 'opening date TBA' without a date. Once the projected day has passed and the resort
  * is still pre-season it is 'not open yet (was projected Nov 20)': a date in the past is not a projection (Alta

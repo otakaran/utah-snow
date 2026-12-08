@@ -2,9 +2,10 @@
 // fails on any console error (fixtures.ts). wall-at.ts installs the page clock (not fixed) so rotation can be
 // fast-forwarded, and pins every /api Date header to the same instant. Cell contents: wall-cells.spec.ts.
 import type { Page } from '@playwright/test';
+import { RESORT_IDS } from '../config/resorts.ts';
 import { expect, test } from './fixtures.ts';
 import { camsOf, DAY, NIGHT, patchCams, wallAt } from './wall-at.ts';
-import { richOpenMeteo, richSnapshot } from './wall-data.ts';
+import { OM_BODY, stormSnapshot } from './weather-fixture.ts';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
@@ -84,18 +85,18 @@ test('weather page every wx pages: the cams stay mounted, then come back on the 
 test('with a week of NWS and hourly models: storm day in the strip, storm headline and hourly lanes', async ({
   page,
 }) => {
-  await wallAt(page, DAY, { snapshot: richSnapshot });
+  await wallAt(page, DAY, { snapshot: (body) => stormSnapshot(body, RESORT_IDS) });
   await page.route('https://api.open-meteo.com/**', (route) =>
-    route.fulfill({ contentType: 'application/json', body: richOpenMeteo() }),
+    route.fulfill({ contentType: 'application/json', body: OM_BODY }),
   );
   await page.goto('/#/wall?rotate=20&wx=1&hls=0');
   const storm = page.locator('[data-testid="wall-week-col"] [data-storm="true"]');
   await expect(storm).toHaveCount(6);
   await expect(storm.first()).toHaveAttribute('data-date', '2027-01-07');
-  await expect(page.getByTestId('wall-week-col').first()).toContainText('14–23″'); // Alta's week, base–summit
+  await expect(page.getByTestId('wall-week-col').first()).toContainText('17–27″'); // Alta's week, base–summit
 
   await page.clock.fastForward(20_000);
-  await expect(page.getByTestId('wall-wx-storm')).toHaveText('Thu 8–14″ · Alta');
+  await expect(page.getByTestId('wall-wx-storm')).toHaveText('Thu 9.1–14″ · Alta');
   await expect(page.locator('[data-testid="wall-wx-week"] tbody tr')).toHaveCount(6);
   await expect(page.getByTestId('wall-hourly')).toHaveAttribute('data-mode', 'models');
   await expect(page.locator('.wall-hr-svg')).toHaveCount(6);
@@ -152,4 +153,50 @@ test('a new X-Build on /api/snapshot reloads the wall exactly once', async ({ pa
   await expect(page.getByTestId('wall-tile')).toHaveCount(9);
   await page.waitForTimeout(1500);
   expect(loads).toBe(2);
+});
+
+// Review cams#10: two-line reasons were cut through the glyphs (45 px for two lines) or clipped to nothing before the
+// trip; the countdown repeated the preview band.
+test('pick reasons are one line each and drop whole; no countdown on a trip day', async ({ page }) => {
+  // Every row fresh at the pinned clock, as on a real trip day (the seed's rows are weeks old by then, and stale
+  // road chips crowd the column).
+  const fresh = (body: { forecast: Record<string, { data: unknown }> }) => {
+    const ok = new Date(Date.parse(DAY) - 5 * 60_000).toISOString();
+    const walk = (o: unknown): void => {
+      if (!o || typeof o !== 'object') return;
+      const m = o as Record<string, unknown>;
+      if ('okAt' in m && 'staleAfterMin' in m) Object.assign(m, { okAt: ok, fetchedAt: ok });
+      for (const v of Object.values(m)) walk(v);
+    };
+    walk(body);
+  };
+  await wallAt(page, DAY, { snapshot: fresh });
+  await page.goto('/#/wall?wx=0');
+  const why = page.getByTestId('wall-why');
+  await expect(why.locator('li').first()).toBeAttached();
+  // What the reader sees: the list as clipped by the pick block (overflow hidden), each reason whole or not at all.
+  const cut = await why.evaluate((ul) => {
+    const clip = (ul.closest('.wall-pick') as Element).getBoundingClientRect();
+    const box = ul.getBoundingClientRect();
+    const bottom = Math.min(box.bottom, clip.bottom);
+    const right = Math.min(box.right, clip.right);
+    const lis = [...ul.querySelectorAll('li')].filter((li) => {
+      const r = li.getBoundingClientRect();
+      return r.left < right - 1 && r.top < bottom - 1 && r.height > 0;
+    });
+    const cut = lis.filter(
+      (li) => li.getBoundingClientRect().bottom > bottom + 0.5 || li.scrollWidth > li.clientWidth + 1,
+    );
+    return { shown: lis.length, partial: cut.length };
+  });
+  expect(cut.shown).toBeGreaterThanOrEqual(1);
+  expect(cut.partial).toBe(0);
+  await expect(page.locator('.wall-side [data-testid="countdown"]')).toHaveCount(0); // a trip day: no countdown
+});
+
+test('no countdown beside the preview band before the trip', async ({ page }) => {
+  await wallAt(page, '2026-12-20T19:00:00Z'); // a week before the trip: the crew pick is the preview
+  await page.goto('/#/wall?wx=0');
+  await expect(page.getByTestId('pick-compact')).toContainText('Preview');
+  await expect(page.locator('.wall-side [data-testid="countdown"]')).toHaveCount(0);
 });

@@ -1,8 +1,10 @@
-// The wall sidebar (spec §8.4): clock and date (and before the trip the countdown), the crew pick with its top 2
-// reasons, road chips, avalanche badges and the freshness footer (the set, its "set 2/6 · page 3/5" counter, or
-// "set 2/6 · weather" during the weather page, and a Paused marker); the 7-day week strip runs under the cam grid
-// (WeekStrip). It stays beside the weather page too. Night: clock, roads and footer only.
+// The wall sidebar (spec §8.4): clock and date (the countdown only when no preview band already names the start),
+// the crew pick (today's until midnight) with its top 2 one-line reasons, road chips, avalanche badges and the
+// freshness footer (the set, its "set 2/6 · page 3/5" counter, or "set 2/6 · weather" during the weather page, and
+// a Paused marker); the 7-day week strip runs under the cam grid (WeekStrip). It stays beside the weather page too.
+// Night: clock, roads and footer only.
 // Sizes: countdown < clock (--fs-clock) <= pick name (--fs-pick-name); everything inside --wall-safe (wall.css).
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { WALL_SET_DEFS, WALL_SETS, type WallSet } from '../../../../config/wall.ts';
 import { freshLabel } from '../../../shared/freshness.ts';
 import { isoToMs, localDate } from '../../../shared/time.ts';
@@ -13,7 +15,7 @@ import { clock, shortDate } from '../../lib/format.ts';
 import { Countdown } from '../../ui/Countdown.tsx';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
 import { AvalanchePanel, RoadsPanel } from '../conditions/index.ts';
-import { crewPick, PickCompact } from '../pick-card/index.ts';
+import { flagPick, PickCompact, wallReason } from '../pick-card/index.ts';
 
 interface Props {
   now: number;
@@ -24,16 +26,37 @@ interface Props {
   page: readonly [number, number] | 'weather' | null;
 }
 
-/** PickCompact (crew, no ridge) plus the pick's top 2 reasons, which replace the card's single line (wall.css). */
+/**
+ * Hides each reason that does not fit whole: wider than its one line, or below the pick block's clip. A reason is
+ * shown complete or not at all, never cut mid-word (review 2026-12-08: "resort report 6:10 A…").
+ */
+function dropCut(ul: HTMLUListElement): void {
+  const clip = ul.closest('.wall-pick')?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
+  const items = [...ul.querySelectorAll('li')];
+  for (const li of items) li.hidden = false;
+  const bottom = Math.min(ul.getBoundingClientRect().bottom, clip);
+  for (const li of items)
+    li.hidden = li.scrollWidth > li.clientWidth + 1 || li.getBoundingClientRect().bottom > bottom + 0.5;
+}
+
+/** PickCompact (crew, no ridge) plus the pick's top 2 reasons in their short wall form, one line each (wall.css). */
 function WallPick() {
-  const r = crewPick.value;
+  const r = flagPick.value;
   const top = r && r.mode !== 'post' ? r.ranked.find((x) => x.resort === r.pick) : undefined;
-  const reasons = top?.reasons.slice(0, 2) ?? [];
+  const reasons = (top?.reasons.slice(0, 2) ?? []).map(wallReason);
+  const ref = useRef<HTMLUListElement>(null);
+  const key = reasons.join('|');
+  useLayoutEffect(() => {
+    const ul = ref.current;
+    if (!ul) return;
+    dropCut(ul);
+    void document.fonts?.ready.then(() => ref.current && dropCut(ref.current));
+  }, [key]);
   return (
     <div class="wall-pick">
-      <PickCompact ridge={false} />
+      <PickCompact result={flagPick.value} ridge={false} />
       {reasons.length > 0 ? (
-        <ul class="wall-why" data-testid="wall-why">
+        <ul class="wall-why" data-testid="wall-why" ref={ref}>
           {reasons.map((why) => (
             <li key={why}>{why}</li>
           ))}
@@ -74,7 +97,7 @@ export function WallSidebar({ now, night, set, paused, page }: Props) {
         <span class="wall-time num">{clock(now)}</span>
         <span class="wall-date">{shortDate(now)}</span>
       </p>
-      {night ? null : <Countdown today={localDate(now)} />}
+      {night || flagPick.value?.mode === 'preview' ? null : <Countdown today={localDate(now)} />}
       {night ? null : <WallPick />}
       <RoadsPanel variant="wall" units={units.value} testId="wall-roads" />
       {night ? null : <AvalanchePanel variant="wall" testId="wall-avalanche" />}

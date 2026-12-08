@@ -65,11 +65,11 @@ describe('parkingCal (Appendix C.7)', () => {
       priceUsd: 25,
       book: 'https://reserve.altaparking.com/',
       cancelBy: '08:00',
-      summary: 'Reservation required 08:00–13:00 · $25',
+      summary: 'Reservation required 8:00 AM–1:00 PM · $25', // clock times print in 12 h form
     });
     expect(parkingCal('alta', '2027-01-12')).toMatchObject({ window: null, priceUsd: null });
     expect(parkingCal('solitude', '2027-01-08').summary).toBe(
-      'Reservation required before 11:00 · $35 (1–3 in car) / free (4+)',
+      'Reservation required before 11:00 AM · $35 (1–3 in car) / free (4+)',
     );
     expect(parkingCal('deer-valley', '2027-01-12')).toMatchObject({
       book: 'https://account.ikonpass.com/en/login',
@@ -79,20 +79,22 @@ describe('parkingCal (Appendix C.7)', () => {
 
   it('Alta: an Early Morning reservation before 08:00 every day from Dec 11 (parking#02)', () => {
     const weekday = parkingCal('alta', '2027-01-12');
-    expect(weekday.summary).toBe('No reservation after 08:00 · free');
+    expect(weekday.summary).toBe('No reservation after 8:00 AM · free');
     expect(weekday.notes.join(' ')).toContain(
-      'Before 08:00: Early Morning reservation $15 (06:00–08:00; cancel by 06:00)',
+      'Before 8:00 AM: Early Morning reservation $15 (6:00 AM–8:00 AM; cancel by 6:00 AM)',
     );
     expect(parkingCal('alta', '2027-01-09').notes.join(' ')).toContain('Early Morning reservation $25');
     expect(parkingCal('alta', '2026-12-08').notes.join(' ')).not.toMatch(/Early/);
     expect(parkingCal('alta', '2026-12-08').summary).toBe('No reservation needed · free');
+    expect(parkingCal('alta', '2026-12-08').notes.join(' ')).not.toMatch(/Fines/); // live check 2026-12-08
+    expect(parkingCal('alta', '2027-01-09').notes.join(' ')).toMatch(/Fines: no-res/);
   });
 
   it('Snowbird: Wasatch Parking from $30, cancel by 07:00, carpool spots (parking#03)', () => {
     const p = parkingCal('snowbird', '2027-01-12');
     expect(p.book).toBe('https://snowbird.wasatchparking.com/');
     expect(p.notes.join(' ')).not.toMatch(/ParkWhiz/);
-    expect(p.notes.join(' ')).toContain('from $30, varies by date and lot; cancel by 07:00');
+    expect(p.notes.join(' ')).toContain('from $30, varies by date and lot; cancel by 7:00 AM');
     expect(p.notes.join(' ')).toMatch(/3\+ in the car: carpool-only/);
   });
 
@@ -118,7 +120,7 @@ describe('parkingCal (Appendix C.7)', () => {
     const jan = parkingCal('deer-valley', '2027-01-12').notes.join(' ');
     expect(jan).toMatch(/Without a reservation: 1st grace/);
     expect(jan).not.toMatch(/No-shows: 1st grace/);
-    expect(jan).toContain('Late cancel or no-show: penalty (cancel by 11:00)');
+    expect(jan).toContain('Late cancel or no-show: penalty (cancel by 11:00 AM)');
   });
 
   it('nextRelease: the next weekly drop only, in Denver time (parking#04)', () => {

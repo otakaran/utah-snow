@@ -7,6 +7,7 @@ import { BASES, type BaseId, CUSTOM_BOUNDS, DEFAULT_BASE } from '../../../config
 import { STRATEGY } from '../../../config/strategy.ts';
 import { wasatchPoint } from '../../shared/geo.ts';
 import { isObj } from '../../shared/json.ts';
+import { addDays } from '../../shared/time.ts';
 import type { Units } from '../../shared/units.ts';
 import { WALL_DEFAULTS, type WallParams, wallParams } from '../router.ts';
 
@@ -21,10 +22,8 @@ export interface CustomBase {
   label: string;
 }
 export type Base = { preset: BaseId } | { custom: CustomBase };
-export interface CrewToday {
-  date: string; // Denver 'YYYY-MM-DD'; any other day means "all active people"
-  ids: string[];
-}
+/** Who is going, per Denver date 'YYYY-MM-DD' (today and tomorrow only); a date without a choice = everyone. */
+export type CrewByDate = Record<string, string[]>;
 /** The active base as a point: a preset id or 'custom'. */
 export interface BaseInfo extends CustomBase {
   id: BaseId | 'custom';
@@ -100,9 +99,22 @@ function decodeBase(raw: unknown): Base | undefined {
   return ok ? { custom: ok } : undefined;
 }
 
-function decodeCrew(raw: unknown): CrewToday | undefined {
-  if (!isObj(raw) || typeof raw.date !== 'string' || !Array.isArray(raw.ids)) return undefined;
-  return { date: raw.date, ids: raw.ids.filter((id): id is string => typeof id === 'string') };
+const ids = (v: unknown): string[] | null =>
+  Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string') : null;
+
+/** `{[date]: ids}`; the single `{date, ids}` value stored before 2026-12-08 reads as that date's choice. */
+export function decodeCrew(raw: unknown): CrewByDate | undefined {
+  if (!isObj(raw)) return undefined;
+  if (typeof raw.date === 'string') {
+    const old = ids(raw.ids);
+    return old ? { [raw.date]: old } : undefined;
+  }
+  const out: CrewByDate = {};
+  for (const [date, v] of Object.entries(raw)) {
+    const list = ids(v);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && list) out[date] = list;
+  }
+  return out;
 }
 
 export const [units, setUnits] = persisted<Units>('units', oneOf(['imperial', 'metric']), 'imperial');
@@ -113,7 +125,7 @@ export const [me, setMe] = persisted<string | null>('me', (raw) => (typeof raw =
 /** This device's rider when no tracker person is chosen (a set `me` uses that person's mode instead). */
 export const [ride, setRide] = persisted<Ride>('ride', oneOf(['ski', 'board']), 'ski');
 export const [pickView, setPickView] = persisted<PickView>('pickView', oneOf(['crew', 'me']), 'crew');
-export const [crewToday, setCrewToday] = persisted<CrewToday | null>('crewToday', decodeCrew, null);
+const [crewByDate, setCrewByDate] = persisted<CrewByDate>('crewToday', decodeCrew, {});
 export const [dataSaver, setDataSaver] = persisted<DataSaver>('dataSaver', oneOf(['auto', 'on', 'off']), 'auto');
 /** Wall defaults; #/wall URL params override them (router.ts). */
 export const [wallDefaults, setWallDefaults] = persisted<WallParams>(
@@ -133,9 +145,21 @@ export const [admin, setAdmin] = persisted<boolean>(
 );
 
 /** Crew ids chosen for `today` (Denver date), or null = every active person (no choice made today). */
-export function crewIdsFor(today: string): string[] | null {
-  const c = crewToday.value;
-  return c && c.date === today ? c.ids : null;
+/** Crew ids chosen for `date` (Denver date), or null = every active person (no choice made for that day). */
+export function crewIdsFor(date: string): string[] | null {
+  return crewByDate.value[date] ?? null;
+}
+
+/**
+ * Stores the crew for `date` (a chip tap: today, or tomorrow from the evening card) without touching the other day,
+ * keeping only today and tomorrow (`today` is the Denver date now). Tomorrow's choice is today's after midnight.
+ */
+export function setCrewFor(date: string, list: string[] | null, today: string): void {
+  const keep = new Set([today, addDays(today, 1)]);
+  const next: CrewByDate = {};
+  for (const [d, v] of Object.entries(crewByDate.peek())) if (keep.has(d) && d !== date) next[d] = v;
+  if (list) next[date] = list;
+  setCrewByDate(next);
 }
 
 /** The active base as {id, label, lat, lon}. */

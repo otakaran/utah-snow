@@ -8,16 +8,17 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { RESORTS } from '../../../../config/resorts.ts';
 import { ageMin, badge } from '../../../shared/freshness.ts';
+import { withObs } from '../../../shared/obs-weather.ts';
 import { parkingCal } from '../../../shared/parking.ts';
 import { localDate } from '../../../shared/time.ts';
-import type { Block, ResortId, ResortSnapshot } from '../../../shared/types.ts';
-import { fmt, type Units } from '../../../shared/units.ts';
-import { clockRel } from '../../lib/format.ts';
-import { Countdown } from '../../ui/Countdown.tsx';
+import type { Block, ObsNow, ResortId, ResortSnapshot } from '../../../shared/types.ts';
+import type { Units } from '../../../shared/units.ts';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
-import { resortFreshWord } from '../../ui/status.ts';
-import { type DaysPart, liftsText, preseasonLine, resortStatus, trailsText, windText } from './resort-facts.ts';
+import { isStale, resortFreshWord, resortWord } from '../../ui/status.ts';
+import { liveParkingLine } from '../resort/index.ts';
+import { DaysLeft, PreSeason, Snow } from './CardParts.tsx';
+import { type DaysPart, liftsText, parkingTag, trailsText, windTag, windText } from './resort-facts.ts';
 
 export interface ResortCardProps {
   id: ResortId;
@@ -25,6 +26,10 @@ export interface ResortCardProps {
   now: number;
   units: Units;
   isPick: boolean;
+  /** NWS station readings (snapshot.obs) that fill the summit wind where the resort reports none. */
+  obs: Record<string, ObsNow> | null;
+  /** The pick flag's words: "Today's pick", "Preview pick" (pick-card pickFlag). */
+  flag: string;
   /** Local date the parking rules apply to (the pick's target date). */
   date: string;
   drive: string;
@@ -34,86 +39,31 @@ export interface ResortCardProps {
   compact: boolean;
 }
 
-/** '6 me · 4 crew min', each number first. */
-function DaysLeft({ parts }: { parts: DaysPart[] }) {
-  return (
-    <>
-      {parts.map((x, i) => (
-        <span key={x.label}>
-          {i > 0 ? ' · ' : ''}
-          {x.n === null ? null : <span class="num">{x.n} </span>}
-          {x.label}
-        </span>
-      ))}
-    </>
-  );
-}
-
-function PreSeason({ id, now }: { id: ResortId; now: number }) {
-  const open = RESORTS[id].projectedOpen;
-  const today = localDate(now);
-  return (
-    <div class="rc-pre">
-      {open ? <Countdown today={today} to={open} word="to opening" /> : null}
-      <p>{preseasonLine(id, today)}</p>
-    </div>
-  );
-}
-
-function Snow({ data, units, now }: { data: Partial<ResortSnapshot> | null; units: Units; now: number }) {
-  const s = data?.snow;
-  const old = s?.reportIsToday === false; // yesterday's overnight is not this morning's
-  const big = fmt('snow', old ? null : s?.overnightIn, units);
-  return (
-    <dl class="rc-snow">
-      {old ? (
-        <div class="rc-old">
-          <dt>Last report</dt>
-          <dd>{clockRel(s?.reportAt, now)}</dd>
-        </div>
-      ) : null}
-      <div class="rc-snow-main">
-        <dt>Overnight</dt>
-        <dd class="num rc-big">
-          {big.value}
-          {big.unit ? <span class="rc-unit">{big.unit}</span> : null}
-        </dd>
-      </div>
-      <div>
-        <dt>24 h</dt>
-        <dd class="num">{fmt('snow', s?.new24hIn, units).text}</dd>
-      </div>
-      <div>
-        <dt>Base</dt>
-        <dd class="num">{fmt('snow', s?.baseDepthIn, units).text}</dd>
-      </div>
-    </dl>
-  );
-}
-
 export function ResortCard(p: ResortCardProps) {
   const def = RESORTS[p.id];
   const data: Partial<ResortSnapshot> | null = p.block?.data ?? null;
   const meta = p.block?.meta;
   const b = meta ? badge(meta, p.now) : 'red';
-  const st = resortStatus(data);
+  const st = resortWord(p.block, p.id, p.now);
   const pre = data?.season === 'preseason';
   const park = p.date ? parkingCal(p.id, p.date) : null;
   const [opened, setOpened] = useState(false); // compact: opened once, so the hero stays mounted
+  const today = localDate(p.now);
+  const wx = withObs(p.id, data?.weather, p.obs, p.now); // gaps filled from NWS stations, tagged
   const tags = [
-    park?.required ? 'P · Parking reservation' : null,
-    park?.liftReservation ? 'Ikon lift reservation' : null,
+    parkingTag(park, today, liveParkingLine(p.id, p.block, p.now)),
+    park?.liftReservation ? (park.soldOut ? 'Ikon reservations sold out' : 'Ikon lift reservation') : null,
     def.skiersOnly ? 'Skiers only' : null,
   ].filter((t) => t !== null);
   const top = (
     <>
       {p.isPick ? (
         <span class="rc-flag">
-          <span aria-hidden="true">★</span> Today's pick
+          <span aria-hidden="true">★</span> {p.flag}
         </span>
       ) : null}
       <h3 class="rc-name">{def.name}</h3>
-      <StatusChip tone={st.tone} word={st.word} stale={b === 'red' && st.tone !== 'off'} />
+      <StatusChip tone={st.tone} word={st.word} stale={isStale(b) && st.hedge} />
     </>
   );
   const body = (
@@ -140,8 +90,11 @@ export function ResortCard(p: ResortCardProps) {
           <dd>{p.drive}</dd>
         </div>
         <div>
-          <dt>Summit wind</dt>
-          <dd>{windText(data?.weather, p.units)}</dd>
+          <dt>
+            Summit wind
+            {wx.windFrom ? <span class="rc-src">{windTag(wx)}</span> : null}
+          </dt>
+          <dd>{windText(wx.weather, p.units)}</dd>
         </div>
         <div class="rc-wide">
           <dt>Days left</dt>
@@ -169,7 +122,7 @@ export function ResortCard(p: ResortCardProps) {
   );
   const root = {
     class: `rc${p.isPick ? ' is-pick' : ''}`,
-    'aria-label': p.isPick ? `${def.name}, today's pick` : def.name,
+    'aria-label': p.isPick ? `${def.name}, ${p.flag.toLowerCase()}` : def.name,
     'data-testid': 'resort-card',
     'data-resort': p.id,
   };

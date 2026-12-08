@@ -196,22 +196,16 @@ test.describe('phone width', () => {
     expect(got.front).toBe(true);
   });
 
-  // 2026-11-01: at 393 px "Deer Valley" and "Snowbasin" touched (3 px apart), a 0″ hill was a 6 px sliver with a white
-  // cap smear, and the pick's 4 px one-column underline sat as a pedestal under its 1.5-column peak. The mountains
-  // are SVGs since 2026-11-22: a snow cap is a `.ridge-cap` polygon.
-  test('ridge names keep their distance, dry hills carry no cap and the pick line spans its base', async ({ page }) => {
+  // 2026-11-01: a 0″ hill was a 6 px sliver with a white cap smear, and the pick's 4 px one-column underline sat as a
+  // pedestal under its 1.5-column peak (ridge names: ridge.spec.ts). The mountains are SVGs since 2026-11-22: a snow
+  // cap is a `.ridge-cap` polygon.
+  test('dry hills carry no cap and the pick line spans its base', async ({ page }) => {
     await pinTime(page, AT);
     await page.goto('/');
     await expect(page.getByTestId('pick-ridge')).toBeVisible();
     const got = await page.evaluate(async () => {
       await document.fonts.ready;
       const peaks = [...document.querySelectorAll('[data-testid="pick-ridge"] .ridge-pk')];
-      const text = peaks.map((p) => {
-        const range = document.createRange();
-        range.selectNodeContents(p.querySelector('.ridge-name') as HTMLElement);
-        return range.getBoundingClientRect();
-      });
-      const gaps = text.slice(1).map((t, i) => t.left - (text[i] as DOMRect).right);
       const hills = peaks.map((p) => {
         const mtn = p.querySelector('.ridge-mtn') as HTMLElement;
         const num = (p.querySelector('.ridge-num') as HTMLElement).textContent ?? '';
@@ -226,16 +220,12 @@ test.describe('phone width', () => {
       const base = pick?.querySelector('.ridge-mtn')?.getBoundingClientRect();
       const lineWidth = line && base ? [line.left - base.left, line.right - base.right] : null;
       return {
-        gaps,
         hills,
         lineWidth,
         lineThick: pick ? getComputedStyle(pick.querySelector('.ridge-name') as HTMLElement).borderTopWidth : null,
         nameHeights: peaks.map((p) => (p.querySelector('.ridge-name') as HTMLElement).getBoundingClientRect().height),
       };
     });
-    expect(got.gaps).toHaveLength(5);
-    // 13 px on WebKit; Linux Chromium at 1x rounds glyph advances and lands near 8 px, so the floor sits at 6
-    expect(Math.min(...got.gaps), `gaps ${got.gaps.map((g) => g.toFixed(1)).join(' ')}`).toBeGreaterThanOrEqual(6);
     for (const hill of got.hills) expect(hill.capped).toBe(!hill.dry);
     // 2026-11-22: a dry hill is a hill (26 px of the 72 px ridge), not the 6 px sliver six dry resorts used to draw
     expect(Math.min(...got.hills.map((h) => h.height))).toBeGreaterThanOrEqual(20);

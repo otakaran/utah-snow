@@ -27,9 +27,9 @@ test('red MtnPowder rows are fetched by the browser and shown via browser', asyn
   await page.goto('/');
   await page.locator('.brief-sources summary').click();
   const row = (id: string) => page.locator('.brief-sources .src-row', { hasText: id });
-  await expect(row('resort:solitude')).toContainText('via browser');
-  await expect(row('resort:solitude')).toContainText('OK');
-  await expect(row('resort:deer-valley')).toContainText('via browser');
-  await expect(row('resort:deer-valley')).toContainText('Off-season');
+  await expect(row('Solitude report')).toContainText('via browser');
+  await expect(row('Solitude report')).toContainText('OK');
+  await expect(row('Deer Valley report')).toContainText('via browser');
+  await expect(row('Deer Valley report')).toContainText('Off-season');
   expect(asked).toHaveLength(2); // the reload reads the shared cache instead of fetching again
 });

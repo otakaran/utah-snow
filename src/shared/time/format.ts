@@ -19,6 +19,25 @@ export function hm24(clock: string): string | null {
   return `${pad((raw % 12) + (m[3]?.toLowerCase() === 'p' ? 12 : 0))}:${m[2]}`;
 }
 
+/** Local 'HH:MM' -> '4:30 PM', the one 12 h form of every clock time the UI prints; anything else passes through. */
+export function hm12(hm: string | null | undefined): string {
+  const m = /^(\d{1,2}):(\d{2})(?!\d)/.exec(hm ?? '');
+  if (!m) return hm ?? '';
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** A local 'HH:MM' moved by `min` minutes, clamped to the day ('09:00' + 45 -> '09:45'; never past '23:59'). */
+export function hmPlus(hm: string, min: number): string {
+  const m = /^(\d{2}):(\d{2})$/.exec(hm);
+  if (!m) return hm;
+  const t = Math.min(23 * 60 + 59, Math.max(0, Number(m[1]) * 60 + Number(m[2]) + min));
+  return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
+}
+
+/** Every 24 h 'HH:MM' in a sentence as 12 h ('Lot opens 07:00' -> 'Lot opens 7:00 AM'): copy built from config. */
+export const times12 = (text: string): string => text.replace(/\b(?:[01]\d|2[0-3]):[0-5]\d\b/g, (hm) => hm12(hm));
+
 /** Month number 1-12 for 'Jan' / 'JAN' / 'january' (3-letter or full English name, any case); 0 otherwise. */
 export function monthNum(name: string): number {
   const n = name.trim().toLowerCase();
