@@ -103,7 +103,7 @@ describe('parseMtnPowder', () => {
     expect(season).toBe('open'); // a lift is scheduled now
     expect(snow).toMatchObject({ overnightIn: 8, new24hIn: 9, new48hIn: 14, new7dIn: null, seasonTotalIn: 131 });
     expect(snow).toMatchObject({ reportAt: '2026-12-28T05:24:00-07:00', reportIsToday: true, area: 'mid' });
-    expect(lifts).toMatchObject({ open: 0, scheduled: 1, total: 9 });
+    expect(lifts).toMatchObject({ open: 0, scheduled: 1, total: 2 }); // the rows, not TotalLifts '9'
     expect(lifts.list.map((l) => [l.id, l.state, l.opensAt])).toEqual([
       ['536', 'scheduled', null],
       ['542', 'closed', null],
@@ -142,15 +142,16 @@ describe('parseMtnPowder', () => {
     const noList = feed({ MountainAreas: [] }, { TotalOpenLifts: '3' });
     const r = parseMtnPowder(noList, 'solitude', NOW, { seasonOpenedAt: 'yesterday' });
     expect(r.ok && r.data).toMatchObject({ season: 'open', seasonOpenedAt: '2026-12-28T06:30:00-07:00' });
-    expect(r.ok && r.data.lifts.open).toBe(3);
+    expect(r.ok && [r.data.lifts.open, r.data.lifts.total]).toEqual([3, 9]); // no rows: the headline numbers
   });
 
-  it('with a lift list the rows decide: TotalOpenLifts counts Scheduled lifts and holds (Solitude, Dec 2026)', () => {
+  it('with a lift list the rows decide: TotalOpenLifts counts Scheduled lifts, TotalLifts misses rows (Solitude)', () => {
     const rows = (status: string, n: number) =>
       Array.from({ length: n }, (_, i) => ({ Id: i + 1, Name: `Lift ${i + 1}`, Status: status }));
     const night = feed({ MountainAreas: [{ Name: 'A', Lifts: rows('Scheduled', 6) }] }, { TotalOpenLifts: 5 });
     const r = parseMtnPowder(night, 'solitude', NOW, null);
     expect(r.ok && [r.data.lifts.open, r.data.lifts.scheduled, r.data.season]).toEqual([0, 6, 'preseason']);
+    expect(r.ok && r.data.lifts.total).toBe(6); // TotalLifts '9': Solitude read 0/9 over a list of 10
     const held = feed({ MountainAreas: [{ Name: 'A', Lifts: rows('Wind Hold', 3) }] }, { TotalOpenLifts: 3 });
     const h = parseMtnPowder(held, 'solitude', NOW, OPENED);
     expect(h.ok && [h.data.lifts.open, h.data.lifts.hold]).toEqual([0, 3]);

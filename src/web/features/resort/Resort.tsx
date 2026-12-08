@@ -13,7 +13,7 @@ import { skiDays } from '../../data/tracker.ts';
 import { JumpBar, type JumpItem } from '../../ui/JumpBar.tsx';
 import { isStale } from '../../ui/status.ts';
 import { AvalanchePanel, RoadsPanel } from '../conditions/index.ts';
-import { crewIds, drive, flagPick, me } from '../pick-card/index.ts';
+import { crewIds, drive, flagPick, flagWords, me } from '../pick-card/index.ts';
 import { LiftList } from './LiftList.tsx';
 import { liftClock } from './lift-view.ts';
 import { ParkingInfo } from './ParkingInfo.tsx';
@@ -43,7 +43,7 @@ function ResortJump({ id, pick }: { id: ResortId; pick: ResortId | null }) {
       href: `#/resort/${r}`,
       current: r === id,
       accent: r === id,
-      star: r === pick,
+      star: r === pick ? flagWords.value : undefined,
       rule: i === RESORT_IDS.length - 1,
     }),
   );

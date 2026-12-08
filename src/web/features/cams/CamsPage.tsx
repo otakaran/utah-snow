@@ -13,7 +13,7 @@ import { JumpBar, type JumpItem } from '../../ui/JumpBar.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
 import { roadView, showTraction } from '../conditions/index.ts';
-import { flagPick, pickFlag } from '../pick-card/index.ts';
+import { flagWords } from '../pick-card/index.ts';
 import { CamGallery, resortGallery } from './CamGallery.tsx';
 import { visibleCams } from './cam-view.ts';
 import { InchPlate } from './InchPlate.tsx';
@@ -31,7 +31,12 @@ function roadList(c: Corridor): CamDef[] {
 function jumpItems(pick: ResortId | null): JumpItem[] {
   const order = pick ? [pick, ...RESORT_IDS.filter((id) => id !== pick)] : RESORT_IDS;
   return [
-    ...order.map((id) => ({ id: `cams-${id}`, label: RESORTS[id].name, accent: id === pick, star: id === pick })),
+    ...order.map((id) => ({
+      id: `cams-${id}`,
+      label: RESORTS[id].name,
+      accent: id === pick,
+      star: id === pick ? flagWords.value : undefined,
+    })),
     { id: `cams-road-${CORRIDOR_IDS[0]}`, label: 'Roads' },
   ];
 }
@@ -63,7 +68,7 @@ export function CamsPage({ pick = null }: Props) {
             class={isPick ? 'cams-sec cams-sec-pick' : 'cams-sec'}
             sub={
               <>
-                {isPick ? `${pickFlag(flagPick.value?.mode)} · ` : ''}
+                {isPick ? `${flagWords.value} · ` : ''}
                 {n} cams{off > 0 ? ` · ${off} more not streaming` : ''} ·{' '}
                 <a class="cams-sub-link" href={`#/resort/${id}`}>
                   Resort page

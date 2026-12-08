@@ -6,6 +6,7 @@ import { formatLocalDate } from '../../../shared/time.ts';
 import type { ResortId } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
 import { barFractions, range, type WeekRow } from '../conditions/index.ts';
+import { flagWords } from '../pick-card/index.ts';
 import { dayInitial } from './weather-view.ts';
 
 interface Props {
@@ -21,7 +22,7 @@ function label(r: WeekRow, pick: boolean, units: Units): string {
   const days = r.days.map(
     (d) => `${formatLocalDate(d.date, 'weekday')} ${range('snow', [d.baseIn, d.summitIn], units)}`,
   );
-  return `${pick ? "Today's pick: " : ''}${r.name}, week ${r.total.text}: ${days.join(', ')}`;
+  return `${pick ? `${flagWords.value}: ` : ''}${r.name}, week ${r.total.text}: ${days.join(', ')}`;
 }
 
 export function WeekStrip({ rows, storm, pick, units }: Props) {

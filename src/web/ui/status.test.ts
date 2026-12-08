@@ -111,8 +111,9 @@ describe('resortWord: one clock-aware word for the briefing card and the resort 
 
   it('a normal day: lifts flip open at 09:07', () => {
     const list = [row('scheduled', '09:00', '16:00')];
+    const opened = [row('open', '09:00', '16:00')];
     const flip = (hm: string): Shape =>
-      hm < '09:07' ? { season: 'open', scheduled: 6, list } : { season: 'open', open: 6, list };
+      hm < '09:07' ? { season: 'open', scheduled: 6, list } : { season: 'open', open: 6, list: opened };
     expect(words('brighton', flip).slice(2)).toEqual([
       '08:59 Opens 9:00 AM/off',
       '09:05 Holds/warn?',
@@ -120,7 +121,35 @@ describe('resortWord: one clock-aware word for the briefing card and the resort 
       '09:50 Open/ok?',
       '12:00 Open/ok?',
     ]);
-    expect(words('snowbird', { season: 'open', open: 3, hold: 2, list }, ['12:00'])).toEqual(['12:00 Holds/warn?']);
+    const mixed = [row('open', '09:00', '16:00'), row('hold', '09:00', '16:00')];
+    expect(words('snowbird', { season: 'open', open: 1, hold: 1, list: mixed }, ['12:00'])).toEqual([
+      '12:00 Holds/warn?',
+    ]);
+  });
+
+  // Live 2026-12-08: Brighton's feed zeroed its counts while resortStatus read Closed, over six Scheduled lifts, and
+  // the word read red Closed today from 09:45. Red comes from the lifts' own statuses, never from a count.
+  it('reads the lift list, not the counts: red only when every listed lift is closed', () => {
+    const [c, s, o] = [
+      row('closed', '09:00', '16:00'),
+      row('scheduled', '09:00', '16:00'),
+      row('open', '09:00', '16:00'),
+    ];
+    const cases: [string, Shape, string[]][] = [
+      ['all closed', { season: 'open', list: [c, c] }, ['Holds/warn?', 'Closed today/bad?', 'Closed today/bad?']],
+      ['all scheduled', { season: 'open', list: [s, s] }, ['Holds/warn?', 'Holds/warn?', 'Holds/warn?']],
+      ['a mix', { season: 'open', list: [c, s, c] }, ['Holds/warn?', 'Holds/warn?', 'Holds/warn?']],
+      ['one open', { season: 'open', open: 1, list: [c, o, s] }, ['Open/ok?', 'Open/ok?', 'Open/ok?']],
+      ['counts, no list', { season: 'open', open: 2 }, ['Open/ok?', 'Open/ok?', 'Open/ok?']],
+      ['zero counts, no list', { season: 'closed-for-day' }, ['Holds/warn?', 'Holds/warn?', 'Holds/warn?']],
+      ['list, zero counts', { season: 'open', list: [c, s, s] }, ['Holds/warn?', 'Holds/warn?', 'Holds/warn?']],
+      ['stale open count', { season: 'open', open: 5, list: [s, c] }, ['Holds/warn?', 'Holds/warn?', 'Holds/warn?']],
+      ['list open, zero count', { season: 'open', list: [o, c] }, ['Open/ok?', 'Open/ok?', 'Open/ok?']],
+    ];
+    for (const [name, shape, want] of cases) {
+      const got = words('brighton', shape, ['09:05', '09:50', '12:00']).map((x) => x.slice(6));
+      expect(got, name).toEqual(want);
+    }
   });
 
   it('after last chair every row habit reads Closed for the day; Brighton night riding reads Open', () => {

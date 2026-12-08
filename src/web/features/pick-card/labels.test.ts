@@ -5,6 +5,7 @@ import { crewIdsFor, setCrewFor } from '../../data/settings.ts';
 import {
   altReason,
   chipDate,
+  crewHeading,
   crewNames,
   memberCosts,
   modeLabel,
@@ -43,6 +44,12 @@ describe('mode-aware labels', () => {
     expect(wallReason('No Solitude parking reservation → UTA 972 (free with Ikon) (−1.5)')).toBe(
       'No Solitude parking reservation → UTA 972',
     );
+  });
+
+  it("heads the crew chips with the shown day: a Dec 27 preview is never 'Going today'", () => {
+    expect(crewHeading({ mode: 'preview', date: '2026-12-27' })).toBe('Crew for the Dec 27 preview');
+    expect(crewHeading({ mode: 'tomorrow', date: '2026-12-27' })).toBe('Going tomorrow');
+    expect(crewHeading({ mode: 'today', date: '2027-01-05' })).toBe('Going today');
   });
 
   it("flags a preview as 'Preview pick', never today's (pick#12)", () => {

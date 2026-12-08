@@ -17,8 +17,8 @@ export interface JumpItem {
   current?: boolean;
   /** Accent ink and edge, e.g. the pick resort. */
   accent?: boolean;
-  /** A ★ before the label: today's pick. */
-  star?: boolean;
+  /** A ★ before the label, read out as these words: the pick flag of the day it names ("Tomorrow's pick"). */
+  star?: string;
   /** A thin rule after it, ending a group. */
   rule?: boolean;
 }
@@ -36,7 +36,7 @@ function Label({ it }: { it: JumpItem }) {
           <span class="jump-star" aria-hidden="true">
             ★
           </span>
-          <span class="sr-only">Today's pick: </span>
+          <span class="sr-only">{it.star}: </span>
         </>
       ) : null}
       {it.label}

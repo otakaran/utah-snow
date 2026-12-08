@@ -81,13 +81,15 @@ export function parseBrighton(raw: unknown, ctx: ParseCtx): Output {
   const loc = feed.currentConditions?.resortLocations?.location?.[0] as FeedLocation;
   const rw = feed.currentConditions?.resortwide ?? {};
   const status = typeof feed.operations?.resortStatus === 'string' ? feed.operations.resortStatus : null;
-  const open = status === 'Open'; // resortwide counts are leftovers otherwise (23 trails "open" in October)
+  const open = status === 'Open'; // resortwide trail counts are leftovers otherwise (23 "open" in October)
   const updated = stamp(feed.updated);
   const list = lifts(feed);
   const states = list.map((l) => l.state);
   const season = seasonState(states, prevOpenedAt(ctx.prev[ROW]), ctx.now);
   const c = comments(feed);
-  const count = (s: string) => (open ? states.filter((x) => x === s).length : 0);
+  // Lift counts are the rows' own: at 09:45 with resortStatus still 'Closed' six lifts read Scheduled (live
+  // 2026-12-08), and zeroed counts said none were coming. Only the resortwide trail numbers are leftovers.
+  const count = (s: string) => states.filter((x) => x === s).length;
   const row: BrightonRow = {
     id: 'brighton',
     ...season,

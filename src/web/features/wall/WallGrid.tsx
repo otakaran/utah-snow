@@ -10,7 +10,7 @@ import { type CamApiState, camStates } from '../../data/cams.ts';
 import { serverNow } from '../../data/snapshot.ts';
 import type { WallParams } from '../../router.ts';
 import { CamTile, liveSource, pictureDown, visibleCams, YouTubePlayer } from '../cams/index.ts';
-import { flagPick } from '../pick-card/index.ts';
+import { flagPick, flagWords } from '../pick-card/index.ts';
 import { nightCams, topUp, ytOrder } from './rotation.ts';
 import { Turn } from './Turn.tsx';
 
@@ -61,7 +61,7 @@ function Featured({ cam, turn, pick }: { cam: CamDef | null; turn: number; pick:
         {pick !== null && cam.resort === pick ? (
           <span class="wall-star">
             <span aria-hidden="true">★ </span>
-            <span class="sr-only">Today's pick: </span>
+            <span class="sr-only">{flagWords.value}: </span>
           </span>
         ) : null}
         {title}
