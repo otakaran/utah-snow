@@ -33,12 +33,23 @@ describe('checkDvSoldOut', () => {
     expect(renderReport([r], 'x').drift).toBe(false);
   });
 
+  const DEC_8 = Date.parse('2026-12-08T12:00:00-07:00');
+
   it('the real page drifts only when its spans differ from the config', async () => {
     serve(`<html><body>${BANNER}<h1>Ikon Pass</h1></body></html>`);
-    expect(renderReport([await checkDvSoldOut()], 'x').drift).toBe(false);
+    expect(renderReport([await checkDvSoldOut(DEC_8)], 'x').drift).toBe(false);
     serve('<html><body><h1>Ikon Pass</h1><p>Reservations are open.</p></body></html>'); // banner gone
-    const gone = await checkDvSoldOut();
+    const gone = await checkDvSoldOut(DEC_8);
     expect(gone.unreachable).toBeUndefined();
     expect(renderReport([gone], 'x').drift).toBe(true);
+  });
+
+  // Without this the weekly check reported drift every Monday from Jan 4 until someone edited the config.
+  it('a banner gone after its dates have passed is not drift', async () => {
+    serve('<html><body><h1>Ikon Pass</h1><p>Reservations are open.</p></body></html>');
+    const after = await checkDvSoldOut(Date.parse('2027-01-04T09:00:00-07:00'));
+    expect(renderReport([after], 'x').drift).toBe(false);
+    const lastDay = await checkDvSoldOut(Date.parse('2026-12-31T09:00:00-07:00'));
+    expect(renderReport([lastDay], 'x').drift).toBe(true);
   });
 });

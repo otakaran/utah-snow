@@ -2,9 +2,10 @@
 // Ikon pass page's site alert reads "... Ikon Pass reservations are sold out for December 29-31, 2026. ...". The
 // spans the banner names must equal the config spans: a new sold-out date, or a banner gone while the config still
 // lists dates, is drift. The page sits behind Imperva, so a blocked runner (an error, or a 200 script-only page
-// without the page's own text) only reports it unreachable.
+// without the page's own text) only reports it unreachable. Spans that have ended are left out on both sides, so the
+// check goes quiet by itself once the dates pass and the resort takes the banner down.
 import { LIFT_RESERVATION } from '../../config/ikon.ts';
-import { monthNum } from '../../src/shared/time.ts';
+import { localDate, monthNum } from '../../src/shared/time.ts';
 import { newSite, type SiteResult } from './diff.ts';
 import { get, pageFailed } from './http.ts';
 
@@ -40,7 +41,11 @@ export function soldOutSpans(html: string): string[] {
 /** The real Ikon pass page names the pass in its text; an Imperva script-only 200 page does not. */
 const REAL_PAGE_RE = /Ikon Pass/i;
 
-export async function checkDvSoldOut(): Promise<SiteResult> {
+/** Spans ('a..b' or one day) that have not ended by `today` (a Denver date). */
+const current = (spans: readonly string[], today: string): string[] =>
+  spans.filter((s) => (s.split('..').pop() ?? s) >= today);
+
+export async function checkDvSoldOut(now: number = Date.now()): Promise<SiteResult> {
   const r = newSite('Deer Valley Ikon sold-out banner', URL);
   const page = await get(URL);
   if (!page.ok) return pageFailed(r, 'the Ikon pass page', page);
@@ -50,6 +55,8 @@ export async function checkDvSoldOut(): Promise<SiteResult> {
     return r;
   }
   if (live.length === 0) r.notes.push('no "sold out for <dates>" banner on the page');
-  r.checks.push({ what: 'sold-out date spans', expected: LIFT_RESERVATION['deer-valley'].soldOut, live });
+  const today = localDate(now);
+  const expected = current(LIFT_RESERVATION['deer-valley'].soldOut, today);
+  r.checks.push({ what: 'sold-out date spans', expected, live: current(live, today) });
   return r;
 }

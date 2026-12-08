@@ -23,7 +23,7 @@ The site is not indexed and sends no referrer. Please do not post the link publi
 2. `pnpm wrangler login` (the otakar.dev zone lives in the same Cloudflare account).
 3. Copy `.dev.vars.example` to `.dev.vars` and fill in values locally. Never commit it.
    - Worker secrets: `IP_HASH_SALT`, `PROBE_KEY` (required); `YT_API_KEY`, `UDOT_API_KEY` (optional).
-   - GitHub Actions secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PROBE_KEY`.
+   - GitHub Actions secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PROBE_KEY`; optional `UDOT_API_KEY` and `YT_API_KEY`, which CI uploads to the Worker after each deploy.
 4. `pnpm dev` for local work, `pnpm check` before every commit. Deploys run from CI on `main`.
 5. Upkeep scripts that hit the live sites: `pnpm drift` (cam pages changed?), `pnpm fixtures` (refresh test
    fixtures) and `pnpm bench` (parser CPU per cron tick).
