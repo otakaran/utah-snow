@@ -4,6 +4,7 @@
 import { RESORTS } from '../../../../config/resorts.ts';
 import type { ResortId, Snapshot } from '../../../shared/types.ts';
 import { fmt, type Units } from '../../../shared/units.ts';
+import { MODEL_RATIO_NOTE } from '../../data/open-meteo/normalize.ts';
 import { type OmData, omFor } from '../../data/open-meteo.ts';
 import { clockRel, isDrySnow } from '../../lib/format.ts';
 import { Section } from '../../ui/Section.tsx';
@@ -60,6 +61,8 @@ export function OutlookPanel({ id, snap, today, now, units, om }: Props) {
   const summit = snap?.forecast[`${id}:summit`];
   const days = snap ? outlookDays(id, base?.data, summit?.data, today, units, omFor(om?.data, id)?.daily) : null;
   const issued = gridRow(summit?.data)?.updateTime ?? gridRow(base?.data)?.updateTime;
+  const cellFt = gridRow(summit?.data)?.gridElevFt;
+  const where = cellFt ? `from the NWS summit grid cell (${fmt('elevation', cellFt, units).text})` : 'at the summit';
   const sub = (
     <>
       <SourceLine source="NWS" fresh={worstMeta([base?.meta, summit?.meta], now)} />
@@ -82,8 +85,9 @@ export function OutlookPanel({ id, snap, today, now, units, om }: Props) {
           </ol>
           <p class="wx-note">
             Snow in {unit}, base ({fmt('elevation', r.base.ft, units).text}) to summit (
-            {fmt('elevation', r.summit.ft, units).text}); Lo–Hi and wind at the summit. Level: the snow level against
-            the base. Models: the Open-Meteo range for the day.<span class="wx-one-note"> Swipe for later days.</span>
+            {fmt('elevation', r.summit.ft, units).text}); Lo–Hi and wind {where}. Level: the snow level against the
+            base. Models: the Open-Meteo range for the day ({MODEL_RATIO_NOTE}).
+            <span class="wx-one-note"> Swipe for later days.</span>
           </p>
         </div>
       )}

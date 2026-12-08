@@ -22,6 +22,7 @@ test('resort page shows the model table with HRRR, NBM, ECMWF and GFS columns', 
   await expect(table.locator('thead th[data-model]')).toHaveText(['HRRR', 'NBM', 'ECMWF', 'GFS']);
   await expect(table.locator('tbody tr')).toHaveCount(3);
   await expect(table.locator('tbody tr').first().locator('th')).toHaveText('Today');
-  await expect(table.locator('tr[data-date="2027-01-06"] td[data-model="ecmwf_ifs"]')).toContainText('2.5″');
+  // ECMWF arrives at Open-Meteo's 7:1 and is shown at 12:1 (2.5 x 12/7).
+  await expect(table.locator('tr[data-date="2027-01-06"] td[data-model="ecmwf_ifs"]')).toContainText('4.3″');
   await expect(table.locator('tr[data-date="2027-01-07"] td[data-model="ncep_hrrr_conus"]')).toContainText('—');
 });
