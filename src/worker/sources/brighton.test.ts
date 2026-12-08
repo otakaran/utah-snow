@@ -66,6 +66,16 @@ describe('brighton parse: live off-season feed (2026-10-12)', () => {
     expect(r.snow).toMatchObject({ seasonTotalIn: 284, baseDepthIn: 67, new24hIn: 0, stormTotalIn: null });
   });
 
+  it('counts the lift rows while resortStatus still reads Closed (live 2026-12-08: 6 Scheduled, 2 Closed)', () => {
+    const feed = JSON.parse(live);
+    const rows = feed.facilities.areas.area.flatMap((a: { lifts?: { lift?: object[] } }) => a.lifts?.lift ?? []);
+    for (const l of rows.slice(0, 6)) Object.assign(l, { status: 'Scheduled', statusIcon: 'scheduled' });
+    const r = run(JSON.stringify(feed), '2026-12-08T16:45:00Z', OPENED);
+    expect(r.resortStatus).toBe('Closed');
+    expect(r.lifts).toMatchObject({ open: 0, hold: 0, scheduled: 6, total: 8 });
+    expect(r.trails).toEqual({ open: 0, total: 76, groomed: 0 }); // the resortwide leftovers stay zeroed
+  });
+
   it('opens the season on the first running lift on or after Nov 1, not before', () => {
     const feed = JSON.parse(live);
     feed.operations.resortStatus = 'Open';

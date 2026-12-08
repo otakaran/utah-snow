@@ -70,14 +70,23 @@ function closedNotice(block: Block<Partial<ResortSnapshot>>, id: ResortId, now: 
   return closureNotice(today, RESORTS[id].name);
 }
 
+/** A row's lift tally: from its own list when it has one (a count can be zeroed or stale), else its counts. */
+function tally(l: Partial<ResortSnapshot['lifts']>): { open: number; hold: number; idle: boolean; listed: boolean } {
+  const list = Array.isArray(l.list) ? l.list : [];
+  if (list.length === 0) return { open: l.open ?? 0, hold: l.hold ?? 0, idle: false, listed: false };
+  const n = (s: LiftState) => list.filter((x) => x.state === s).length;
+  return { open: n('open'), hold: n('hold'), idle: list.some((x) => x.state !== 'closed'), listed: true };
+}
+
 /**
  * The one clock-aware status word of a resort, for the briefing card and the resort head alike (owner decision,
  * 2026-12-07; review fix 2026-12-08). Before first chair every in-season resort reads grey 'Opens 9:15 AM', whatever
  * its feed says overnight (Brighton's rows read Closed all night; Alta's report stamp moves every morning): only a
- * closure banner stamped today (closedNotice) turns it red. In the lift day green needs a lift actually open;
- * nothing turning yet is amber Holds for START_GRACE_MIN after first chair, then red Closed today if every lift reads
- * closed (amber while lifts are scheduled, expected or on hold). After last chair: grey 'Closed for the day'. Only
- * the lift-day words hedge when stale: the phase, not the tone, decides.
+ * closure banner stamped today (closedNotice) turns it red. In the lift day the lifts' own rows decide (their
+ * counts only when a row has no list): green needs a lift open (a row without lifts never reads green); nothing turning yet is amber Holds for
+ * START_GRACE_MIN after first chair, then red Closed today only when every listed lift's own status is closed (a
+ * count never says closed: Brighton zeroed its counts over six Scheduled lifts). After last chair: grey 'Closed for
+ * the day'. Only the lift-day words hedge when stale: the phase, not the tone, decides.
  */
 export function resortWord(block: Block<Partial<ResortSnapshot>> | undefined, id: ResortId, now: number): ResortWord {
   const data = block?.data;
@@ -88,10 +97,9 @@ export function resortWord(block: Block<Partial<ResortSnapshot>> | undefined, id
   if (day.phase === 'after') return word('off', 'Closed for the day');
   if (block && closedNotice(block, id, now)) return word('bad', 'Closed today', true);
   if (day.phase === 'before') return word('off', `Opens ${hm12(day.opens)}`);
-  const l = data.lifts;
-  if (!l) return data.season === 'open' ? word('ok', 'Open', true) : word('warn', 'Holds', true);
+  const l = tally(data.lifts ?? {});
   if (l.open > 0) return l.hold > 0 ? word('warn', 'Holds', true) : word('ok', 'Open', true);
   const starting = localHM(now) < hmPlus(day.opens, START_GRACE_MIN);
-  if (starting || l.hold > 0 || l.scheduled > 0) return word('warn', 'Holds', true);
+  if (starting || !l.listed || l.idle) return word('warn', 'Holds', true);
   return word('bad', 'Closed today', true);
 }
