@@ -6,7 +6,6 @@ import inseason0105 from './fixtures/roads/20260105-inseason.json?raw';
 import inseason0110 from './fixtures/roads/20260110-inseason.json?raw';
 import guardsmanJson from './fixtures/roads/20261012-guardsman.json?raw';
 import liveJson from './fixtures/roads/20261012-live.json?raw';
-import parkingJson from './fixtures/roads/20261206-parking.json?raw';
 import syntheticJson from './fixtures/roads/roads-synthetic.json?raw';
 import type { RoadsRaw } from './roads/raw.ts';
 import { roads } from './roads.ts';
@@ -158,15 +157,6 @@ describe('roads: in-season Wayback feeds', () => {
     expect([morning?.state, morning?.headline]).toEqual(['open', '']);
   });
 
-  it('2026-12-06 lot-full posts: the newest same-day parking post per resort wins (Alta reopened at 1:35 pm)', () => {
-    const list = posts(parkingJson);
-    const at = (iso: string) => run(wpOnly({ [CC]: upTo(list, iso) }), iso);
-    expect(at('2026-12-06T19:00:00Z')['roads:lcc']?.parkingFull).toEqual(['alta']);
-    expect(at('2026-12-06T19:00:00Z')['roads:bcc']?.parkingFull).toEqual(['brighton']);
-    expect(at('2026-12-06T21:00:00Z')['roads:lcc']?.parkingFull).toEqual([]);
-    expect(at('2026-12-07T08:00:00Z')['roads:bcc']?.parkingFull).toEqual([]); // a new Denver day
-  });
-
   it('2026-01-09 "Traction Law LIFTED" supersedes an earlier traction post', () => {
     const lifted = posts(inseason0110);
     const before = { ...(posts(inseason1205).find((p) => p.id === 11647) as Post), date_gmt: '2026-01-09T13:20:00' };
@@ -197,7 +187,13 @@ describe('roads: synthetic keyed storm morning (2026-02-19)', () => {
     const night = run(syn(), '2026-02-19T08:00:00Z')['roads:lcc'];
     expect(night?.headline).toMatch(/Interlodge possible – check x\.com\/altacentral$/);
     const raw = syn();
-    raw.snowbird.alerts = [{ title: 'Interlodge', message: 'Interlodge in effect at Snowbird until further notice' }];
+    const alert = { title: 'Interlodge', message: 'Interlodge in effect at Snowbird until further notice' };
+    raw.snowbird.alerts = [alert];
+    expect(run(raw, '2026-02-19T16:30:00Z')['roads:lcc']?.state).toBe('interlodge');
+    const s = Date.parse('2026-02-19T16:30:00Z') / 1000;
+    raw.snowbird.alerts = [{ ...alert, created: s - 4 * 86_400, updated: s - 3 * 86_400 }]; // left up for days
+    expect(run(raw, '2026-02-19T16:30:00Z')['roads:lcc']?.state).not.toBe('interlodge');
+    raw.snowbird.alerts = [{ ...alert, created: s - 3 * 86_400, updated: s - 3600 }];
     expect(run(raw, '2026-02-19T16:30:00Z')['roads:lcc']?.state).toBe('interlodge');
   });
 

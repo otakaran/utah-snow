@@ -132,6 +132,12 @@ describe('classifyPost: spec sentences (§5.6)', () => {
     expect(facts(html, '2026-12-04T13:45:26', WB).corridors).toEqual([]);
   });
 
+  it('Monte Cristo (SR-39, ogdenvalley 12571) is not on the Snowbasin route', () => {
+    const html =
+      '<p>Monte Cristo Highway (SR-39) is <strong>CLOSED</strong> for the winter as of Monday, Nov. 30 at 11 a.m. The closure extends between milepost 37, just east of Huntsville near Ant Flat Road, and milepost 56 near Woodruff in Rich County.&nbsp;</p>';
+    expect(facts(html, '2026-11-25T23:27:26', OV).corridors).toEqual([]);
+  });
+
   it('rejects malformed posts', () => {
     expect(classifyPost({ id: 1, content: { rendered: 'x' } }, CC)).toBeNull();
     expect(classifyPost('nope', CC)).toBeNull();

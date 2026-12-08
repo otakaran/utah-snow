@@ -60,7 +60,7 @@ export const CORRIDORS = {
   snowbasin: {
     label: 'Snowbasin route',
     wpSite: 'https://ogdenvalley.udot.utah.gov',
-    postRe: /I-?84|WEBER|SR-?167|TRAPPERS|SR-?226|SNOWBASIN|SR-?39|US-?89/,
+    postRe: /I-?84|WEBER|SR-?167|TRAPPERS|SR-?226|SNOWBASIN|US-?89/, // not SR-39 (Monte Cristo, closed all winter)
     roadways: [
       'I-84 Uintah Jct to Jct SR-167 at Mountain Green',
       'SR-167 Trappers Loop I-84 to Huntsville',

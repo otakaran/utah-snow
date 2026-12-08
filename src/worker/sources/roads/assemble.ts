@@ -43,7 +43,8 @@ function baseState(posts: PostFacts[], now: number): { state: RoadState; headlin
   const st = posts.find((p) => !p.advisory && p.state !== null);
   if (st?.state) {
     const age = now - st.ms;
-    if (age < STATE_MS) {
+    // 'Expect delays!' bears state as long as the delay overlay below counts it (RECENT_MS), not STATE_MS.
+    if (age < (st.state === 'delays' ? RECENT_MS : STATE_MS)) {
       const passed = st.state === 'closure-scheduled' && st.closesAt !== null && msOf(st.closesAt) <= now;
       return { state: passed ? 'closed' : st.state, headline: firstLine(st), src: st };
     }

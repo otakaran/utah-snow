@@ -166,7 +166,7 @@ export function parseRoads(raw: RoadsRaw, ctx: ParseCtx): Output {
       ...absent,
       ...traffic.signals,
       ...signs.map((s) => signSignal(s, c)).filter((s): s is Signal => s !== null),
-      ...resortSignals(c, raw, ctx.prev),
+      ...resortSignals(c, raw, ctx.prev, ctx.now),
     ];
     const segments = u.segments
       ? def.roadways.flatMap((r) => {
