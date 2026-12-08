@@ -87,7 +87,7 @@
 
 ## Key decisions
 - One Worker: assets with SPA fallback, `run_worker_first: ["/api/*"]`, custom domain route creates DNS + cert.
-- Redeploys drop old chunks: the client reloads once on chunk-load error; the wall reloads when `X-Build` differs.
+- Redeploys drop old chunks: the client reloads once on chunk-load error; the wall reloads when `X-Build` differs. `public/sw.js` (production only): navigations network-first (4 s), falling back to a cached `/` stored only together with every asset it needs; `/assets` and `/fonts` cache-first for ok non-HTML answers; never `/api/*` or other origins. Playwright blocks service workers except the `offline` project.
 - D1 holds all structured state (last-good per source, tracker, histories, counters); cron writes `cron:last` first. Parking bookings are per car: `personId` `'*'|'*2'|'*3'` (`CAR_SLOTS` in `shared/parking.ts`, `SEATS_PER_CAR`).
 - Scheduling: every tick runs inside the `Scheduler` DO (`scheduler.ts`): a stateless Worker gets 10 ms CPU per invocation on the free plan and a tick needs 20-25 ms, a DO gets 30 s. Triggers: the cron trigger, the DO alarm chain (5 min + 90 s, armed by `scheduled`, `/api/health`, `/api/debug/tick`) and `tick.yml`; the DO runs one tick at a time and skips when `cron:last` < 4 min old.
 - `caches.default` fronts only `/api/snapshot`, `/api/cams`, `/api/stake/*`. No Workers Cache, no R2.
