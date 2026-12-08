@@ -6,6 +6,7 @@ const OFFLINE = /offline\.spec\.ts$/;
 
 export default defineConfig({
   testDir: 'e2e',
+  globalTeardown: './e2e/seed-guard.ts', // fails the run if a real cron tick replaced the seeded rows
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? undefined : 4, // 8 default workers x 4 projects beside vite preview starved this Mac (2026-10-20)

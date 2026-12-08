@@ -46,9 +46,17 @@ describe('nextAlarmAt', () => {
 describe('Scheduler', () => {
   it('GET /api/health leaves the main Scheduler with an alarm on the chain', async () => {
     const ctx = createExecutionContext();
-    await worker.fetch(new Request('https://utah.otakar.dev/api/health'), env, ctx);
+    await worker.fetch(new Request('https://utah.otakar.dev/api/health'), { ...env, DEV: '' }, ctx);
     await waitOnExecutionContext(ctx);
     expect(onChain(await alarmOf())).toBe(true);
+  });
+
+  it('GET /api/health on a local Worker (DEV=1: dev, preview, e2e) arms nothing, so no real tick follows', async () => {
+    await runInDurableObject(main(), (_o, state) => state.storage.deleteAlarm());
+    const ctx = createExecutionContext();
+    await worker.fetch(new Request('http://localhost:4173/api/health'), { ...env, DEV: '1' }, ctx);
+    await waitOnExecutionContext(ctx);
+    expect(await alarmOf()).toBeNull();
   });
 
   it('alarm() re-arms first and skips the tick while cron:last is < 4 min old', async () => {

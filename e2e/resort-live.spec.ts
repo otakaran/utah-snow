@@ -1,7 +1,7 @@
 // Live resort lines on a trip morning (review daystate#00, parking#00): the status word on the briefing card and the
 // resort head agree and follow the clock, and this morning's lot state and staff banner show under the head (and as
 // the card's parking chip). The seed stores '{}' per resort, so /api/snapshot gets one in-season Alta row fetched
-// five minutes before the pinned clock.
+// five minutes before the pinned clock, status 'ok' whatever the local row says (an offseason row greys the chip).
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
@@ -20,7 +20,7 @@ async function altaAt(page: Page, iso: string): Promise<void> {
     }
     const snap = (await res.json()) as { resorts: Record<string, Block> };
     const alta = snap.resorts.alta as Block;
-    alta.meta = { ...alta.meta, fetchedAt: ok, okAt: ok, asOf: ok };
+    alta.meta = { ...alta.meta, fetchedAt: ok, okAt: ok, asOf: ok, status: 'ok', failCount: 0 };
     const list = [{ id: 'collins', name: 'Collins', state: 'scheduled', raw: '', opensAt: '09:15', closesAt: '16:30' }];
     alta.data = {
       ...{ id: 'alta', season: 'open', seasonOpenedAt: '2026-11-25T09:15:00-07:00', operatingToday: true },
