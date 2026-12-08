@@ -2,6 +2,7 @@
 // (never selected by store/tracker.ts) can never leak. Removed people, their days and their DV bookings are hidden.
 // publicState() is also the `state` of every POST answer and the `current` of every 409.
 import { summary } from '../../../shared/caps.ts';
+import { carOf } from '../../../shared/parking.ts';
 import type { TrackerState } from '../../../shared/types.ts';
 import { json } from '../../http.ts';
 import { readTracker, type TrackerRaw } from '../../store/tracker.ts';
@@ -24,7 +25,7 @@ export function publicState(raw: TrackerRaw, now: number): TrackerState {
     people: active.map((p) => ({ id: p.id, name: p.name, mode: p.mode, color: p.color, updatedAt: p.updatedAt })),
     days,
     bookings: raw.bookings
-      .filter((b) => b.personId === '*' || ids.has(b.personId))
+      .filter((b) => carOf(b.personId) !== null || ids.has(b.personId)) // parking per car ('*', '*2', '*3')
       .map((b) => ({ date: b.date, kind: b.kind, personId: b.personId, note: b.note, updatedAt: b.updatedAt })),
     audit: raw.audit.map((a) => ({
       id: a.id,

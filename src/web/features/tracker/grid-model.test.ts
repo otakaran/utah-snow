@@ -92,6 +92,20 @@ describe('tracker grid model', () => {
     ).toBe(true);
   });
 
+  it('hints what each choice needs booked that day (review parking#11)', () => {
+    const hint = (date: string) =>
+      Object.fromEntries(resortChoices({ id: 'ana', mode: 'ski' }, [], date).map((c) => [c.resort, c.hint]));
+    expect(hint('2027-01-01')).toMatchObject({
+      alta: 'P res 8–1',
+      'alta-snowbird': 'P res 8–1',
+      brighton: 'P res before 12',
+      snowbird: null,
+      'deer-valley': 'Ikon res',
+    });
+    expect(hint('2026-12-30')['deer-valley']).toBe('Ikon res sold out');
+    expect(hint('2027-01-12').alta).toBeNull();
+  });
+
   it('captions a cell with the resort and status word', () => {
     expect(cellText(null)).toBeNull();
     expect(cellText({ resortId: 'alta-snowbird', status: 'planned' })).toEqual({

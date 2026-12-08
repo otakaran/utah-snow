@@ -1,6 +1,8 @@
 // Pure helpers for the bookings section (spec §9.5): labels, booking links and "required" hints from parkingCal
 // (src/shared/parking.ts, config/parking.ts), and the reservations the recorded days still need.
-import { parkingCal } from '../../../shared/parking.ts';
+import { SEATS_PER_CAR } from '../../../../config/strategy.ts';
+import { CAR_SLOTS, carOf, nextRelease, parkingCal } from '../../../shared/parking.ts';
+import { formatLocalDate, localDate, localHM } from '../../../shared/time.ts';
 import type { BookingKind, ResortId, TrackerResort } from '../../../shared/types.ts';
 
 export const BOOKING_KINDS: readonly BookingKind[] = [
@@ -27,7 +29,7 @@ const RESORT_OF: Record<BookingKind, ResortId> = {
   'snowbird-parking': 'snowbird',
 };
 
-/** dv-lift is per person; parking is per car ('*'). */
+/** dv-lift is per person; parking is per car ('*', '*2', '*3'). */
 export const perPerson = (kind: BookingKind): boolean => kind === 'dv-lift';
 
 /** Where to book `kind` (the DV Ikon page, or the resort's parking site), or null. */
@@ -51,10 +53,26 @@ const PARKING_FOR: Partial<Record<TrackerResort, BookingKind>> = {
   solitude: 'solitude-parking',
 };
 
+/** ' · car 2' for a second or third car's parking booking, '' for car 1 ('*') and person ids. */
+export function carText(personId: string): string {
+  const car = carOf(personId);
+  return car !== null && car > 1 ? ` · car ${car}` : '';
+}
+
+/**
+ * 'next release Sun 15:00 MT' for a parking kind whose resort drops inventory weekly (Alta, Brighton, Solitude),
+ * while that release still comes before `date`; else null. Which release covers which date is not published.
+ */
+export function releaseHint(kind: BookingKind, date: string, nowMs: number): string | null {
+  const at = kind === 'dv-lift' ? null : nextRelease(RESORT_OF[kind], nowMs);
+  if (at === null || localDate(at) >= date) return null;
+  return `next release ${formatLocalDate(at, 'weekday')} ${localHM(at)} MT`;
+}
+
 export interface Need {
   date: string;
   kind: BookingKind;
-  personId: string; // '*' for parking
+  personId: string; // a person (dv-lift) or the car slot ('*', '*2', '*3')
   who: string; // person names the booking covers
   hint: string;
   url: string | null;
@@ -66,9 +84,12 @@ interface DayLike {
   resortId: TrackerResort;
 }
 
+const byDate = (a: Need, b: Need): number => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+
 /**
  * Reservations still missing from today on: a DV Ikon reservation per person on a Deer Valley day, and car parking
- * where parkingCal says it is required (Alta, Brighton, Solitude). Sorted by date.
+ * where parkingCal says it is required (Alta, Brighton, Solitude): one per SEATS_PER_CAR people at that resort that
+ * day ('*', '*2', '*3'), each missing car listed. Sorted by date.
  */
 export function missingBookings(
   people: readonly { id: string; name: string }[],
@@ -78,7 +99,7 @@ export function missingBookings(
 ): Need[] {
   const name = new Map(people.map((p) => [p.id, p.name]));
   const has = new Set(booked.map((b) => `${b.date}|${b.kind}|${b.personId}`));
-  const parking = new Map<string, Need>();
+  const crews = new Map<string, { date: string; kind: BookingKind; hint: string; names: string[] }>();
   const out: Need[] = [];
   for (const d of days) {
     const who = name.get(d.personId);
@@ -90,11 +111,19 @@ export function missingBookings(
     }
     const kind = PARKING_FOR[d.resortId];
     const hint = kind ? requiredHint(kind, d.date) : null;
-    if (!kind || !hint || has.has(`${d.date}|${kind}|*`)) continue;
+    if (!kind || !hint) continue;
     const key = `${d.date}|${kind}`;
-    const prev = parking.get(key);
-    if (prev) prev.who = `${prev.who}, ${who}`;
-    else parking.set(key, { date: d.date, kind, personId: '*', who, hint, url: bookingUrl(kind, d.date) });
+    const crew = crews.get(key);
+    if (crew) crew.names.push(who);
+    else crews.set(key, { date: d.date, kind, hint, names: [who] });
   }
-  return [...out, ...parking.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  for (const c of crews.values()) {
+    const cars = Math.min(CAR_SLOTS.length, Math.ceil(c.names.length / SEATS_PER_CAR));
+    for (const slot of CAR_SLOTS.slice(0, cars)) {
+      if (has.has(`${c.date}|${c.kind}|${slot}`)) continue;
+      const url = bookingUrl(c.kind, c.date);
+      out.push({ date: c.date, kind: c.kind, personId: slot, who: c.names.join(', '), hint: c.hint, url });
+    }
+  }
+  return out.sort(byDate);
 }

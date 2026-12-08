@@ -107,7 +107,9 @@ export function DayPicker() {
                     onClick={() => choose(c.resort)}
                   >
                     <span class="trk-choice-name">{c.label}</span>
-                    <span class="trk-choice-note">{c.reason ?? (current ? 'Current' : leftText(c.left))}</span>
+                    <span class="trk-choice-note">
+                      {c.reason ?? `${current ? 'Current' : leftText(c.left)}${c.hint ? ` · ${c.hint}` : ''}`}
+                    </span>
                   </button>
                 </li>
               );
