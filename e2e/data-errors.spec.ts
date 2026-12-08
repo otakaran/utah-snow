@@ -34,7 +34,7 @@ test('a 5xx on the first load says the data cannot be reached, not OK and "Waiti
   await page.route(isSnapshot, (route) => route.fulfill({ status: 503, body: 'down' }));
   await page.goto('/');
   await expect(page.locator('.app-banner[role="status"]')).toHaveText("Can't reach the data (HTTP 503) – retrying");
-  await expect(page.locator('#pick-title')).toHaveText('Data unavailable – retrying');
+  await expect(page.locator('#pick-title')).toHaveText('Data unavailable');
   await expect(page.getByTestId('global-fresh').locator('.fresh')).toHaveAttribute('data-badge', 'red');
 });
 
