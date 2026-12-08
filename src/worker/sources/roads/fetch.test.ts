@@ -65,7 +65,7 @@ describe('roads fetch plan', () => {
     expect(raw.errors['api:messagesigns']).toMatch(/^HttpError: HTTP 400 https:\/\/www\.udottraffic.*key=\*\*\*/);
     expect(raw.passes).toEqual([LIST_PAGE]); // the keyless page stands in
     const out = parseRoads(raw, { now: Date.parse('2026-12-08T03:44:00Z'), prev: {} });
-    expect(out.rows['udot:roads']).toMatchObject({ mode: 'keyed-fallback', reason: expect.stringMatching(/^roadc/) });
+    expect(out.rows['udot:roads']).toMatchObject({ mode: 'keyed-fallback', reason: 'all 400' });
     expect(JSON.stringify([raw.errors, out.rows])).not.toContain(KEY);
 
     // Only the sign list fails: it alone falls back, the others stay keyed.

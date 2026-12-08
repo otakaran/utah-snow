@@ -6,11 +6,21 @@ import { CORRIDORS } from '../../../../config/roads.ts';
 import { isoToMs } from '../../../shared/time.ts';
 import type { RoadStatus, UdotRoadsState } from '../../../shared/types.ts';
 import type { RoadsRaw } from './raw.ts';
+import { KEYED_ENDPOINTS } from './udot-keyed.ts';
 
 export const UDOT_ROW = 'udot:roads';
 
+/** 'all 400' when every keyed list fell back for one reason, else '<endpoint> <why>' per list in a fixed order. */
+function reasonOf(fallback: RoadsRaw['fallback']): string | null {
+  const list = KEYED_ENDPOINTS.flatMap((ep) => (fallback?.[ep] ? [[ep, fallback[ep]] as const] : []));
+  if (!list.length) return null;
+  const whys = new Set(list.map(([, why]) => why));
+  if (list.length === KEYED_ENDPOINTS.length && whys.size === 1) return `all ${list[0]?.[1]}`;
+  return list.map(([ep, why]) => `${ep} ${why}`).join(', ');
+}
+
 export function udotState(raw: RoadsRaw, rows: Record<string, RoadStatus>): UdotRoadsState {
-  const fallback = Object.entries(raw.fallback ?? {});
+  const reason = reasonOf(raw.fallback);
   let signsAt: string | null = null;
   let newest = Number.NEGATIVE_INFINITY;
   for (const row of Object.values(rows)) {
@@ -21,8 +31,8 @@ export function udotState(raw: RoadsRaw, rows: Record<string, RoadStatus>): Udot
     }
   }
   return {
-    mode: !raw.keyed ? 'keyless' : fallback.length ? 'keyed-fallback' : 'keyed',
-    reason: fallback.length ? fallback.map(([ep, why]) => `${ep} ${why}`).join(', ') : null,
+    mode: !raw.keyed ? 'keyless' : reason ? 'keyed-fallback' : 'keyed',
+    reason,
     signsAt,
   };
 }

@@ -59,6 +59,6 @@ export interface RoadStatus {
  */
 export interface UdotRoadsState {
   mode: 'keyed' | 'keyless' | 'keyed-fallback'; // keyed-fallback: a keyed list failed and came from the keyless List
-  reason: string | null; // keyed-fallback only: '<endpoint> <why>' per list, e.g. 'messagesigns 400'
+  reason: string | null; // keyed-fallback only: 'messagesigns 429', 'all 400' (bad key)
   signsAt: string | null; // ISO
 }
