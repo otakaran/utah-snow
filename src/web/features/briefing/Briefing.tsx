@@ -1,18 +1,19 @@
-// Morning briefing (spec §8.2; "Evening briefing" once the pick card leads with tomorrow). Fixed order inside <main>, each section root carrying its data-testid: header, pick,
+// Morning briefing (spec §8.2; "Evening briefing" from today's last chair to midnight). Fixed order inside <main>, each section root carrying its data-testid: header, pick,
 // stakes, resorts, roads, avalanche, forecast (the compact teaser; #/weather has the rest), then the system-status
 // line; `footer` is app.tsx's <footer> right after <main>. Nothing autoplays here. Phones get a jump bar once the
 // pick card has scrolled away (BriefJump).
 import { HEROES } from '../../../../config/cams/index.ts';
 import { CORRIDORS } from '../../../../config/roads.ts';
+import { afterLastChair } from '../../../shared/lifts.ts';
 import { localDate } from '../../../shared/time.ts';
 import type { CamDef, Corridor } from '../../../shared/types.ts';
 import { units } from '../../data/settings.ts';
-import { serverNow } from '../../data/snapshot.ts';
+import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { longDate, tripLine } from '../../lib/format.ts';
 import { Countdown } from '../../ui/Countdown.tsx';
 import { CAM_BY_ID, CamGallery, CamTile, InchPlate, StakeRow } from '../cams/index.ts';
 import { AvalanchePanel, ForecastPanel, RoadsPanel } from '../conditions/index.ts';
-import { flagPick, PickCard, shownPick } from '../pick-card/index.ts';
+import { flagPick, PickCard } from '../pick-card/index.ts';
 import { BriefJump } from './BriefJump.tsx';
 import { ResortCards } from './ResortCards.tsx';
 import { SystemStatus } from './SystemStatus.tsx';
@@ -27,7 +28,7 @@ function roadCams(c: Corridor): CamDef[] {
 
 function BriefingHeader({ now }: { now: number }) {
   const trip = tripLine(now);
-  const evening = shownPick.value?.mode === 'tomorrow'; // from the last chair the card leads with tomorrow
+  const evening = afterLastChair(snapshot.value?.resorts, now); // from the last chair (the Jan 31 evening too)
   return (
     <section data-testid="header" class="brief-head" aria-labelledby="briefing-title">
       <h1 id="briefing-title">{evening ? 'Evening briefing' : 'Morning briefing'}</h1>

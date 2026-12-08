@@ -2,7 +2,7 @@
 // A report from before today (rechecked against the clock, so a pre-midnight row never counts after midnight) shows
 // as 'Last report …' with no overnight number; after the 16:00 board clear the caption reads LAST NIGHT.
 import { RESORTS } from '../../../../config/resorts.ts';
-import { reportIsToday } from '../../../shared/season.ts';
+import { oldReport } from '../../../shared/season.ts';
 import { localDate } from '../../../shared/time.ts';
 import type { ResortId, ResortSnapshot } from '../../../shared/types.ts';
 import { fmt, type Units } from '../../../shared/units.ts';
@@ -39,8 +39,7 @@ export function PreSeason({ id, now }: { id: ResortId; now: number }) {
 
 export function Snow({ data, units, now }: { data: Partial<ResortSnapshot> | null; units: Units; now: number }) {
   const s = data?.snow;
-  // yesterday's overnight is not this morning's
-  const old = s?.reportIsToday === false || (!!s?.reportAt && !reportIsToday(s.reportAt, now));
+  const old = oldReport(s, now); // yesterday's overnight is not this morning's
   const big = fmt('snow', old ? null : s?.overnightIn, units);
   return (
     <dl class="rc-snow">

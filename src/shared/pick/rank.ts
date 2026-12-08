@@ -1,5 +1,6 @@
 // Score, tie-break and rank (spec §10.2 step 6). net = quality + day term - penalties. Inside the tie band
 // (top net - tieEps) the pick prefers a free day (cls), then more snow, a shorter drive, then registry order.
+import { ALTA_BOARD } from '../../../config/cams/alta.ts';
 import { RESORT_IDS } from '../../../config/resorts.ts';
 import { POWDER_MULT, STRATEGY } from '../../../config/strategy.ts';
 import { group, skiersOnly } from '../caps.ts';
@@ -29,7 +30,7 @@ export function score(ctx: Ctx, r: ResortId): RankedResort {
   const pens = penalties(ctx, r, eff);
   const net = quality + term.value - pens.reduce((s, p) => s + p.value, 0);
   const reasons = [
-    snowLine(f, ctx.mode === 'tomorrow', ctx.units),
+    snowLine(f, ctx.mode === 'tomorrow', ctx.units, ctx.hm >= ALTA_BOARD.clears[1]), // 'last night' after 16:00
     dayLine(g, st, term, { eff, sx: ctx.sx, crewMin: crewMin(ctx), units: ctx.units }),
     ...pens.flatMap((p) => (p.reason ? [p.reason] : [])),
   ];

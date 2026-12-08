@@ -18,7 +18,7 @@ import { StatusChip } from '../../ui/StatusChip.tsx';
 import { isStale, resortFreshWord, resortWord } from '../../ui/status.ts';
 import { liveParkingLine } from '../resort/index.ts';
 import { DaysLeft, PreSeason, Snow } from './CardParts.tsx';
-import { type DaysPart, liftsText, parkingTag, trailsText, windText } from './resort-facts.ts';
+import { type DaysPart, liftsText, parkingTag, trailsText, windTag, windText } from './resort-facts.ts';
 
 export interface ResortCardProps {
   id: ResortId;
@@ -90,7 +90,10 @@ export function ResortCard(p: ResortCardProps) {
           <dd>{p.drive}</dd>
         </div>
         <div>
-          <dt>Summit wind{wx.windFrom ? <span class="rc-src"> · NWS {wx.windFrom}</span> : null}</dt>
+          <dt>
+            Summit wind
+            {wx.windFrom ? <span class="rc-src">{windTag(wx)}</span> : null}
+          </dt>
           <dd>{windText(wx.weather, p.units)}</dd>
         </div>
         <div class="rc-wide">

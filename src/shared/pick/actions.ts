@@ -32,7 +32,8 @@ export function actions(ctx: Ctx, top: RankedResort | null, nudge = false): Pick
   }
   if (live && ((r === 'deer-valley' && lackingDvLift(ctx).length) || nudge)) out.push(dvBook(ctx));
   const holdsDv = ctx.members.some((m) => hasBooking(ctx, 'dv-lift', m.id));
-  if (live && r !== 'deer-valley' && holdsDv && !nudge) {
+  const dvLate = ctx.mode === 'today' && ctx.hm >= LIFT_RESERVATION['deer-valley'].cancelBy; // past the quoted cut-off
+  if (live && r !== 'deer-valley' && holdsDv && !nudge && !dvLate) {
     out.push({ label: 'Cancel Deer Valley reservation', url: LIFT_RESERVATION['deer-valley'].book });
   }
   for (const other of RESORT_IDS) {

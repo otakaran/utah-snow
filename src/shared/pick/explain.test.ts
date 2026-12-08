@@ -73,6 +73,8 @@ describe('Deer Valley reservations', () => {
     const res = pick(scenario('2027-01-06 07:30', { o: { solitude: 6, 'deer-valley': 1 }, bookings }));
     expect(res.pick).toBe('solitude');
     expect(labels(res)).toContain('Cancel Deer Valley reservation');
+    const late = pick(scenario('2027-01-06 14:00', { o: { solitude: 6, 'deer-valley': 1 }, bookings }));
+    expect(labels(late)).not.toContain('Cancel Deer Valley reservation'); // past the 11:00 AM the exclusion quotes
   });
 
   it('pick#13, parking#01: the exclusion prints a 12 h cancel time and says sold out on sold-out dates', () => {
@@ -104,6 +106,13 @@ describe('reason wording', () => {
     const term = { value: -2, cls: 2, kind: 'save' } as const;
     const c = { eff: 2.5, sx: 7, crewMin: false, units: 'imperial' } as const;
     expect(dayLine('snowbasin', st, term, c)).toBe('Saving Snowbasin: 2.5″ < save-threshold 2.6″ (−2)');
+  });
+
+  it("says 'last night' after the 16:00 board clear, like the hero's caption", () => {
+    expect(why(pick(scenario('2027-01-05 16:30', { o: { alta: 9 } })), 'alta')[0]).toMatch(
+      /^9″ last night \(resort report/,
+    );
+    expect(why(pick(scenario('2027-01-05 07:00', { o: { alta: 9 } })), 'alta')[0]).toMatch(/^9″ overnight \(/);
   });
 
   it('gates: the bus fallback names the route near the base', () => {

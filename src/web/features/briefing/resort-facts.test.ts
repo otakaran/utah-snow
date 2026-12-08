@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CapDay } from '../../../shared/caps.ts';
 import { parkingCal } from '../../../shared/parking.ts';
-import { daysLeft, driveText, liftsText, parkingTag, preseasonLine, windText } from './resort-facts.ts';
+import { daysLeft, driveText, liftsText, parkingTag, preseasonLine, windTag, windText } from './resort-facts.ts';
 
 describe('card facts', () => {
   it('formats lifts, wind, drive and the pre-season line', () => {
@@ -11,6 +11,9 @@ describe('card facts', () => {
     expect(windText({ summitWindMph: 22, summitGustMph: null, windDir: null }, 'metric')).toBe('35 km/h');
     expect(windText({}, 'imperial')).toBe('—');
     expect(windText({ summitWindMph: null, summitGustMph: 4, windDir: null }, 'imperial')).toBe('gust 4 mph');
+    expect(windTag({ windFrom: 'HDP', gustOnly: true })).toBe(' · gust NWS HDP'); // review: Alta's own NW 6 mph
+    expect(windTag({ windFrom: 'BRW', gustOnly: false })).toBe(' · NWS BRW');
+    expect(windTag({ windFrom: null, gustOnly: false })).toBe('');
     expect(driveText(26, 8, false)).toBe('26 min (+8 live)');
     expect(driveText(26, 0, true)).toBe('≈ 26 min');
     expect(preseasonLine('alta', '2026-11-22')).toBe('Pre-season – projected open Nov 25');

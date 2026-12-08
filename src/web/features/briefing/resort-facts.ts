@@ -46,6 +46,11 @@ export function parkingTag(park: ParkingDay | null, today: string, live: string 
   return park.date === today ? 'P · Parking reservation' : `P · Reservation ${formatLocalDate(park.date, 'short')}`;
 }
 
+/** The summit-wind label's source tag: ' · NWS BRW' (the wind came from that station), ' · gust NWS HDP' (only the
+ * gust did: Alta's own sustained wind beside Hidden Peak's gust), '' when the resort reported both. */
+export const windTag = (wx: { windFrom: string | null; gustOnly: boolean }): string =>
+  wx.windFrom ? ` · ${wx.gustOnly ? 'gust ' : ''}NWS ${wx.windFrom}` : '';
+
 /** '26 min (+8 live)', '≈ 26 min' for a custom base's nearest-preset row. */
 export function driveText(min: number | undefined, live: number | undefined, approx: boolean): string {
   if (min === undefined) return DASH;

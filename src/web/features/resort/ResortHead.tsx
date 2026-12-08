@@ -4,7 +4,7 @@
 import { RESORTS } from '../../../../config/resorts.ts';
 import { CORRIDORS } from '../../../../config/roads.ts';
 import { ageMin, badge } from '../../../shared/freshness.ts';
-import { openingText } from '../../../shared/season.ts';
+import { oldReport, openingText } from '../../../shared/season.ts';
 import type { Block, ResortId, ResortSnapshot } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
 import { clockRel, qty } from '../../lib/format.ts';
@@ -56,7 +56,12 @@ export function ResortHead({ id, block, drive, today, now, units, days }: Props)
       <div class="rs-flex rs-hero">
         {pre ? null : (
           <p class="rs-big">
-            <Amount kind="snow" value={r?.snow.overnightIn} units={units} class="rs-snow" />
+            <Amount
+              kind="snow"
+              value={oldReport(r?.snow, now) ? null : r?.snow.overnightIn}
+              units={units}
+              class="rs-snow"
+            />
             <span class="rs-label">{overnightCaption(now)}</span>
             {r?.snow.reportAt ? <span class="rs-dim rs-small">report {clockRel(r.snow.reportAt, now)}</span> : null}
           </p>

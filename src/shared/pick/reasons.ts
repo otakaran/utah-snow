@@ -42,18 +42,12 @@ export const shownIn = (f: PickFresh): number => f.forecastIn ?? f.overnightIn;
  * prints the NWS number the hero shows and what it counts as: '3″ tonight (NWS forecast issued 5:46 PM), counts as
  * 2.4″ (forecast ×0.8)', so a 3″ hero beside a Quiet tier explains itself.
  */
-export function snowLine(f: PickFresh, tomorrow: boolean, units: Units): string {
+export function snowLine(f: PickFresh, tomorrow: boolean, units: Units, lastNight = false): string {
   if (f.source === 'none') return tomorrow ? 'No forecast for tonight' : 'No overnight snow data';
   const counts = `, counts as ${snow(f.overnightIn, units)} (forecast ×${STRATEGY.forecastDiscount})`;
   const disc = f.source === 'forecast' && shownIn(f) > 0 ? counts : '';
-  const what =
-    f.basis === '24h'
-      ? 'in 24 h'
-      : f.basis === 'avg'
-        ? 'overnight, base/summit average'
-        : tomorrow
-          ? 'tonight'
-          : 'overnight';
+  const night = tomorrow ? 'tonight' : lastNight ? 'last night' : 'overnight'; // the hero's caption word
+  const what = f.basis === '24h' ? 'in 24 h' : f.basis === 'avg' ? `${night}, base/summit average` : night;
   const head = `${snow(shownIn(f), units)} ${what} (${f.label})${disc}`;
   const extra = f.extraIn > 0 ? `, ${snow(f.overnightIn + f.extraIn, units)} in 24 h` : '';
   const day = f.dayIn > 0 ? ` + ${snow(f.dayIn, units)} forecast ${tomorrow ? 'tomorrow' : 'today'}` : '';

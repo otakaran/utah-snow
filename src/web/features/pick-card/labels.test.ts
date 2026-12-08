@@ -14,6 +14,7 @@ import {
   scoreExplainer,
   scoreText,
   snowQty,
+  wallReason,
 } from './labels.ts';
 
 const at = (local: string): number => zonedToUtc(local) ?? Number.NaN;
@@ -31,6 +32,16 @@ describe('mode-aware labels', () => {
     );
     expect(modeLabel({ mode: 'post', scope: 'crew', date: '2027-02-01' }, at('2027-02-01 07:00')).long).not.toMatch(
       /Trip over/,
+    );
+  });
+
+  it('shortens a reason for the wall by leaving out its parentheticals', () => {
+    expect(wallReason('0″ overnight (resort report 6:10 AM), 5″ in 24 h')).toBe('0″ overnight, 5″ in 24 h');
+    expect(wallReason('Spends 1 Alta/Snowbird day (crew min 7 → 6): 13″ ≥ save-threshold 2.4″')).toBe(
+      'Spends 1 Alta/Snowbird day: 13″ ≥ save-threshold 2.4″',
+    );
+    expect(wallReason('No Solitude parking reservation → UTA 972 (free with Ikon) (−1.5)')).toBe(
+      'No Solitude parking reservation → UTA 972',
     );
   });
 

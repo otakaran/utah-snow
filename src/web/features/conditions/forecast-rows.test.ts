@@ -94,10 +94,12 @@ describe('forecastRow', () => {
     expect(forecastRow('brighton', empty, empty, DATES, 'imperial').today).toBe('—');
   });
 
-  it("shows dashes for a row parsed yesterday: its windows are yesterday's (pick#10)", () => {
-    const old = { ...point(1, 2, 0, {}), overnight: { to: '2026-12-27T08:00:00-07:00' } } as PointForecast;
+  it("shifts a row parsed yesterday: its 'tomorrow' is today, the rest drops (pick#10, review 2026-12-08)", () => {
+    const old = { ...point(1, 2, 4, {}), overnight: { to: '2026-12-27T08:00:00-07:00' } } as PointForecast;
     const row = forecastRow('alta', old, old, DATES, 'imperial');
-    expect([row.today, row.tonight, row.tomorrow]).toEqual(['—', '—', '—']);
+    expect([row.today, row.tonight, row.tomorrow]).toEqual(['4', '—', '—']);
+    const older = { ...old, overnight: { to: '2026-12-26T08:00:00-07:00' } } as PointForecast;
+    expect(forecastRow('alta', older, older, DATES, 'imperial').today).toBe('—');
     const now = { ...old, overnight: { to: '2026-12-28T08:00:00-07:00' } } as PointForecast;
     expect(forecastRow('alta', now, now, DATES, 'imperial').tonight).toBe('2');
   });

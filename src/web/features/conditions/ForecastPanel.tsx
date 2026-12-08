@@ -11,7 +11,7 @@ import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { ageText, clock, isDrySnow } from '../../lib/format.ts';
 import { weatherHref } from '../../router.ts';
 import { Section } from '../../ui/Section.tsx';
-import { forecastRow, SLOTS, type Slot, slotsNow } from './forecast-rows.ts';
+import { forecastRow, SLOTS, type Slot, slotsNow, todayPast } from './forecast-rows.ts';
 import { MODEL_RATIOS } from './model-rows.ts';
 import { worstMeta } from './panel-meta.ts';
 import { SourceLine } from './SourceLine.tsx';
@@ -33,7 +33,7 @@ const rangesNote = (units: Units, slots: readonly Slot[], wd: string): string =>
   `Snow in ${units === 'metric' ? 'cm' : 'inches'}, base to summit: ${slots.map((s) => WINDOW[s](wd)).join(', ')}.`;
 const BLANK_NOTE = '— = NWS grid not reported.';
 
-function ModelsNote({ now, wd }: { now: number; wd: string }) {
+function ModelsNote({ now, days }: { now: number; days: string }) {
   const om = openMeteo.value;
   const status = openMeteoStatus.value;
   const retry = openMeteoRetryAt.value;
@@ -42,7 +42,7 @@ function ModelsNote({ now, wd }: { now: number; wd: string }) {
   const held = retry > now ? `; Open-Meteo is rate-limited, next try ${clock(retry)}` : '';
   return (
     <p class="cond-note">
-      Models: range of 4 Open-Meteo models (HRRR, NBM, ECMWF, GFS) for today + {wd} ({MODEL_RATIOS}), updated {age}
+      Models: range of 4 Open-Meteo models (HRRR, NBM, ECMWF, GFS) for {days} ({MODEL_RATIOS}), updated {age}
       {held}.
     </p>
   );
@@ -59,7 +59,9 @@ export function ForecastPanel({ units = 'imperial', no }: ForecastPanelProps) {
   const snap = snapshot.value;
   const now = serverNow.value;
   const today = localDate(now);
-  const dates = { today, tomorrow: today ? addDays(today, 1) : '' };
+  const tomorrow = today ? addDays(today, 1) : '';
+  const evening = todayPast(now); // the table leads with Tonight; the models sum tomorrow only
+  const dates = { today, tomorrow, models: evening ? [tomorrow] : [today, tomorrow] };
   const om = openMeteo.value;
   const rows = RESORT_IDS.map((id) =>
     forecastRow(
@@ -75,7 +77,7 @@ export function ForecastPanel({ units = 'imperial', no }: ForecastPanelProps) {
     RESORT_IDS.flatMap((id) => [snap?.forecast[`${id}:base`]?.meta, snap?.forecast[`${id}:summit`]?.meta]),
     now,
   );
-  const wd = dates.tomorrow ? formatLocalDate(dates.tomorrow, 'weekday') : 'tomorrow';
+  const wd = tomorrow ? formatLocalDate(tomorrow, 'weekday') : 'tomorrow';
   const slots = slotsNow(now);
   const blank = rows.some((r) => SLOTS.every((s) => r[s] === '—'));
   const notes = [rangesNote(units, slots, wd), blank ? BLANK_NOTE : ''].filter(Boolean);
@@ -129,7 +131,7 @@ export function ForecastPanel({ units = 'imperial', no }: ForecastPanelProps) {
                 {n}
               </p>
             ))}
-            <ModelsNote now={now} wd={wd} />
+            <ModelsNote now={now} days={evening ? wd : `today + ${wd}`} />
             <a class="cond-link" href={weatherHref()}>
               Full weather →
             </a>

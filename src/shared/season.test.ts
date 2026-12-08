@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openingText, prevOpenedAt, reportIsToday, seasonState } from './season.ts';
+import { oldReport, openingText, prevOpenedAt, reportIsToday, seasonState } from './season.ts';
 
 const at = (iso: string) => Date.parse(iso);
 const OCT = at('2026-10-20T16:00:00Z'); // before the 2026-11-01 floor
@@ -61,6 +61,16 @@ describe('reportIsToday', () => {
     expect(reportIsToday('2026-12-28T14:00:00Z', now, '2026-12-28 06:45:00')).toBe(true);
     expect(reportIsToday('2026-12-28T14:00:00Z', now, '2026-12-27 06:45:00')).toBe(false);
     expect(reportIsToday('2026-12-28T14:00:00Z', now, 'n/a')).toBe(true);
+  });
+});
+
+describe('oldReport', () => {
+  it("is yesterday's report until today's lands (the resort head showed '0.0″ · report 1:21 PM yesterday')", () => {
+    const now = Date.parse('2027-01-07T13:30:00Z'); // 06:30 MST
+    expect(oldReport({ reportIsToday: true, reportAt: '2027-01-06T13:21:00-07:00' }, now)).toBe(true);
+    expect(oldReport({ reportIsToday: false, reportAt: null }, now)).toBe(true);
+    expect(oldReport({ reportIsToday: true, reportAt: '2027-01-07T05:40:00-07:00' }, now)).toBe(false);
+    expect(oldReport(null, now)).toBe(false);
   });
 });
 

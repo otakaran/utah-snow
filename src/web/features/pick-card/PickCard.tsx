@@ -8,6 +8,8 @@
 // .pick--wait (pick-card.css): the card keeps about its data height and no empty ridge, so nothing moves on arrival.
 // Likewise [Crew | As me] shows the saved view while a set "I am" waits for the tracker, so the band never grows.
 import { RESORTS } from '../../../../config/resorts.ts';
+import { STRATEGY } from '../../../../config/strategy.ts';
+import { pickMode } from '../../../shared/time.ts';
 import type { PickResult, PickScope } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
 import { me as meSetting, pickView, setPickView, units } from '../../data/settings.ts';
@@ -23,6 +25,9 @@ import { overnightAll, pickOvernight, snowContext } from './snow-values.ts';
 import { TomorrowOutlook } from './TomorrowOutlook.tsx';
 import { shownPick } from './use-pick.ts';
 import './pick-card.css';
+
+/** From 15:00 on the eve of a trip day the card ends with the outlook or today's recap: wait at that height. */
+const sideSoon = (now: number): boolean => pickMode(now, STRATEGY.tomorrowFrom).tomorrow !== null;
 
 /** The title while no snapshot exists because the first load failed (not merely still loading). */
 export const NO_DATA = 'No data'; // one line at 320 px in the display face; the banner above says it is retrying
@@ -108,7 +113,7 @@ export function PickCard() {
     <section
       id="pick"
       data-testid="pick"
-      class={waiting ? 'pick pick--wait' : 'pick'}
+      class={waiting ? `pick pick--wait${sideSoon(serverNow.value) ? ' pick--side' : ''}` : 'pick'}
       aria-live="polite"
       aria-labelledby="pick-title"
     >

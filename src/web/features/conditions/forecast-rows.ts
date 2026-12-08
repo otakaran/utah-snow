@@ -3,7 +3,7 @@
 // spread, and the NWS day helpers the resort and weather pages share (`levelStatus` is their Snow / Mix / Rain
 // word). Values arrive imperial and are formatted with src/shared/units.ts only.
 import { RESORTS } from '../../../../config/resorts.ts';
-import { localDate, localHM, type When } from '../../../shared/time.ts';
+import { addDays, localDate, localHM, type When } from '../../../shared/time.ts';
 import type { NwsDay, PointForecast, ResortId } from '../../../shared/types.ts';
 import { fmt, type Kind, type Units } from '../../../shared/units.ts';
 import type { OmSeries } from '../../data/open-meteo.ts';
@@ -89,33 +89,46 @@ export interface ForecastRow extends Record<Slot, string> {
   models: string;
 }
 
+type Windows = Record<Slot, number | undefined>;
+
 /**
- * A grid row whose day windows belong to `today`: they are computed at parse time and end at the parse day's 08:00
- * (`overnight.to`), so a row parsed before midnight describes yesterday's today/tonight/tomorrow. Undated: trusted.
+ * A grid row's three day windows as they fall on `today`. They are computed at parse time and end at the parse day's
+ * 08:00 (`overnight.to`): a row parsed before midnight (until the next parse, up to an hour) still holds yesterday's
+ * windows, so they shift: its 'tomorrow' is today's daytime, and only what has passed or is not in it drops.
+ * Undated rows are trusted; older rows show nothing.
  */
-function windowsToday(pf: PointForecast | null, today: string): PointForecast | null {
-  const to = pf?.overnight?.to;
-  return pf && (!to || localDate(to) === today) ? pf : null;
+function windowsOn(pf: PointForecast | null, today: string, yesterday: string): Windows {
+  const to = pf?.overnight?.to ? localDate(pf.overnight.to) : '';
+  if (pf && (!to || to === today)) {
+    return { today: pf.todayDaytimeSnowIn, tonight: pf.tonightSnowIn, tomorrow: pf.tomorrowDaytimeSnowIn };
+  }
+  const shifted = pf && to === yesterday;
+  return { today: shifted ? pf.tomorrowDaytimeSnowIn : undefined, tonight: undefined, tomorrow: undefined };
 }
 
-/** One table row from the resort's base and summit grid rows; `om` is its Open-Meteo daily block. */
+/**
+ * One table row from the resort's base and summit grid rows; `om` is its Open-Meteo daily block, summed over
+ * `dates.models` (default today and tomorrow; tomorrow only once today's window has passed).
+ */
 export function forecastRow(
   id: ResortId,
   baseRow: PointForecast | null | undefined,
   summitRow: PointForecast | null | undefined,
-  dates: { today: string; tomorrow: string },
+  dates: { today: string; tomorrow: string; models?: readonly string[] },
   units: Units,
   om?: OmSeries | null,
 ): ForecastRow {
-  const base = windowsToday(gridRow(baseRow), dates.today);
-  const summit = windowsToday(gridRow(summitRow), dates.today);
-  const spread = modelSpread(om, [dates.today, dates.tomorrow]);
+  const yesterday = dates.today ? addDays(dates.today, -1) : '';
+  const base = windowsOn(gridRow(baseRow), dates.today, yesterday);
+  const summit = windowsOn(gridRow(summitRow), dates.today, yesterday);
+  const spread = modelSpread(om, dates.models ?? [dates.today, dates.tomorrow]);
+  const cell = (s: Slot) => range('snow', [base[s], summit[s]], units, true);
   return {
     id,
     name: RESORTS[id].name,
-    today: range('snow', [base?.todayDaytimeSnowIn, summit?.todayDaytimeSnowIn], units, true),
-    tonight: range('snow', [base?.tonightSnowIn, summit?.tonightSnowIn], units, true),
-    tomorrow: range('snow', [base?.tomorrowDaytimeSnowIn, summit?.tomorrowDaytimeSnowIn], units, true),
+    today: cell('today'),
+    tonight: cell('tonight'),
+    tomorrow: cell('tomorrow'),
     models: spread ? range('snow', [spread.min, spread.max], units, true) : DASH,
   };
 }

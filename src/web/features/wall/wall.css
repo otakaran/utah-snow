@@ -98,13 +98,12 @@
   list-style: none;
 }
 
+/* one line each; a reason that does not fit whole is hidden by WallSidebar (dropCut), never cut */
 .wall-why li {
-  display: -webkit-box;
   flex: none;
   width: 100%;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
+  white-space: nowrap;
 }
 
 .wall-why li::before {

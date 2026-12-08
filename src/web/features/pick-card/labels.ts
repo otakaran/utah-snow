@@ -30,13 +30,14 @@ export const previewLabel = (short = false): string => {
 };
 
 /** The band's label, and a short form for phones (`short` null: the long one fits). After the trip the card's title
- * says 'Trip over', so the band only carries the date. */
+ * says 'Trip over', and before the first result it may become tomorrow's, so the band only carries the date. */
 export function modeLabel(
   r: Pick<PickResult, 'mode' | 'scope' | 'date'> | null,
   now: number,
 ): { long: string; short: string | null } {
   if (r?.mode === 'preview') return { long: previewLabel(), short: previewLabel(true) };
-  if (r?.mode === 'post') return { long: formatLocalDate(now, 'short'), short: null };
+  // after the trip, and before the first result (which may turn out to be tomorrow's): the date only
+  if (!r || r.mode === 'post') return { long: formatLocalDate(now, 'short'), short: null };
   if (r?.mode === 'tomorrow') {
     const day = formatLocalDate(r.date, 'short');
     const long = r.scope === 'me' ? `My pick tomorrow · ${day}` : `Tomorrow's pick · ${day}`;
@@ -51,6 +52,15 @@ export function modeLabel(
 /** The day the crew chips edit for a shown result: tomorrow's run edits tomorrow's crew, any other today's. */
 export const chipDate = (r: Pick<PickResult, 'mode' | 'date'>, now: number): string =>
   r.mode === 'tomorrow' ? r.date : localDate(now);
+
+/** A reason's short wall form: its parentheticals (sources, signed values) left out, so more fit one line:
+ * '0″ overnight (resort report 5:34 AM), 5″ in 24 h' -> '0″ overnight, 5″ in 24 h'. */
+export const wallReason = (text: string): string =>
+  text
+    .replace(/\s*\([^()]*\)/g, '')
+    .replace(/\s+([,:])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 
 /** The ★ flag of the pick's resort elsewhere (cards, #/cams, the wall band): a preview is not today's pick. */
 export const pickFlag = (mode: PickMode | null | undefined): string =>

@@ -180,9 +180,14 @@ test('pick reasons are one line each and drop whole; no countdown on a trip day'
     const box = ul.getBoundingClientRect();
     const bottom = Math.min(box.bottom, clip.bottom);
     const right = Math.min(box.right, clip.right);
-    const items = [...ul.querySelectorAll('li')].map((li) => li.getBoundingClientRect());
-    const shown = items.filter((r) => r.left < right - 1 && r.top < bottom - 1 && r.height > 0);
-    return { shown: shown.length, partial: shown.filter((r) => r.bottom > bottom + 0.5).length };
+    const lis = [...ul.querySelectorAll('li')].filter((li) => {
+      const r = li.getBoundingClientRect();
+      return r.left < right - 1 && r.top < bottom - 1 && r.height > 0;
+    });
+    const cut = lis.filter(
+      (li) => li.getBoundingClientRect().bottom > bottom + 0.5 || li.scrollWidth > li.clientWidth + 1,
+    );
+    return { shown: lis.length, partial: cut.length };
   });
   expect(cut.shown).toBeGreaterThanOrEqual(1);
   expect(cut.partial).toBe(0);
