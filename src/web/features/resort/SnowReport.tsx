@@ -1,16 +1,18 @@
 // Resort page `snow` section (spec §8.7.3): every SnowNumbers field the resort reports, the summit block (Deer Valley
 // reports two areas), surface, the resort's own report text (labelled) and the report time. Pre-season shows one
 // compact panel with the projected opening and a countdown instead of empty tiles. Captions sit under the numbers.
+// The resort's primary SNOTEL station adds its snowpack: 'SWE 8.1 in · 131 % of median'.
 import { RESORTS } from '../../../../config/resorts.ts';
 import { openingText } from '../../../shared/season.ts';
 import { formatLocalDate } from '../../../shared/time.ts';
-import type { ResortId, ResortSnapshot, SnowNumbers } from '../../../shared/types.ts';
+import type { ResortId, ResortSnapshot, SnotelSeries, SnowNumbers } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
 import { clockRel } from '../../lib/format.ts';
 import { Countdown } from '../../ui/Countdown.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { Glyph } from '../../ui/StatusChip.tsx';
 import { Amount, Tile } from './Amount.tsx';
+import { snowpackText } from './resort-model.ts';
 
 interface Props {
   id: ResortId;
@@ -18,6 +20,7 @@ interface Props {
   today: string; // Denver date
   now: number;
   units: Units;
+  snotel?: SnotelSeries | null; // RESORTS[id].snotel.primary
 }
 
 type NumKey = 'overnightIn' | 'new12hIn' | 'new24hIn' | 'new48hIn' | 'new72hIn' | 'new7dIn' | NumTotal;
@@ -59,13 +62,14 @@ function PreSeason({ id, today }: { id: ResortId; today: string }) {
   );
 }
 
-export function SnowReport({ id, r, today, now, units }: Props) {
+export function SnowReport({ id, r, today, now, units, snotel }: Props) {
   const s = r?.snow;
   const pre = r?.season === 'preseason';
   const summit = s?.summit;
   const morning = s?.morningOvernightIn;
   const sub = s?.reportAt ? `report ${clockRel(s.reportAt, now)}` : 'no report yet';
   const tiles = TILES.filter((t) => t.always || typeof s?.[t.key] === 'number');
+  const pack = snowpackText(snotel, units);
   return (
     <Section testid="snow" title="Snow report" index="03" sub={sub}>
       {pre ? <PreSeason id={id} today={today} /> : null}
@@ -101,7 +105,7 @@ export function SnowReport({ id, r, today, now, units }: Props) {
           </dl>
         </div>
       ) : null}
-      {(s && AREA[s.area] && !pre) || morning || s?.surface ? (
+      {(s && AREA[s.area] && !pre) || morning || s?.surface || pack ? (
         <ul class="rs-list">
           {s && AREA[s.area] && !pre ? <li>{AREA[s.area]}</li> : null}
           {morning ? (
@@ -113,6 +117,11 @@ export function SnowReport({ id, r, today, now, units }: Props) {
           {s?.surface ? (
             <li>
               Surface: <b>{s.surface}</b>
+            </li>
+          ) : null}
+          {pack && snotel ? (
+            <li data-testid="snowpack">
+              Snowpack at SNOTEL {snotel.name}: <b>{pack}</b>
             </li>
           ) : null}
         </ul>

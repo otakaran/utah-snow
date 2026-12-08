@@ -7,7 +7,8 @@ import type { Badge } from '../../../shared/freshness.ts';
 import type { DriveMatrix } from '../../../shared/geo.ts';
 import type { ParkingDay } from '../../../shared/parking.ts';
 import { formatLocalDate } from '../../../shared/time.ts';
-import type { LiftStatus, PointForecast, ResortId, ResortSnapshot } from '../../../shared/types.ts';
+import type { LiftStatus, PointForecast, ResortId, ResortSnapshot, SnotelSeries } from '../../../shared/types.ts';
+import { fmt, type Units } from '../../../shared/units.ts';
 import type { StatusWord } from '../../ui/status.ts';
 
 const SEASON: Record<ResortSnapshot['season'], StatusWord> = {
@@ -161,4 +162,11 @@ export function bookLabel(p: ParkingDay): string {
   if (p.liftReservation) return 'Ikon reservation';
   if (p.required) return 'Book';
   return p.resort === 'snowbird' ? 'Paid lots' : 'Reservations';
+}
+
+/** The snow report's snowpack: 'SWE 8.1 in · 131 % of median' ('206 mm' in metric); null without a SWE reading. */
+export function snowpackText(s: SnotelSeries | null | undefined, units: Units): string | null {
+  if (typeof s?.sweIn !== 'number') return null;
+  const swe = units === 'metric' ? fmt('precip', s.sweIn, units).text : `${s.sweIn.toFixed(1)} in`;
+  return typeof s.pctMedian === 'number' ? `SWE ${swe} · ${s.pctMedian} % of median` : `SWE ${swe}`;
 }

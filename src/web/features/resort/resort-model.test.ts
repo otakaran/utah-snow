@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { ResortSnapshot } from '../../../shared/types.ts';
-import { daysLeft, driveInfo, groupByArea, hm12, hoursLines, resortData, span12 } from './resort-model.ts';
+import type { ResortSnapshot, SnotelSeries } from '../../../shared/types.ts';
+import {
+  daysLeft,
+  driveInfo,
+  groupByArea,
+  hm12,
+  hoursLines,
+  resortData,
+  snowpackText,
+  span12,
+} from './resort-model.ts';
 
 const lift = (id: string, area: string | null) => ({ id, name: id, state: 'open' as const, raw: 'Open', area });
 
@@ -25,6 +34,13 @@ describe('resort page helpers', () => {
     const brighton = hoursLines('brighton');
     expect(brighton.at(-1)).toMatchObject({ hours: '4:00 PM–9:00 PM', note: 'Fri–Sun; not Dec 24, Dec 25, Dec 31' });
     expect(hoursLines('alta')[0]).toEqual({ label: 'Collins, Sunnyside', hours: '9:15 AM–4:30 PM' });
+  });
+
+  it('the snowpack line: SWE and its % of median (SNOTEL)', () => {
+    const s = { sweIn: 8.1, pctMedian: 131 } as SnotelSeries;
+    expect(snowpackText(s, 'imperial')).toBe('SWE 8.1 in · 131 % of median');
+    expect(snowpackText({ ...s, pctMedian: null }, 'metric')).toBe('SWE 206 mm');
+    expect(snowpackText({ ...s, sweIn: null }, 'imperial')).toBeNull();
   });
 
   it('builds the drive line and the days left', () => {

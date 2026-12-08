@@ -45,7 +45,7 @@ describe('snowbasin: live summer page (2026-10-12)', () => {
   });
 
   it('reads live Conditions from the main report, not the header dropdown', () => {
-    expect(r.weather).toMatchObject({ baseTempF: 39, midTempF: 37, sky: 'Thunderstorms', windDir: 'SE' });
+    expect(r.weather).toMatchObject({ baseTempF: 39, midTempF: 37, sky: 'Thunderstorms', windDir: null });
     expect(r.weather.summitWindMph).toBeNull();
   });
 
@@ -89,7 +89,7 @@ describe('snowbasin: in season', () => {
     expect(r.gates).toHaveLength(18);
     expect(r.gates[0]).toEqual({ name: 'Flank Gate', state: 'open', note: null });
     expect(r.gates).toContainEqual({ name: "Lower Sister's Gate", state: 'closed', note: null });
-    expect(r.weather).toMatchObject({ baseTempF: 32, midTempF: 26, windDir: 'E' });
+    expect(r.weather).toMatchObject({ baseTempF: 32, midTempF: 26, windDir: null }); // mid 'E', no summit speed
     expect(r.weather.sky).toBe('Cloudy with Moderate/Heavy Snowfall');
     expect(r.parking).toMatchObject({ state: 'unknown', percentFull: 40, raw: '40% Full' });
     expect(r.alerts).toEqual([
