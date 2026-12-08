@@ -7,7 +7,7 @@ import liveJson from '../fixtures/roads/20261012-live.json?raw';
 import reissuedJson from '../fixtures/roads/20261207-live.json?raw';
 import { roads } from '../roads.ts';
 import type { RoadsRaw } from './raw.ts';
-import { parsePage, signSignal } from './signs.ts';
+import { parsePage, signSignal, signView } from './signs.ts';
 import { keyedPage } from './udot-keyed.ts';
 
 const CC = 'https://cottonwoodcanyons.udot.utah.gov';
@@ -190,5 +190,18 @@ describe('roads signs: rows match their configured alias by UDOT name (ids re-is
         { ...blank, LastUpdated: at(5) },
       ])?.travel,
     ).toEqual([]);
+  });
+
+  it('a duration in closure or delay wording is advisory text, not a trip', () => {
+    const lcc = (msg: string) =>
+      signSignal(signView({ id: '3687', name: '', pages: keyedPage(msg), at: null }, 'lcc'), 'lcc');
+    expect(parsePage('LCC CANYON<br/>CLOSED NEXT 2 HRS').travel).toEqual([]);
+    expect(lcc('LCC CANYON\nCLOSED NEXT 2 HRS')?.state).toBe('closed');
+    expect(lcc('EXPECT DELAYS\nUP TO 1 HR')?.state).toBe('delays');
+    expect(parsePage('CLOSED<br/>REOPENS IN 1HR 30MIN')).toMatchObject({
+      travel: [],
+      advisory: ['CLOSED', 'REOPENS IN 1HR 30MIN'],
+    });
+    expect(parsePage('TIME TO<br/>PARK CITY<br/>1 HR').travel).toEqual([{ dest: 'TIME TO PARK CITY', min: 60 }]);
   });
 });

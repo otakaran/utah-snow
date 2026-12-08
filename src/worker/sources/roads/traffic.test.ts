@@ -114,6 +114,9 @@ describe('roads traffic: events filed under a road name reach their corridor', (
     const i80 = closure('Dwight D. Eisenhower Highway', 'EB I-80 Parleys Canyon MP 130');
     expect([i80.route, states('parleys', i80)]).toEqual(['I-80', [['UDOT event', 'closed']]]);
     expect(closure('Homestead Road', 'I-80 at Jeremy Ranch | PIN 19918').route).toBe('I-80');
+    expect(closure('Homestead Road', 'Northbound US-89 at Main St').route).toBe('US-89');
+    const street = closure('1300 East', '1300 E under I-80 near Parleys Way'); // the route is only mentioned
+    expect([street.route, states('parleys', street)]).toEqual([null, []]);
   });
 
   it('the pass rule still holds for them: mileposts above Brighton are the Guardsman note', () => {
