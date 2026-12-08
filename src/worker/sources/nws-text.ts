@@ -13,7 +13,8 @@ export const ALERT_ZONES = ['UTZ105', 'UTZ108', 'UTZ110', 'UTZ111'] as const;
 export const ALERTS_URL = `https://api.weather.gov/alerts/active?zone=${ALERT_ZONES.join(',')}`;
 export const AFD_LINK = 'https://forecast.weather.gov/product.php?site=SLC&issuedby=SLC&product=AFD';
 const MAX_KEY_MESSAGES = 1200;
-const SECTION_RE = /^\.([A-Z /]+)\.\.\./m;
+// '.KEY MESSAGES...' and, in the ~12Z/00Z aviation updates that carry the text over, '.KEY MESSAGES, Issued 1145 AM…'.
+const SECTION_RE = /^\.([A-Z /]+?)(?:,[^\n]*?)?\.\.\./m;
 const SPLIT_RE = /^[ \t]*&&[ \t]*$/m;
 const BULLET_RE = /\n(?=[ \t]*(?:[-*•]|\d+\.)[ \t])/g;
 const ZONE_RE = /([A-Z]{2}[CZ]\d{3})\/?$/;
