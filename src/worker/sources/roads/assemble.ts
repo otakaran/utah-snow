@@ -76,6 +76,25 @@ function guardsmanNote(posts: PostFacts[], signals: Signal[], carried: string | 
   return post ?? (event ? `Guardsman Pass: ${event}`.slice(0, 300) : carried);
 }
 
+/**
+ * Lots full today: per resort, the newest of today's posts that names it on a parking line decides, so a later
+ * 'Parking update from Alta' (the reopen, posted as an image) clears the morning's 'FULL: Alta … parking'.
+ */
+function parkingToday(posts: PostFacts[], now: number): Set<ResortId> {
+  const today = localDate(now);
+  const seen = new Set<ResortId>();
+  const full = new Set<ResortId>();
+  for (const p of posts) {
+    if (localDate(p.ms) !== today) continue;
+    for (const r of p.parkingNews) {
+      if (seen.has(r)) continue;
+      seen.add(r);
+      if (p.parkingFull.includes(r)) full.add(r);
+    }
+  }
+  return full;
+}
+
 export function assembleCorridor(inp: CorridorInput): RoadStatus {
   const { corridor: c, now, posts, prev, signals } = inp;
   const up = posts !== null;
@@ -132,10 +151,7 @@ export function assembleCorridor(inp: CorridorInput): RoadStatus {
     headline += INTERLODGE_NOTE;
   }
 
-  const today = localDate(now);
-  const parking = new Set<ResortId>(
-    up ? list.filter((p) => localDate(p.ms) === today).flatMap((p) => p.parkingFull) : (prev?.parkingFull ?? []),
-  );
+  const parking = up ? parkingToday(list, now) : new Set<ResortId>(prev?.parkingFull ?? []);
   for (const s of inp.signs) for (const r of parkingIn((s.advisory ?? '').toUpperCase())) parking.add(r);
 
   const lp = list[0];

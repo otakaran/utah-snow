@@ -84,6 +84,14 @@ describe('classifyPost: spec sentences (§5.6)', () => {
     expect(facts('<p>SR-190 travelers: Brighton Resort parking lot is FULL</p>').parkingFull).toEqual(['brighton']);
   });
 
+  it("UDOT's 2026 parking format (Dec 6 posts 13727, 13731) and a road closure that is not a lot", () => {
+    expect(facts('<p>❌ FULL:&nbsp; Alta Ski Area and Town of Alta parking</p>').parkingFull).toEqual(['alta']);
+    expect(facts('<p>❌ FULL: BrightonResort parking reservations</p>').parkingFull).toEqual(['brighton']);
+    expect(facts('<p>Alta: FULL CLOSURE of the road above Snowbird</p>').parkingFull).toEqual([]);
+    const update = facts('<p>🅿️ SR-210: Parking update from Alta Ski Area and Town of Alta</p>');
+    expect([update.parkingFull, update.parkingNews]).toEqual([[], ['alta']]);
+  });
+
   it('interlodge wins; a post that matches no rule is info', () => {
     expect(facts('<p>Town of Alta: INTERLODGE in effect until further notice. SR-210 closed.</p>').state).toBe(
       'interlodge',

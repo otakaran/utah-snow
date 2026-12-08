@@ -6,6 +6,7 @@ import inseason0105 from './fixtures/roads/20260105-inseason.json?raw';
 import inseason0110 from './fixtures/roads/20260110-inseason.json?raw';
 import guardsmanJson from './fixtures/roads/20261012-guardsman.json?raw';
 import liveJson from './fixtures/roads/20261012-live.json?raw';
+import parkingJson from './fixtures/roads/20261206-parking.json?raw';
 import syntheticJson from './fixtures/roads/roads-synthetic.json?raw';
 import type { RoadsRaw } from './roads/raw.ts';
 import { roads } from './roads.ts';
@@ -155,6 +156,15 @@ describe('roads: in-season Wayback feeds', () => {
     expect([moved?.state, moved?.tractionLaw]).toEqual(['traction', true]);
     const morning = run(wpOnly({ [WB]: list }), '2026-01-05T14:40:00Z')['roads:parleys'];
     expect([morning?.state, morning?.headline]).toEqual(['open', '']);
+  });
+
+  it('2026-12-06 lot-full posts: the newest same-day parking post per resort wins (Alta reopened at 1:35 pm)', () => {
+    const list = posts(parkingJson);
+    const at = (iso: string) => run(wpOnly({ [CC]: upTo(list, iso) }), iso);
+    expect(at('2026-12-06T19:00:00Z')['roads:lcc']?.parkingFull).toEqual(['alta']);
+    expect(at('2026-12-06T19:00:00Z')['roads:bcc']?.parkingFull).toEqual(['brighton']);
+    expect(at('2026-12-06T21:00:00Z')['roads:lcc']?.parkingFull).toEqual([]);
+    expect(at('2026-12-07T08:00:00Z')['roads:bcc']?.parkingFull).toEqual([]); // a new Denver day
   });
 
   it('2026-01-09 "Traction Law LIFTED" supersedes an earlier traction post', () => {
