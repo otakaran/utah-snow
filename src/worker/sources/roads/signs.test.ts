@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { RoadStatus } from '../../../shared/types.ts';
+import { BASES } from '../../../../config/bases.ts';
+import { liveDelayMin } from '../../../shared/geo.ts';
+import { isoUtc } from '../../../shared/time.ts';
+import type { RoadStatus, Snapshot } from '../../../shared/types.ts';
 import liveJson from '../fixtures/roads/20261012-live.json?raw';
 import reissuedJson from '../fixtures/roads/20261207-live.json?raw';
 import { roads } from '../roads.ts';
 import type { RoadsRaw } from './raw.ts';
-import { signSignal } from './signs.ts';
+import { parsePage, signSignal } from './signs.ts';
+import { keyedPage } from './udot-keyed.ts';
 
 const CC = 'https://cottonwoodcanyons.udot.utah.gov';
 const WB = 'https://wasatchback.udot.utah.gov';
@@ -112,5 +116,40 @@ describe('roads signs: rows match their configured alias by UDOT name (ids re-is
     };
     expect(signSignal(view, 'parleys')?.state).toBe('unknown');
     expect(signSignal({ ...view, advisory: 'TRACTION DEVICES REQ' }, 'parleys')?.state).toBe('traction');
+  });
+
+  it('travel times of an hour or more: "1hr 5min" is 65 min, the hours never land in the destination', () => {
+    const travel = (page: string) => parsePage(page).travel;
+    // keyed form (newline pages, tab before the time) and keyless form (<br/>, &nbsp;)
+    expect(keyedPage('BIG  COTTONWOOD\nCANYON  TOP\n1hr 5min').flatMap(travel)).toEqual([
+      { dest: 'BIG COTTONWOOD CANYON TOP', min: 65 },
+    ]);
+    expect(keyedPage('TIME TO\nPARK CITY\t1hr 25min\nI-84\t34min').flatMap(travel)).toEqual([
+      { dest: 'TIME TO PARK CITY', min: 85 },
+      { dest: 'TIME TO I-84', min: 34 },
+    ]);
+    expect(travel('BIG  COTTONWOOD<br/>CANYON  TOP<br/>2hr 42min')).toEqual([
+      { dest: 'BIG COTTONWOOD CANYON TOP', min: 162 },
+    ]);
+    expect(travel('TIME TO<br/>PARK CITY&nbsp;1hr<br/>I-84&nbsp;2 HR')).toEqual([
+      { dest: 'TIME TO PARK CITY', min: 60 },
+      { dest: 'TIME TO I-84', min: 120 },
+    ]);
+    expect(travel('ST GEORGE<br/>13 MINS')).toEqual([{ dest: 'ST GEORGE', min: 13 }]);
+  });
+
+  it('an hour-plus keyed sign reaches liveDelayMin whole: LCC "1hr 5min" is +41 over the 24 min baseline', () => {
+    const r = raw(null);
+    r.keyed = true;
+    const sign = {
+      Name: '6200 S / SR-190 @ 3200 E, HDY',
+      Messages: ['LITTLE  COTTONWOOD\nCANYON  TOP\n1hr 5min'],
+      LastUpdated: NOW / 1000 - 120,
+    };
+    r.signs = [[sign]];
+    const data = run(r)['roads:lcc'];
+    const meta = { source: 'roads:lcc', fetchedAt: null, okAt: isoUtc(NOW), asOf: null };
+    const snap = { roads: { lcc: { data, meta: { ...meta, status: 'ok', failCount: 0, staleAfterMin: 25 } } } };
+    expect(liveDelayMin(snap as unknown as Snapshot, 'alta', BASES['cottonwood-heights'], NOW)).toBe(41);
   });
 });

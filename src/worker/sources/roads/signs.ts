@@ -14,8 +14,13 @@ export interface SignRow {
   at: string | null;
 }
 
-const TRAVEL_LAST_RE = /^(\d+)\s*MIN$/i;
-const TRAVEL_LINE_RE = /^(.+?)\s+(\d+)\s*MIN$/i;
+// A travel time: '13min', '13 MIN', '1hr 5min', '2 HR' (UDOT writes hours from 60 min up: '1hr 25min', '2hr 42min').
+const TIME = String.raw`(?:(\d+)\s*HRS?(?:\s*(\d+)\s*MINS?)?|(\d+)\s*MINS?)`;
+const TRAVEL_LAST_RE = new RegExp(`^${TIME}$`, 'i');
+const TRAVEL_LINE_RE = new RegExp(`^(.+?)\\s+${TIME}$`, 'i');
+/** Minutes of a TIME match's groups (hours, minutes after hours, minutes alone). */
+const minutesOf = (h?: string, hm?: string, m?: string): number =>
+  h === undefined ? Number(m) : Number(h) * 60 + Number(hm ?? 0);
 const SPEED_RE = /^\d+$/;
 export const SIGN_FLAG_RE = /TRACTION|CHAIN|4WD|AWD|CLOSED|AVALANCHE|INTERLODGE|DELAY|CONGESTION|CRASH|ACCIDENT/i;
 const SIGN_TRACTION_RE = /TRACTION|CHAIN|4WD|AWD|4X4/i;
@@ -35,14 +40,18 @@ export function parsePage(page: string): { lines: string[]; travel: SignView['tr
   const lines = pageLines(page);
   const last = TRAVEL_LAST_RE.exec(lines[lines.length - 1] ?? '');
   if (last && lines.length > 1) {
-    return { lines, travel: [{ dest: lines.slice(0, -1).join(' '), min: Number(last[1]) }], advisory: [] };
+    return {
+      lines,
+      travel: [{ dest: lines.slice(0, -1).join(' '), min: minutesOf(last[1], last[2], last[3]) }],
+      advisory: [],
+    };
   }
   const travel: SignView['travel'] = [];
   const header: string[] = [];
   const advisory: string[] = [];
   for (const line of lines) {
     const m = TRAVEL_LINE_RE.exec(line);
-    if (m) travel.push({ dest: [...header, m[1] ?? ''].join(' '), min: Number(m[2]) });
+    if (m) travel.push({ dest: [...header, m[1] ?? ''].join(' '), min: minutesOf(m[2], m[3], m[4]) });
     else if (SPEED_RE.test(line)) continue;
     else if (travel.length) advisory.push(line);
     else header.push(line);
