@@ -157,6 +157,52 @@ test('a resort page keeps its place on Back and reload; a new resort starts at t
   await expect.poll(y).toBe(0);
 });
 
+// 2026-12-07 review: on WebKit, Back -> Forward -> Back put the briefing at the resort page's y (hashchange already
+// carried the target's scroll position) and a reload kept it.
+test('Back and Forward across briefing, resort and weather keep three places, reloads included', async ({ page }) => {
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  const at = async (want: number) => expect.poll(async () => Math.abs((await y()) - want)).toBeLessThan(50);
+  const scrollMost = async (want: number) => {
+    const v = await page.evaluate((w) => Math.min(w, document.documentElement.scrollHeight - innerHeight - 10), want);
+    await page.evaluate((top) => scrollTo(0, top), v);
+    return v;
+  };
+  const go = async (hash: string, ready: string) => {
+    await page.evaluate((h) => {
+      location.hash = h;
+    }, hash);
+    await expect(page.getByTestId(ready)).toBeVisible();
+    await at(0);
+  };
+  await page.goto('/');
+  await expect(page.getByTestId('forecast')).toBeVisible();
+  const b = await scrollMost(1500);
+  await go('#/resort/alta', 'info');
+  const r = await scrollMost(900);
+  await go('#/weather?r=alta', 'weather');
+  const w = await scrollMost(600);
+  expect(new Set([b, r, w]).size).toBe(3);
+  expect(Math.min(b, r, w)).toBeGreaterThan(200);
+
+  const back = page.goBack.bind(page);
+  const fwd = page.goForward.bind(page);
+  for (const [move, want] of [
+    [back, r],
+    [back, b],
+    [fwd, r],
+    [fwd, w],
+    [back, r],
+    [back, b],
+    [fwd, r],
+    [back, b],
+  ] as const) {
+    await move();
+    await at(want);
+    await page.reload();
+    await at(want);
+  }
+});
+
 test('avalanche shows both UAC zones with the labelled scale and links even without ratings', async ({ page }) => {
   await page.goto('/');
   const zones = page.getByTestId('avalanche').getByTestId('avy-zone');

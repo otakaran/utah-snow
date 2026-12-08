@@ -130,12 +130,23 @@ export const route = signal<Route>(BRIEFING);
 // id in history.state, the y of the entry being left is kept per id (also in sessionStorage, so a build-guard reload
 // keeps its place), and an entry seen before gets its y back once the page has grown tall enough. A new entry starts
 // at the top.
+// When to read the y being left (measured 2026-12-07, Playwright Chromium and WebKit; .cache/rv/order.mjs):
+// - Every hash navigation fires popstate, then hashchange. At popstate scrollY is still the page being left in both
+//   engines: setting location.hash, Back and Forward alike.
+// - At hashchange Chromium still has it too, but WebKit has already applied the target entry's y on Forward
+//   (scrollRestoration 'manual' notwithstanding). Reading scrollY there saved the wrong page's y (WebKit
+//   Back -> Forward -> Back landed the briefing at the resort's 900, and a reload kept it).
+// - The scroll event trails a programmatic scrollTo by a frame, so the last scroll event's y can be stale when a
+//   navigation follows in the same frame (the flake cd8fd45 fixed); it is only the fallback for a hashchange that
+//   came without a popstate.
 const SCROLL_KEY = 'utahsnow.scroll';
 const KEEP_ENTRIES = 50;
 const RESTORE_FRAMES = 60; // about 1 s for late content (cards, cams) to make the page tall enough
 const savedY = new Map<string, number>(readScroll());
 let entryId = '';
 let restoreToken = 0;
+let leaveY: number | null = null; // scrollY at the latest popstate: the page being left
+let eventY = 0; // the last scroll event's y (fallback only)
 
 function readScroll(): [string, number][] {
   try {
@@ -146,11 +157,11 @@ function readScroll(): [string, number][] {
   }
 }
 
-/** Remembers the current entry's y (memory and sessionStorage). */
-function saveScroll(): void {
+/** Remembers `y` for the current entry (memory and sessionStorage). */
+function saveScroll(y: number): void {
   if (!entryId) return;
   savedY.delete(entryId); // re-insert: the newest entries survive the KEEP_ENTRIES trim
-  savedY.set(entryId, Math.round(scrollY)); // still the page being left: the new route has not rendered yet
+  savedY.set(entryId, Math.round(y));
   try {
     sessionStorage.setItem(SCROLL_KEY, JSON.stringify([...savedY].slice(-KEEP_ENTRIES)));
   } catch {
@@ -195,7 +206,8 @@ export function startRouter(wallDefaults: () => WallParams = () => WALL_DEFAULTS
       location.replace('#/'); // fires hashchange, which lands on the briefing
       return;
     }
-    if (!first) saveScroll(); // the entry being left, before the new page renders and clamps scrollY
+    if (!first) saveScroll(leaveY ?? eventY); // the entry being left (see the event order above)
+    leaveY = null;
     const seen = enterEntry();
     const prev = route.peek();
     route.value = next;
@@ -210,7 +222,9 @@ export function startRouter(wallDefaults: () => WallParams = () => WALL_DEFAULTS
   const stopRestore = () => restoreToken++;
   addEventListener('wheel', stopRestore, { passive: true });
   addEventListener('touchstart', stopRestore, { passive: true });
-  addEventListener('pagehide', saveScroll); // a reload (build guard) keeps this entry's place
+  addEventListener('scroll', () => (eventY = scrollY), { passive: true });
+  addEventListener('popstate', () => (leaveY = scrollY));
+  addEventListener('pagehide', () => saveScroll(scrollY)); // a reload (build guard) keeps this entry's place
   addEventListener('hashchange', () => sync(false));
   sync(true);
 }
