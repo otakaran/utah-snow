@@ -1,9 +1,11 @@
 // Pure text helpers for the pick card (unit-tested in labels.test.ts). No DOM, no signals.
+import { ALTA_BOARD } from '../../../../config/cams/alta.ts';
 import { TRIP } from '../../../../config/ikon.ts';
+import { STRATEGY } from '../../../../config/strategy.ts';
 import type { CapDay } from '../../../shared/caps.ts';
 import { remaining } from '../../../shared/caps.ts';
-import { formatLocalDate } from '../../../shared/time.ts';
-import type { CapGroupId, PickMember, Tier } from '../../../shared/types.ts';
+import { formatLocalDate, isBetweenLocal, localDate } from '../../../shared/time.ts';
+import type { CapGroupId, PickMember, PickMode, PickResult, Tier } from '../../../shared/types.ts';
 import { fmt, type Qty, type Units } from '../../../shared/units.ts';
 
 export const TIER_LABEL: Record<Tier, string> = { deep: 'Deep', good: 'Good', soft: 'Soft', quiet: 'Quiet' };
@@ -26,6 +28,50 @@ export const previewLabel = (short = false): string => {
   const day = formatLocalDate(TRIP.start, 'md');
   return short ? `Preview · trip ${day}` : `Preview (trip starts ${day})`;
 };
+
+/** The band's label, and a short form for phones (`short` null: the long one fits). After the trip the card's title
+ * says 'Trip over', so the band only carries the date. */
+export function modeLabel(
+  r: Pick<PickResult, 'mode' | 'scope' | 'date'> | null,
+  now: number,
+): { long: string; short: string | null } {
+  if (r?.mode === 'preview') return { long: previewLabel(), short: previewLabel(true) };
+  if (r?.mode === 'post') return { long: formatLocalDate(now, 'short'), short: null };
+  if (r?.mode === 'tomorrow') {
+    const day = formatLocalDate(r.date, 'short');
+    const long = r.scope === 'me' ? `My pick tomorrow · ${day}` : `Tomorrow's pick · ${day}`;
+    return { long, short: `Tomorrow · ${day}` };
+  }
+  const day = formatLocalDate(now, 'short');
+  return r?.scope === 'me'
+    ? { long: `My pick · ${day}`, short: null }
+    : { long: `Today's pick · ${day}`, short: `Today · ${day}` };
+}
+
+/** The day the crew chips edit for a shown result: tomorrow's run edits tomorrow's crew, any other today's. */
+export const chipDate = (r: Pick<PickResult, 'mode' | 'date'>, now: number): string =>
+  r.mode === 'tomorrow' ? r.date : localDate(now);
+
+/** The ★ flag of the pick's resort elsewhere (cards, #/cams): a preview is not today's pick. */
+export const pickFlag = (mode: PickMode | null | undefined): string =>
+  mode === 'preview' ? 'Preview pick' : "Today's pick";
+
+/** The overnight number's caption: after Alta's 16:00 board clear this morning's report is 'Last night'. */
+export const overnightCaption = (nowMs: number): string =>
+  isBetweenLocal(nowMs, ALTA_BOARD.clears[1], '24:00') ? 'Last night' : 'Overnight';
+
+/** One plain line on how the score works, built from STRATEGY so it cannot drift (the collapsed block). */
+export function scoreExplainer(units: Units): string {
+  const t = STRATEGY.tiers;
+  const s = (v: number) => snowQty(v, units).text;
+  const n = (v: number) => snowQty(v, units).value;
+  const half = STRATEGY.extra24Weight === 0.5 ? 'half' : `${STRATEGY.extra24Weight} ×`;
+  return (
+    `Score ≈ fresh snow in inches (overnight + ${half} the rest of the 24 h) × resort factor, minus drive, ` +
+    `capped-day and parking costs. Quiet < ${s(t.soft)}, Soft ${n(t.soft)}–${s(t.good)}, ` +
+    `Good ${n(t.good)}–${s(t.deep)}, Deep ${s(t.deep)}+.`
+  );
+}
 
 /** The §10.3 day-cost reason ('Spends 1 Alta/Snowbird day each (crew min 4 → 3): …'). */
 export const isDayCost = (reason: string): boolean => reason.startsWith('Spends ');

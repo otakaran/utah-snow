@@ -12,6 +12,7 @@ import { clockRel, qty } from '../../lib/format.ts';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
 import { isStale, resortFreshWord, resortWord } from '../../ui/status.ts';
+import { overnightCaption } from '../pick-card/index.ts';
 import { Amount, Count, Tile } from './Amount.tsx';
 import { bookLabel, type DaysLeft, type DriveInfo, ofTotal, resortData } from './resort-model.ts';
 
@@ -103,7 +104,7 @@ export function ResortHead({ id, block, drive, today, now, units, days }: Props)
         {pre ? null : (
           <p class="rs-big">
             <Amount kind="snow" value={r?.snow.overnightIn} units={units} class="rs-snow" />
-            <span class="rs-label">Overnight</span>
+            <span class="rs-label">{overnightCaption(now)}</span>
             {r?.snow.reportAt ? <span class="rs-dim rs-small">report {clockRel(r.snow.reportAt, now)}</span> : null}
           </p>
         )}

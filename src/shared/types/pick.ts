@@ -56,6 +56,19 @@ export interface PickFresh {
   dayIn: number;
   source: 'report' | 'snotel' | 'forecast' | 'none';
   label: string; // 'resort report 6:05 AM', 'SNOTEL Atwater', 'NWS forecast issued 4:12 AM', 'no data'
+  /** How a report's overnightIn was read when it is not the resort's own overnight figure: Snowbird's 24 h total
+   * (it folds overnight into new24) or Deer Valley's base/summit average. The hero shows the resort's own figure. */
+  basis?: '24h' | 'avg';
+}
+
+/** Why a resort is out of the run; the reason text is for people, the code for logic (the DV booking nudge). */
+export type ExcludeCode = 'zero-days' | 'skiers-only' | 'not-open' | 'dv-reservation' | 'road' | 'all-hold';
+
+export interface PickExcluded {
+  resort: ResortId;
+  reasons: string[];
+  codes: ExcludeCode[]; // one per reason
+  fresh: PickFresh; // its snow, so the ridge and the "… is out" line still show a figure
 }
 
 export interface RankedResort {
@@ -89,9 +102,9 @@ export interface PickResult {
   members: PickMember[];
   pick: ResortId | null;
   tier: Tier | null;
-  lowValue: boolean; // the pick spends a day below its save-threshold: 'consider a rest day'
+  lowValue: boolean; // a quiet-tier pick (< 3″) that spends a capped day below its save-threshold: 'consider a rest day'
   ranked: RankedResort[]; // [pick, ...the rest by net desc]
-  excluded: { resort: ResortId; reasons: string[] }[];
+  excluded: PickExcluded[];
   thresholds: Partial<Record<CapGroupId, GroupThreshold>>;
   divergences: { personId: string; name: string; resort: ResortId; gain: number }[];
   actions: { label: string; url: string }[];

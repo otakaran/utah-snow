@@ -2,7 +2,7 @@
 // details. Name outranks the number; OVERNIGHT sits under it; the ridge keeps every number on one baseline.
 import type { PickResult } from '../../../shared/types.ts';
 import { units } from '../../data/settings.ts';
-import { firstLoadFailed, snapshot } from '../../data/snapshot.ts';
+import { firstLoadFailed, serverNow, snapshot } from '../../data/snapshot.ts';
 import { previewLabel } from './labels.ts';
 import { NO_DATA, PickHero } from './PickCard.tsx';
 import { Ridge } from './Ridge.tsx';
@@ -37,7 +37,12 @@ export function PickCompact({ result, ridge = true }: PickCompactProps) {
         )}
         {why ? <p class="pick-compact-why">{why}</p> : null}
         {ridge ? (
-          <Ridge values={overnightAll(snapshot.value, r)} pick={live ? r.pick : null} units={u} baseline />
+          <Ridge
+            values={overnightAll(snapshot.value, r, serverNow.value)}
+            pick={live ? r.pick : null}
+            units={u}
+            baseline
+          />
         ) : null}
       </div>
     </section>

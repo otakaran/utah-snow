@@ -9,15 +9,13 @@ import { useState } from 'preact/hooks';
 import { RESORTS } from '../../../../config/resorts.ts';
 import { ageMin, badge } from '../../../shared/freshness.ts';
 import { parkingCal } from '../../../shared/parking.ts';
-import { localDate } from '../../../shared/time.ts';
 import type { Block, ResortId, ResortSnapshot } from '../../../shared/types.ts';
-import { fmt, type Units } from '../../../shared/units.ts';
-import { clockRel } from '../../lib/format.ts';
-import { Countdown } from '../../ui/Countdown.tsx';
+import type { Units } from '../../../shared/units.ts';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
 import { isStale, resortFreshWord, resortWord } from '../../ui/status.ts';
-import { type DaysPart, liftsText, preseasonLine, trailsText, windText } from './resort-facts.ts';
+import { DaysLeft, PreSeason, Snow } from './CardParts.tsx';
+import { type DaysPart, liftsText, trailsText, windText } from './resort-facts.ts';
 
 export interface ResortCardProps {
   id: ResortId;
@@ -25,6 +23,8 @@ export interface ResortCardProps {
   now: number;
   units: Units;
   isPick: boolean;
+  /** The pick flag's words: "Today's pick", "Preview pick" (pick-card pickFlag). */
+  flag: string;
   /** Local date the parking rules apply to (the pick's target date). */
   date: string;
   drive: string;
@@ -32,63 +32,6 @@ export interface ResortCardProps {
   hero: ComponentChildren;
   /** One-column phones: a <details> that only the pick opens by itself. */
   compact: boolean;
-}
-
-/** '6 me · 4 crew min', each number first. */
-function DaysLeft({ parts }: { parts: DaysPart[] }) {
-  return (
-    <>
-      {parts.map((x, i) => (
-        <span key={x.label}>
-          {i > 0 ? ' · ' : ''}
-          {x.n === null ? null : <span class="num">{x.n} </span>}
-          {x.label}
-        </span>
-      ))}
-    </>
-  );
-}
-
-function PreSeason({ id, now }: { id: ResortId; now: number }) {
-  const open = RESORTS[id].projectedOpen;
-  const today = localDate(now);
-  return (
-    <div class="rc-pre">
-      {open ? <Countdown today={today} to={open} word="to opening" /> : null}
-      <p>{preseasonLine(id, today)}</p>
-    </div>
-  );
-}
-
-function Snow({ data, units, now }: { data: Partial<ResortSnapshot> | null; units: Units; now: number }) {
-  const s = data?.snow;
-  const old = s?.reportIsToday === false; // yesterday's overnight is not this morning's
-  const big = fmt('snow', old ? null : s?.overnightIn, units);
-  return (
-    <dl class="rc-snow">
-      {old ? (
-        <div class="rc-old">
-          <dt>Last report</dt>
-          <dd>{clockRel(s?.reportAt, now)}</dd>
-        </div>
-      ) : null}
-      <div class="rc-snow-main">
-        <dt>Overnight</dt>
-        <dd class="num rc-big">
-          {big.value}
-          {big.unit ? <span class="rc-unit">{big.unit}</span> : null}
-        </dd>
-      </div>
-      <div>
-        <dt>24 h</dt>
-        <dd class="num">{fmt('snow', s?.new24hIn, units).text}</dd>
-      </div>
-      <div>
-        <dt>Base</dt>
-        <dd class="num">{fmt('snow', s?.baseDepthIn, units).text}</dd>
-      </div>
-    </dl>
-  );
 }
 
 export function ResortCard(p: ResortCardProps) {
@@ -109,7 +52,7 @@ export function ResortCard(p: ResortCardProps) {
     <>
       {p.isPick ? (
         <span class="rc-flag">
-          <span aria-hidden="true">★</span> Today's pick
+          <span aria-hidden="true">★</span> {p.flag}
         </span>
       ) : null}
       <h3 class="rc-name">{def.name}</h3>
@@ -169,7 +112,7 @@ export function ResortCard(p: ResortCardProps) {
   );
   const root = {
     class: `rc${p.isPick ? ' is-pick' : ''}`,
-    'aria-label': p.isPick ? `${def.name}, today's pick` : def.name,
+    'aria-label': p.isPick ? `${def.name}, ${p.flag.toLowerCase()}` : def.name,
     'data-testid': 'resort-card',
     'data-resort': p.id,
   };

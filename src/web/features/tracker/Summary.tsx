@@ -60,7 +60,7 @@ function Chip({ c, t }: { c: CapCell; t: GroupThreshold | undefined }) {
             </span>
           ) : null}
           {free ? <span>use it or lose it</span> : null}
-          {from ? <span>free from {from}</span> : null}
+          {from ? <span>use-it-or-lose-it from {from}</span> : null}
         </span>
       ) : null}
     </td>

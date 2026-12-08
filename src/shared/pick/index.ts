@@ -9,6 +9,7 @@ import { pickMode } from '../time.ts';
 import type { PickArgs, PickResult, RankedResort } from '../types.ts';
 import { actions, inputs } from './actions.ts';
 import { buildCtx, type Ctx, resolveMembers } from './crew.ts';
+import { dvNudge, explain } from './explain.ts';
 import type { RunMode } from './fresh.ts';
 import { rankWithPick, scoreAll, tierOf } from './rank.ts';
 import { previewReason, signed } from './reasons.ts';
@@ -33,11 +34,13 @@ function divergences(args: PickArgs, ctx: Ctx, top: RankedResort): PickResult['d
 
 function run(args: PickArgs, mode: RunMode, target: string): PickResult {
   const ctx = buildCtx(args, mode, target);
-  const { ranked: byNet, excluded } = scoreAll(ctx);
-  const ranked = rankWithPick(byNet);
+  const scored = scoreAll(ctx);
+  const ranked = rankWithPick(scored.ranked);
   const top = ranked[0] ?? null;
   const diverge = top ? divergences(args, ctx, top) : [];
+  const nudge = top ? dvNudge(ctx, top, scored.excluded) : null;
   if (top) {
+    explain(ctx, top, scored, nudge);
     if (mode === 'preview') top.reasons.unshift(previewReason(target));
     for (const d of diverge) top.reasons.push(`${d.name} would pick ${RESORTS[d.resort].name} ${signed(d.gain)}`);
   }
@@ -48,12 +51,12 @@ function run(args: PickArgs, mode: RunMode, target: string): PickResult {
     members: ctx.members,
     pick: top?.resort ?? null,
     tier: top ? tierOf(top.eff) : null,
-    lowValue: top?.cls === 2,
+    lowValue: top !== null && top.cls === 2 && tierOf(top.eff) === 'quiet', // deeper days say what they spend
     ranked,
-    excluded,
+    excluded: scored.excluded.map(({ why: _, ...x }) => x),
     thresholds: thresholdsOut(ctx.groups),
     divergences: diverge,
-    actions: actions(ctx, top),
+    actions: actions(ctx, top, nudge !== null),
     inputs: inputs(ctx),
   };
 }

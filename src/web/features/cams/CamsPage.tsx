@@ -13,6 +13,7 @@ import { JumpBar, type JumpItem } from '../../ui/JumpBar.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
 import { roadView, showTraction } from '../conditions/index.ts';
+import { crewPick, pickFlag } from '../pick-card/index.ts';
 import { CamGallery, resortGallery } from './CamGallery.tsx';
 import { visibleCams } from './cam-view.ts';
 import { InchPlate } from './InchPlate.tsx';
@@ -62,7 +63,7 @@ export function CamsPage({ pick = null }: Props) {
             class={isPick ? 'cams-sec cams-sec-pick' : 'cams-sec'}
             sub={
               <>
-                {isPick ? "Today's pick · " : ''}
+                {isPick ? `${pickFlag(crewPick.value?.mode)} · ` : ''}
                 {n} cams{off > 0 ? ` · ${off} more not streaming` : ''} ·{' '}
                 <a class="cams-sub-link" href={`#/resort/${id}`}>
                   Resort page

@@ -1,5 +1,7 @@
-// Every source with its freshness badge and age (the header dot's popover, spec §8.1). Presentational only.
+// Every source with its freshness badge and age (the header dot's popover, spec §8.1), by its people-facing name
+// (the row id stays in the tooltip). Presentational only.
 import type { Badge } from '../../shared/freshness.ts';
+import { sourceLabel } from '../lib/source-label.ts';
 import { FreshnessBadge } from './FreshnessBadge.tsx';
 
 export interface SourceRow {
@@ -16,7 +18,9 @@ export function SourceList({ rows }: { rows: readonly SourceRow[] }) {
     <ul class="src-list">
       {rows.map((r) => (
         <li key={r.id} class="src-row">
-          <code class="src-id">{r.id}</code>
+          <span class="src-id" title={r.id}>
+            {sourceLabel(r.id)}
+          </span>
           {r.via ? <span class="src-id">via {r.via}</span> : null}
           <FreshnessBadge badge={r.badge} age={r.age} />
           {r.error ? <span class="src-error">{r.error}</span> : null}

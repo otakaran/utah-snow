@@ -57,7 +57,7 @@ export function snap(nowMs: number, opts: SnapOpts = {}): Snapshot {
       todayDaytimeSnowIn: 0,
       tonightSnowIn: opts.tonight?.[r] ?? 0,
       tomorrowDaytimeSnowIn: opts.tomorrowDay?.[r] ?? 0,
-      overnight: { snowIn: 0, issuedAt: isoUtc(nowMs - 60 * MIN) },
+      overnight: { snowIn: 0, issuedAt: isoUtc(nowMs - 60 * MIN), to: isoUtc(at(`${localDate(nowMs)} 08:00`)) },
       updateTime: isoUtc(nowMs - 60 * MIN),
       days: [],
     };

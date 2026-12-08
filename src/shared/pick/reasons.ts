@@ -33,12 +33,23 @@ export const clockAt = (date: string, hm: string): string => formatClock(zonedTo
 
 const label = (g: CapGroupId): string => CAP_GROUPS[g].label;
 
-/** '14″ overnight (resort report 6:05 AM) + 3″ forecast today'. */
+/**
+ * '14″ overnight (resort report 6:05 AM), 17″ in 24 h + 3″ forecast today'. Snowbird's figure is its 24 h total
+ * ('14″ in 24 h (…)') and Deer Valley's the base/summit average, so the line says what the number is.
+ */
 export function snowLine(f: PickFresh, tomorrow: boolean, units: Units): string {
   if (f.source === 'none') return tomorrow ? 'No forecast for tonight' : 'No overnight snow data';
   const disc = f.source === 'forecast' ? `, ×${STRATEGY.forecastDiscount}` : '';
-  const head = `${snow(f.overnightIn, units)} ${tomorrow ? 'tonight' : 'overnight'} (${f.label}${disc})`;
-  const extra = f.extraIn > 0 ? ` + ${snow(f.extraIn, units)} more in 24 h` : '';
+  const what =
+    f.basis === '24h'
+      ? 'in 24 h'
+      : f.basis === 'avg'
+        ? 'overnight, base/summit average'
+        : tomorrow
+          ? 'tonight'
+          : 'overnight';
+  const head = `${snow(f.overnightIn, units)} ${what} (${f.label}${disc})`;
+  const extra = f.extraIn > 0 ? `, ${snow(f.overnightIn + f.extraIn, units)} in 24 h` : '';
   const day = f.dayIn > 0 ? ` + ${snow(f.dayIn, units)} forecast ${tomorrow ? 'tomorrow' : 'today'}` : '';
   return `${head}${extra}${day}`;
 }
@@ -48,22 +59,28 @@ export interface DayLineCtx {
   sx: number;
   crewMin: boolean; // crew scope with several members: '(crew min 7 → 6)' instead of '(7 → 6 left)'
   units: Units;
+  picked?: boolean; // the pick's own line: a day below its save-threshold is spent, not saved
 }
 
-/** The day-cost line: unlimited, use-it-or-lose-it, spends a day, or saving the day. */
+/** The day-cost line: unlimited, use-it-or-lose-it, spends a day, or saving the day ('Spends … below' when picked). */
 export function dayLine(g: CapGroupId, st: GroupState, term: DayTerm, c: DayLineCtx): string {
   const R = st.remaining;
-  const T = snow(st.threshold, c.units);
+  const left = c.crewMin ? `crew min ${R} → ${R - 1}` : `${R} → ${R - 1} left`;
   if (term.kind === 'free') return `${label(g)} is unlimited – no day cost`;
   if (term.kind === 'use') {
     const days = `${R} ${label(g)} day${R === 1 ? '' : 's'} left`;
-    return `Use-it-or-lose-it: ${days} vs ~${num1(c.sx)} ski days ${signed(term.value)}`;
+    const sx = num1(c.sx);
+    return `Use-it-or-lose-it: ${days} vs ~${sx} ski day${sx === '1' ? '' : 's'} ${signed(term.value)}`;
   }
   if (term.kind === 'spend') {
-    const left = c.crewMin ? `crew min ${R} → ${R - 1}` : `${R} → ${R - 1} left`;
-    return `Spends 1 ${label(g)} day (${left}): ${snow(c.eff, c.units)} ≥ save-threshold ${T}`;
+    return `Spends 1 ${label(g)} day (${left}): ${snow(c.eff, c.units)} ≥ save-threshold ${snow(st.threshold, c.units)}`;
   }
-  return `Saving ${label(g)}: ${snow(c.eff, c.units)} < save-threshold ${T} ${signed(term.value)}`;
+  // Rounded up to 0.1″ so '<' holds as printed (2.5″ against 2.51 reads '< 2.6″', not '< 2.5″').
+  const T = snow(Math.ceil(st.threshold * 10 - 1e-9) / 10, c.units);
+  const eff = snow(c.eff, c.units);
+  if (c.picked)
+    return `Spends 1 ${label(g)} day below its save-threshold (${left}): ${eff} < ${T} ${signed(term.value)}`;
+  return `Saving ${label(g)}: ${eff} < save-threshold ${T} ${signed(term.value)}`;
 }
 
 /** '{names} has 0 Alta/Snowbird days left'. */

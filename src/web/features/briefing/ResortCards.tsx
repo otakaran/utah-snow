@@ -12,7 +12,7 @@ import { people, skiDays } from '../../data/tracker.ts';
 import { useMediaQuery } from '../../lib/media.ts';
 import { Section } from '../../ui/Section.tsx';
 import { SourceLine, worstMeta } from '../conditions/index.ts';
-import { crewIds, crewPick, drive } from '../pick-card/index.ts';
+import { crewIds, crewPick, drive, pickFlag } from '../pick-card/index.ts';
 import { ResortCard } from './ResortCard.tsx';
 import { daysLeft, driveText } from './resort-facts.ts';
 
@@ -51,6 +51,7 @@ export function ResortCards({ hero }: { hero: (id: ResortId, isPick: boolean) =>
               now={now}
               units={u}
               isPick={isPick}
+              flag={pickFlag(pick?.mode)}
               date={date}
               drive={driveText(d.min[id], d.live[id], !d.exact[id])}
               daysLeft={daysLeft(id, skiDays.value, crew, meId)}
