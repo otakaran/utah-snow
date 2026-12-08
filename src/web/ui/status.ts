@@ -1,10 +1,10 @@
 // Status vocabulary shared by StatusChip and FreshnessBadge (tokens.css header): every state is a tone (color),
 // a glyph shape and a word, never color alone. ok ● circle, warn ▲ triangle, bad ◆ diamond, off ◌ dashed ring.
 import { RESORTS } from '../../../config/resorts.ts';
-import { type Badge, usable } from '../../shared/freshness.ts';
 import { closureNotice } from '../../shared/closure.ts';
+import { type Badge, usable } from '../../shared/freshness.ts';
 import { liftDay, START_GRACE_MIN } from '../../shared/lifts.ts';
-import { hm12, hmPlus, localDate, localHM } from '../../shared/time.ts';
+import { hm12, hmPlus, isoToMs, localDate, localHM } from '../../shared/time.ts';
 import type { Block, LiftState, ResortId, ResortSnapshot, RoadState } from '../../shared/types.ts';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'off';
@@ -55,18 +55,26 @@ export interface ResortWord extends StatusWord {
 
 const word = (tone: Tone, w: string, hedge = false): ResortWord => ({ tone, word: w, hedge });
 
-/** Explicit closure evidence: a staff banner on a usable row fetched today saying the whole resort is closed. */
+/**
+ * Explicit closure evidence: a banner on a usable row, posted today by its own stamp (`alertsAt`), saying the whole
+ * resort is closed all day. When the row was fetched says nothing about when a banner went up (yesterday's stays
+ * up overnight), so a banner without its own stamp never changes the word: the lift rule decides.
+ */
 function closedNotice(block: Block<Partial<ResortSnapshot>>, id: ResortId, now: number): boolean {
-  const ok = block.meta.okAt;
-  if (!ok || !usable(block.meta, now) || localDate(ok) !== localDate(now)) return false;
-  return closureNotice(block.data?.alerts, RESORTS[id].name);
+  const d = block.data;
+  if (!d?.alerts || !d.alertsAt || !usable(block.meta, now)) return false;
+  const today = d.alerts.filter((_, i) => {
+    const ms = isoToMs(d.alertsAt?.[i] ?? null);
+    return ms !== null && ms <= now && localDate(ms) === localDate(now);
+  });
+  return closureNotice(today, RESORTS[id].name);
 }
 
 /**
  * The one clock-aware status word of a resort, for the briefing card and the resort head alike (owner decision,
  * 2026-12-07; review fix 2026-12-08). Before first chair every in-season resort reads grey 'Opens 9:15 AM', whatever
- * its feed says overnight (Brighton's rows read Closed all night; Alta's report stamp moves every morning): only an
- * explicit closure banner today (closureNotice) turns it red. In the lift day green needs a lift actually open;
+ * its feed says overnight (Brighton's rows read Closed all night; Alta's report stamp moves every morning): only a
+ * closure banner stamped today (closedNotice) turns it red. In the lift day green needs a lift actually open;
  * nothing turning yet is amber Holds for START_GRACE_MIN after first chair, then red Closed today if every lift reads
  * closed (amber while lifts are scheduled, expected or on hold). After last chair: grey 'Closed for the day'. Only
  * the lift-day words hedge when stale: the phase, not the tone, decides.

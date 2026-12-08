@@ -75,6 +75,10 @@ export interface ResortSnapshot {
   gates: Gate[];
   parking: ParkingNow;
   alerts: string[];
+  // When each alert was posted (ISO with zone), parallel to `alerts`, where the feed stamps its banners. No stored
+  // row carries it yet: Alta's alert-bar, Brighton's comment alerts, MtnPowder's Alert/LiftNotification and
+  // Snowbasin's page alerts have no stamp, and Snowbird's stamped /alerts feed only the roads cross-checks.
+  alertsAt?: (string | null)[];
   roadHint?: { raw: string; state: RoadState };
   resortStatus?: string | null; // Brighton only: raw feed operations.resortStatus (O21)
 }
