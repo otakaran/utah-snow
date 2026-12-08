@@ -28,6 +28,27 @@ describe('model snow at 12:1 (review weather#03)', () => {
     expect(MODEL_RATIO_NOTE).toBe('ECMWF/GFS at 12:1');
   });
 
+  it('never touches a repeat-looking block that starts within a day of a mid-day fetch', () => {
+    const time = ['2026-12-11', '2026-12-12'].flatMap((d) =>
+      Array.from({ length: 24 }, (_, h) => `${d}T${String(h).padStart(2, '0')}:00`),
+    );
+    const snow = [...Array(30).fill(0), ...Array(6).fill(0.06), ...Array(6).fill(0.3), ...Array(6).fill(0.12)];
+    const precip = [...Array(30).fill(0), ...Array(6).fill(0.005), ...Array(6).fill(0.02), ...Array(6).fill(0.01)];
+    const loc = {
+      latitude: 0,
+      longitude: 0,
+      elevation: 0,
+      utc_offset_seconds: -25200,
+      hourly: { time, snowfall_ncep_nbm_conus: snow, precipitation_ncep_nbm_conus: precip },
+      daily: { time: ['2026-12-11', '2026-12-12'] },
+    };
+    // Fetched Fri Dec 11 12:00 MST: Dec 12 06-11 (before 12:00, fetch + 24 h) keeps its values; 12-17 and 18-23 divide.
+    const [n] = normalizeOm([loc], Date.parse('2026-12-11T19:00:00Z'));
+    const out = n?.hourly.snowfall_ncep_nbm_conus as number[];
+    expect(out.slice(30, 36)).toEqual(Array(6).fill(0.06));
+    expect(out.slice(36, 48)).toEqual([...Array(6).fill(0.05), ...Array(6).fill(0.02)]);
+  });
+
   it('normalizes a fresh payload once: NBM Fri Dec 11 falls to about 0.48″, ECMWF rises by 12/7', () => {
     const [n] = normalizeOm([alta], FETCHED);
     expect(at(n as OmLocation, 'daily', 'snowfall_sum_ncep_nbm_conus', 4)).toBeCloseTo(0.476, 2);
