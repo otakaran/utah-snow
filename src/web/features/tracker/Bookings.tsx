@@ -13,6 +13,7 @@ import {
   BOOKING_LABEL,
   bookingUrl,
   carText,
+  freeCarSlots,
   missingBookings,
   perPerson,
   releaseHint,
@@ -48,7 +49,7 @@ function Needed({ today, now }: { today: string; now: number }) {
             <Glyph tone="warn" />
             <span>
               <b>{formatLocalDate(n.date, 'short')}</b> · {BOOKING_LABEL[n.kind]}
-              {carText(n.personId)} · {n.who}
+              {n.car ? ` · car ${n.car}` : ''} · {n.who}
             </span>
           </span>
           <span class="trk-list-note">
@@ -82,7 +83,9 @@ function Recorded() {
             <Glyph tone="ok" />
             <span>
               <b>{formatLocalDate(b.date, 'short')}</b> · {BOOKING_LABEL[b.kind]}
-              {carOf(b.personId) !== null ? carText(b.personId) : ` · ${names.get(b.personId) ?? 'removed person'}`}
+              {carOf(b.personId) !== null
+                ? carText(b.personId, CAR_SLOTS.length - freeCarSlots(list, b.date, b.kind).length > 1)
+                : ` · ${names.get(b.personId) ?? 'removed person'}`}
             </span>
           </span>
           {b.note ? <span class="trk-list-note">{b.note}</span> : null}
@@ -107,9 +110,10 @@ function AddBooking({ today }: { today: string }) {
   const [date, setDate] = useState(focusDate(today));
   const [kind, setKind] = useState<BookingKind>('dv-lift');
   const [personId, setPersonId] = useState('');
-  const [car, setCar] = useState<string>(CAR_SLOTS[0]);
+  const [pickedCar, setCar] = useState<string | null>(null); // null: the first car not yet booked that day
   const [note, setNote] = useState('');
   const chosen = list.some((p) => p.id === personId) ? personId : (list[0]?.id ?? '');
+  const car = pickedCar ?? freeCarSlots(bookings.value, date, kind)[0] ?? CAR_SLOTS[0];
   const who = perPerson(kind) ? chosen : car;
   const hint = requiredHint(kind, date);
   const submit = (e: Event) => {
@@ -117,12 +121,19 @@ function AddBooking({ today }: { today: string }) {
     if (!who) return;
     void mutate({ op: 'upsertBooking', date, kind, personId: who, note: note.trim() || null });
     setNote('');
+    setCar(null); // the next free car again
   };
   return (
     <form class="trk-add trk-add-booking" onSubmit={submit} data-testid="tracker-add-booking">
       <label class="field">
         <span class="field-label">Date</span>
-        <select value={date} onChange={(e) => setDate(e.currentTarget.value)}>
+        <select
+          value={date}
+          onChange={(e) => {
+            setDate(e.currentTarget.value);
+            setCar(null);
+          }}
+        >
           {dates.map((d) => (
             <option key={d} value={d}>
               {formatLocalDate(d, 'short')}
@@ -132,7 +143,13 @@ function AddBooking({ today }: { today: string }) {
       </label>
       <label class="field">
         <span class="field-label">Booking</span>
-        <select value={kind} onChange={(e) => setKind(e.currentTarget.value as BookingKind)}>
+        <select
+          value={kind}
+          onChange={(e) => {
+            setKind(e.currentTarget.value as BookingKind);
+            setCar(null);
+          }}
+        >
           {BOOKING_KINDS.map((k) => (
             <option key={k} value={k}>
               {BOOKING_LABEL[k]}

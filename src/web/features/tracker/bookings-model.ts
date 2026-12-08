@@ -53,10 +53,10 @@ const PARKING_FOR: Partial<Record<TrackerResort, BookingKind>> = {
   solitude: 'solitude-parking',
 };
 
-/** ' · car 2' for a second or third car's parking booking, '' for car 1 ('*') and person ids. */
-export function carText(personId: string): string {
+/** ' · car 2' for a parking slot; car 1 ('*') is named only when `several` cars are booked; '' for person ids. */
+export function carText(personId: string, several = false): string {
   const car = carOf(personId);
-  return car !== null && car > 1 ? ` · car ${car}` : '';
+  return car !== null && (car > 1 || several) ? ` · car ${car}` : '';
 }
 
 /**
@@ -73,6 +73,7 @@ export interface Need {
   date: string;
   kind: BookingKind;
   personId: string; // a person (dv-lift) or the car slot ('*', '*2', '*3')
+  car: number | null; // the car to name ('car 2') once the day needs or has more than one; else null
   who: string; // person names the booking covers
   hint: string;
   url: string | null;
@@ -107,7 +108,7 @@ export function missingBookings(
     if (d.resortId === 'deer-valley' && !has.has(`${d.date}|dv-lift|${d.personId}`)) {
       const url = bookingUrl('dv-lift', d.date);
       const hint = requiredHint('dv-lift', d.date) ?? 'Required every day';
-      out.push({ date: d.date, kind: 'dv-lift', personId: d.personId, who, hint, url });
+      out.push({ date: d.date, kind: 'dv-lift', personId: d.personId, car: null, who, hint, url });
     }
     const kind = PARKING_FOR[d.resortId];
     const hint = kind ? requiredHint(kind, d.date) : null;
@@ -119,11 +120,24 @@ export function missingBookings(
   }
   for (const c of crews.values()) {
     const cars = Math.min(CAR_SLOTS.length, Math.ceil(c.names.length / SEATS_PER_CAR));
-    for (const slot of CAR_SLOTS.slice(0, cars)) {
-      if (has.has(`${c.date}|${c.kind}|${slot}`)) continue;
+    const free = freeCarSlots(booked, c.date, c.kind);
+    const missing = cars - (CAR_SLOTS.length - free.length); // any recorded car counts, whatever its slot
+    const multi = cars > 1 || free.length < CAR_SLOTS.length; // then every row names its car
+    for (const slot of free.slice(0, Math.max(0, missing))) {
       const url = bookingUrl(c.kind, c.date);
-      out.push({ date: c.date, kind: c.kind, personId: slot, who: c.names.join(', '), hint: c.hint, url });
+      const car = multi ? carOf(slot) : null;
+      out.push({ date: c.date, kind: c.kind, personId: slot, car, who: c.names.join(', '), hint: c.hint, url });
     }
   }
   return out.sort(byDate);
+}
+
+/** Car slots with no parking booking of `kind` on `date`, in order ('*', '*2', '*3'). */
+export function freeCarSlots(
+  booked: readonly { date: string; kind: BookingKind; personId: string }[],
+  date: string,
+  kind: BookingKind,
+): string[] {
+  const taken = new Set(booked.filter((b) => b.date === date && b.kind === kind).map((b) => b.personId));
+  return CAR_SLOTS.filter((s) => !taken.has(s));
 }
