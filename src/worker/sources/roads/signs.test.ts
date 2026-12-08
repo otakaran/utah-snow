@@ -45,6 +45,14 @@ describe('roads signs: rows match their configured alias by UDOT name (ids re-is
     ]);
   });
 
+  it('a short or partly failed full pull is not authoritative: signs it lacks are carried', () => {
+    const ids = (signs: unknown[]) => run(raw(signs), october)['roads:bcc']?.signs.map((s) => s.id);
+    const other = { DT_RowId: '6999', name: 'I-15 NB @ 600 N, SLC', message: 'DRIVE SAFE', lastUpdated: '' };
+    expect(ids([page(3, [SIGN_6587, other])])).toEqual(['6019', '6040', '2440']); // 2 of 3 rows
+    expect(ids([page(3, [SIGN_6587, other]), null])).toEqual(['6019', '6040', '2440']); // page 2 failed
+    expect(ids([page(2, [SIGN_6587, other])])).toEqual(['6019']); // complete: 6040 and 2440 are gone
+  });
+
   it('a search-only tick keeps the previous views of the signs it did not return', () => {
     const search = { recordsTotal: 226, recordsFiltered: 1, data: [SIGN_6587] };
     const bcc = run(raw([search]), october)['roads:bcc'];
