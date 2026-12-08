@@ -126,8 +126,11 @@ describe('lastChair (the evening switch)', () => {
     expect(lastChair(bird, now)).toBe('16:30');
     expect(afterLastChair(bird, at('2027-01-05 16:29'))).toBe(false);
     expect(afterLastChair(bird, at('2027-01-05 16:30'))).toBe(true);
-    const odd = { snowbird: block('open', [named('Gadzoom', '19:45')]) }; // one bad row: clamped to 60 min
-    expect(lastChair(odd, now)).toBe('17:30');
+    const odd = { snowbird: block('open', [named('Gadzoom', '19:45')]) }; // one bad row: the posted close
+    expect(lastChair(odd, now)).toBe('16:30');
+    // re-check 2026-12-08: a lone 12:00 lift on a wind day reads the posted first chair, not the 60-min clamp edge
+    const wind = lifts(0, [{ ...row('scheduled', '12:00', '16:00'), name: 'Gadzoom' }]);
+    expect(liftDay('snowbird', wind, at('2027-01-05 08:00')).opens).toBe('09:00');
   });
 
   it('falls back to 16:30 without in-season rows (the e2e seed stores {})', () => {

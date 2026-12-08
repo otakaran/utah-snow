@@ -94,9 +94,9 @@ export function liftDay(id: ResortId, lifts: Lifts, now: When): LiftDay {
   const hours: LiftHours = RESORTS[id].liftHours;
   const cfg = dayWindow(hours);
   const live = liveWindow(lifts?.list, hours);
-  // One odd row can never move first or last chair far: the live window stays within CLAMP_MIN of the config's.
-  const near = (v: string, c: string) =>
-    v < hmPlus(c, -CLAMP_MIN) ? hmPlus(c, -CLAMP_MIN) : v > hmPlus(c, CLAMP_MIN) ? hmPlus(c, CLAMP_MIN) : v;
+  // One odd row can never move first or last chair far: a live time more than CLAMP_MIN from the posted one gives
+  // way to the posted time itself (a lone 12:00 lift on a wind day read "Opens 10:00 AM", a time nobody posted).
+  const near = (v: string, c: string) => (v < hmPlus(c, -CLAMP_MIN) || v > hmPlus(c, CLAMP_MIN) ? c : v);
   const w = live ? { open: near(live.open, cfg.open), close: near(live.close, cfg.close) } : cfg;
   const hm = localHM(now);
   const night = hm >= w.close && nightRuns(hours.night, lifts, now);
