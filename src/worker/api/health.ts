@@ -6,7 +6,8 @@
 // was green. A job that is killed every time still turns its rows red. A red critical row whose error is a
 // network-class failure (timeout, connection, HTTP 5xx/429) with a success in the last UPSTREAM_GRACE_MIN is an
 // `upstream:` warning, not a failure (health/upstream.ts): a red run means something here needs fixing. The row
-// stays red in `sources` and the client. Also arms the Scheduler alarm chain.
+// stays red in `sources` and the client. `udot`: the UDOT mode and travel-sign canary (health/udot.ts: a key
+// fallback and a sign older than 3 h warn, older than 6 h fails). Also arms the Scheduler alarm chain.
 import { CAMS } from '../../../config/cams/index.ts';
 import { CPU_SUSPECT_FAIL, CRON_STALE_MIN } from '../../../config/schedule.ts';
 import { camFresh } from '../../shared/cam-fresh.ts';
@@ -19,6 +20,7 @@ import { ensureScheduler } from '../scheduler.ts';
 import { sourceOfRow, staleAfterMin } from '../sources/index.ts';
 import { readHealthCounters } from '../store/counters.ts';
 import { CRON_LAST, cronLastOf, type MetaRow, readMetaRows } from '../store/source-state.ts';
+import { udotHealth } from './health/udot.ts';
 import { inUpstreamGrace } from './health/upstream.ts';
 
 const YT_ANOMALY_UNITS = 1000;
@@ -111,6 +113,11 @@ export async function health(_req: Request, env: Env, ctx: ExecutionContext, url
   const broken = red.filter((id) => !graced.has(id));
   if (upstream.length) warnings.push(`upstream:${upstream.join(',')}`);
   if (broken.length) failures.push(`red:${broken.join(',')}`);
+  const udotKey = (env as { UDOT_API_KEY?: string }).UDOT_API_KEY;
+  const udotOk = rows.find((r) => r.source_id === 'udot:roads')?.ok_at ?? null;
+  const udot = udotHealth(payloadOf(rows, 'udot:roads'), udotOk, now, !!udotKey);
+  warnings.push(...udot.warnings);
+  failures.push(...udot.failures);
   const pointChanges = payloadOf(rows, 'nws:points')?.changes;
   if (Array.isArray(pointChanges) && pointChanges.length) failures.push(`nws-points:${pointChanges.length}`);
 
@@ -136,6 +143,7 @@ export async function health(_req: Request, env: Env, ctx: ExecutionContext, url
       unmapped: Array.isArray(yt?.unmapped) ? yt.unmapped.length : 0,
       anomaly: counters.ytUnitsToday > YT_ANOMALY_UNITS,
     },
+    udot: udot.block, // the last roads run's UDOT mode and the travel-sign canary (health/udot.ts)
     cams: camCounts(payloadOf(rows, 'cams:status'), now), // the 26 cams cam-status checks (§6.4)
     quotas: {
       kvWritesToday: counters.kvWritesToday,
