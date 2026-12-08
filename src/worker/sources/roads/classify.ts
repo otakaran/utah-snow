@@ -1,5 +1,5 @@
-// UDOT WordPress post -> facts (spec §5.6). Pure. Rules run on S, the uppercased non-Guardsman sentences;
-// advisory tests run on U, the whole uppercased text, and corridor tests too unless the post has Guardsman sentences.
+// UDOT WordPress post -> facts (spec §5.6). Pure. Rules run on S, the uppercased sentences that are not about a
+// seasonal pass only; corridor and advisory tests run on U, the whole uppercased text (headings included).
 // 'Guardsman' covers both seasonal roads over the ridge: Guardsman Pass (SR-190) and Empire Pass / Marsac (SR-224). The WP title is a timestamp and is ignored.
 // O4: the winter wording is unverified, so every result keeps the raw text for display.
 import { CORRIDORS } from '../../../../config/roads.ts';
@@ -19,6 +19,7 @@ import {
   zonedToUtc,
 } from '../../../shared/time.ts';
 import type { Corridor, ResortId, RoadState, RoadStatus } from '../../../shared/types.ts';
+import { namesRoad, passOnly } from './pass.ts';
 import { str } from './raw.ts';
 
 export interface PostFacts {
@@ -45,7 +46,6 @@ export interface PostFacts {
 }
 
 const SPLIT_RE = /(?<=[.!?])\s+|(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{203C}\u{2049}]|\u{FE0F})+|\n/u;
-export const GUARDSMAN_RE = /\bGUARDSMAN\b|\bEMPIRE PASS\b|\bMARSAC\b/;
 // Extension of §5.6 step 4: a bare heading ('🚧Road Closure Alert🚧') in a post with Guardsman sentences announces the
 // pass closure, so it is dropped from S too (seen live 2026-10-12: it closed BCC for a Guardsman-only post).
 const HEADING_RE = /^(?:\S+ ){0,4}(?:ALERT|UPDATE):?$/;
@@ -166,10 +166,14 @@ export function classifyPost(post: unknown, site: string): PostFacts | null {
   const text = postText(html);
   const U = text.toUpperCase();
   const all = sentences(text);
-  const guard = all.filter((s) => GUARDSMAN_RE.test(s.toUpperCase()));
-  const keep = all.filter(
-    (s) => !GUARDSMAN_RE.test(s.toUpperCase()) && !(guard.length && HEADING_RE.test(s.toUpperCase())),
-  );
+  const up = all.map((s) => s.toUpperCase());
+  const guard = all.filter((_, i) => passOnly(up[i] ?? ''));
+  // A post that names a pass and no corridor road anywhere is about the pass (wasatchback 11632: 'Traction Law is in
+  // effect for Empire Pass/Marsac Avenue (SR-224). Traction devices are required…'): no sentence bears state.
+  const aboutPass = guard.length > 0 && !up.some(namesRoad);
+  const keep = aboutPass
+    ? []
+    : all.filter((_, i) => !passOnly(up[i] ?? '') && !(guard.length && HEADING_RE.test(up[i] ?? '')));
   const S = keep.map((s) => s.toUpperCase()).join('\n');
 
   const lifted = TRACTION_LIFT_RE.test(S);
@@ -190,7 +194,7 @@ export function classifyPost(post: unknown, site: string): PostFacts | null {
   const eto = ETO_RE.exec(S)?.[1]?.trim() ?? ETO_OPENING_RE.exec(S)?.[3]?.replace(/\s+/g, '') ?? null;
 
   const siteDefs = (Object.keys(CORRIDORS) as Corridor[]).filter((c) => CORRIDORS[c].wpSite === site);
-  const corridors = siteDefs.filter((c) => CORRIDORS[c].postRe.test(guard.length ? S : U)); // 'Marsac (SR-224)'
+  const corridors = siteDefs.filter((c) => CORRIDORS[c].postRe.test(U));
   if (guard.length && state === null && siteDefs.includes('bcc') && !corridors.includes('bcc')) corridors.push('bcc');
   const parkingFull = parkingIn(S);
   const news = parkingNews(S);

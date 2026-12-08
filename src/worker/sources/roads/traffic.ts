@@ -7,7 +7,8 @@
 import { GUARDSMAN_MP } from '../../../../config/roads.ts';
 import { HOUR, isoToMs, isoUtc } from '../../../shared/time.ts';
 import type { Corridor, RoadStatus } from '../../../shared/types.ts';
-import { GUARDSMAN_RE, REQUIRED_RE, TRACTION_RE } from './classify.ts';
+import { REQUIRED_RE, TRACTION_RE } from './classify.ts';
+import { passOnly } from './pass.ts';
 import type { Signal } from './raw.ts';
 import type { TrafficEvent } from './udot-list.ts';
 
@@ -39,12 +40,12 @@ const inScope = (c: Corridor, e: TrafficEvent): boolean =>
 
 /**
  * The seasonal pass an event is on, as its signal source, or null. On SR-190 the lowest stated milepost decides (a
- * closure from MP 12 still blocks Brighton); otherwise the words.
+ * closure from MP 12 still blocks Brighton); otherwise the words: a pass and no corridor road (pass.ts).
  */
 function seasonalPass(e: TrafficEvent): string | null {
   const mps = e.route === 'SR-190' ? [...e.text.matchAll(MP_RE)].map((m) => Number(m[1])) : [];
   const upper = e.text.toUpperCase();
-  const hit = mps.length ? Math.min(...mps) >= GUARDSMAN_MP : GUARDSMAN_RE.test(upper);
+  const hit = mps.length ? Math.min(...mps) >= GUARDSMAN_MP : passOnly(upper);
   if (!hit) return null;
   return e.route === 'SR-190' || /\bGUARDSMAN\b/.test(upper) ? GUARDSMAN_SOURCE : EMPIRE_SOURCE;
 }
