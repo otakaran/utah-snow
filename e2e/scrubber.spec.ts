@@ -72,13 +72,18 @@ async function stubTimelapse(page: Page, frames: typeof FRAMES, markers: unknown
 }
 
 // 2026-12-07 review: Alta's "Before clear" and "Cleared" sat 4–5 px apart and Cleared's tap area covered the other.
-test('both dots of a clear pair a frame apart take a real tap, and the slider still drags', async ({ page }) => {
-  const frames = Array.from({ length: 280 }, (_, i) => ({ ...FRAMES[0], t: T0 + i * 5 * 60_000 })) as typeof FRAMES;
+// Round 2 (iPhone WebKit): a marker's name wrapped the meta line, the centred Lightbox moved the scrubber up, and the
+// next tap aimed at a dot landed on the slider. Dots are measured once and tapped where they were, as a finger does.
+test('both dots of each clear pair take real taps in any order, before and after a drag', async ({ page }) => {
+  const frames = Array.from({ length: 96 }, (_, i) => ({ ...FRAMES[0], t: T0 + i * 15 * 60_000 })) as typeof FRAMES;
   const at = (i: number, min: number) => (frames[i]?.t ?? 0) + min * 60_000;
-  await stubTimelapse(page, frames, [
-    { t: at(43, 3), kind: 'pre-clear', label: 'Before clear · 3:58 AM' },
-    { t: at(43, 4), kind: 'clear', label: 'Cleared · 4:00 AM' },
-  ]);
+  const marks = [
+    { t: at(25, 13), kind: 'pre-clear', label: 'Before clear · 3:58 AM', i: 25 },
+    { t: at(26, 0), kind: 'clear', label: 'Cleared · 4:00 AM', i: 26 },
+    { t: at(73, 13), kind: 'pre-clear', label: 'Before clear · 3:58 PM', i: 73 },
+    { t: at(74, 0), kind: 'clear', label: 'Cleared · 4:00 PM', i: 74 },
+  ];
+  await stubTimelapse(page, frames, marks);
   await page.goto('/');
   await page
     .getByTestId('stakes')
@@ -86,23 +91,33 @@ test('both dots of a clear pair a frame apart take a real tap, and the slider st
     .getByRole('button', { name: /^Timelapse/ })
     .click();
   const scrubber = page.getByTestId('cam-lightbox').getByTestId('scrubber');
-  await expect(scrubber).toHaveAttribute('data-count', '280');
-  await scrubber.getByRole('button', { name: 'Before clear · 3:58 AM' }).click();
-  await expect(scrubber).toHaveAttribute('data-index', '43');
-  await expect(scrubber.locator('.scrub-here')).toHaveText('Before clear · 3:58 AM');
-  await scrubber.getByRole('button', { name: 'Cleared · 4:00 AM' }).click();
-  await expect(scrubber).toHaveAttribute('data-index', '44');
-  const [pre, clear] = await scrubber
-    .locator('.scrub-mark')
-    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
-  expect((clear ?? 0) - (pre ?? 0)).toBeGreaterThanOrEqual(13); // two dots, not one
+  await expect(scrubber).toHaveAttribute('data-count', '96');
+  const touch = await page.evaluate(() => 'ontouchstart' in window);
+  const centres = await scrubber.locator('.scrub-mark').evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }),
+  );
+  const tap = async (k: number) => {
+    const c = centres[k];
+    if (!c) throw new Error(`mark ${k}`);
+    if (touch) await page.touchscreen.tap(c.x, c.y);
+    else await page.mouse.click(c.x, c.y);
+    await expect(scrubber).toHaveAttribute('data-index', String(marks[k]?.i));
+    await expect(scrubber.locator('.scrub-here')).toHaveText(marks[k]?.label ?? '');
+  };
+  for (const k of [0, 1, 1, 0, 2, 3, 3, 2]) await tap(k); // Before then Cleared, Cleared then Before, both pairs
+  expect((centres[1]?.x ?? 0) - (centres[0]?.x ?? 0)).toBeGreaterThanOrEqual(13); // two dots, not one
   const box = await scrubber.getByRole('slider').boundingBox();
   if (!box) throw new Error('slider');
-  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2, { steps: 10 });
+  await page.mouse.move(box.x + box.width * 0.05, box.y + box.height / 2, { steps: 10 });
   await page.mouse.up();
-  await expect.poll(async () => Number(await scrubber.getAttribute('data-index'))).toBeGreaterThan(200);
+  await expect.poll(async () => Number(await scrubber.getAttribute('data-index'))).toBeLessThan(15);
+  await tap(1); // a dot right after a drag
+  await tap(2);
 });
 
 // 2026-12-07: a slow frame (Roundshot's pre-sunrise 404s take 10 s) kept the previous picture under the new time.
