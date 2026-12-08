@@ -12,7 +12,9 @@ interface Imp {
 const STATIC_RE = /(?<=^|[\s;])(?:import|export)\s+(type\s+)?(?:[^'";()=]*?\s*from\s*)?['"]([^'"\n]+)['"]/gm;
 const DYNAMIC_RE = /\bimport\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g;
 const STORE_ONLY_RE = /\b(?:DB|FRAMES)\s*\.\s*\w+\s*\(|\.prepare\s*\(\s*['"`]/;
-const MAINT_SUBS = ['hdrelay-config', 'udot-cam-check', 'nws-points'].map((id) => `src/worker/sources/${id}.ts`);
+const MAINT_SUBS = ['hdrelay-config', 'snotel-median', 'udot-cam-check', 'nws-points'].map(
+  (id) => `src/worker/sources/${id}.ts`,
+);
 
 function parseImports(path: string, src: string): Imp[] {
   const imps: Imp[] = [];
@@ -39,7 +41,7 @@ function adapterRule(file: string, imp: Imp, test: boolean): string | null {
     return 'sources/types.ts may value-import only lib/fetchx.ts, src/shared/ and config/';
   }
   if (test || file === 'src/worker/sources/index.ts') return null;
-  // The maintenance job composes its three sub-jobs (spec §5.3); no other adapter may import a sibling.
+  // The maintenance job composes its four sub-jobs (spec §5.3); no other adapter may import a sibling.
   if (file === 'src/worker/sources/maintenance.ts' && MAINT_SUBS.includes(t)) return null;
   if (under(t, 'src/shared') || under(t, 'config') || t === 'src/worker/sources/types.ts') return null;
   if (imp.typeOnly && under(t, 'src/worker/lib')) return null;

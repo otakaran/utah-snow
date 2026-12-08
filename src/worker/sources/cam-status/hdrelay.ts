@@ -1,7 +1,7 @@
 // HDRelay cams (kind hdrelay): GET frames/info for the 9 archive positions (spec §6.4). GET only: HEAD returns 500.
 // Active archives (their card is frames/last.jpg) scrub always and their asOf = archive.last. Gated archives scrub
 // only while last is < 30 min old; their card is the live snapshot, so asOf stays null and freshness = `online`.
-// `online` for all 12 HDRelay cams comes from the daily hdrelay:config row (maintenance, 08Z).
+// `online` for every HDRelay cam comes from the daily hdrelay:config row (maintenance, 16Z = 9 AM MST).
 import { HDRELAY_ARCHIVES } from '../../../../config/cams/hdrelay-archives.ts';
 import { CAMS } from '../../../../config/cams/index.ts';
 import { num } from '../../../shared/num.ts';

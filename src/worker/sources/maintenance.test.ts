@@ -4,7 +4,12 @@ import { type FetchCtx, type FetchX, ValidationError } from './types.ts';
 
 const at = (iso: string) => Date.parse(iso);
 // 2026-12-28 is a Monday.
-const HOURS = { hdrelay: '2026-12-29T08:45:00Z', udot: '2026-12-29T09:45:00Z', points: '2026-12-28T12:45:00Z' };
+const HOURS = {
+  snotel: '2026-12-29T08:45:00Z',
+  udot: '2026-12-29T09:45:00Z',
+  points: '2026-12-28T12:45:00Z',
+  hdrelay: '2026-12-29T16:45:00Z',
+};
 
 function mockFetch(contentType: string): { fx: FetchX; calls: string[] } {
   const calls: string[] = [];
@@ -29,6 +34,7 @@ describe('maintenance', () => {
   it('runs one sub-job per maintenance hour, within the 17-subrequest slot budget', () => {
     const { fx } = mockFetch('image/jpeg');
     const due = (iso: string) => [maintenance.rowsDue?.(at(iso)), maintenance.maxSubrequests(ctxAt(iso, fx))];
+    expect(due(HOURS.snotel)).toEqual([['snotel:median'], 1]);
     expect(due(HOURS.hdrelay)).toEqual([['hdrelay:config'], 12]);
     expect(due(HOURS.udot)).toEqual([['udot:cams'], 17]);
     expect(due('2026-12-29T11:45:00Z')).toEqual([['udot:cams'], 17]);

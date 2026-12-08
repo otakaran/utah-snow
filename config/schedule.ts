@@ -136,10 +136,11 @@ export const SLOTS: readonly SlotJobs[] = [
 
 export const MORNING_HOURS = { from: 4, to: 10 } as const; // Denver local, inclusive
 
-// 'maintenance' runs only in this slot at these UTC hours (08Z prune + HDRelay, 09-11Z UDOT cams),
-// plus Mondays at 12Z (NWS /points). Slot 9 is the lightest slot that has no roads run: its 17 subrequests
-// would push slot 10 (roads + the group B resorts) past the 50-subrequest cap.
-export const MAINT = { slot: 9, utcHours: [8, 9, 10, 11], mondayUtcHour: 12 } as const;
+// 'maintenance' runs only in this slot at these UTC hours (08Z prune + SNOTEL medians, 09-11Z UDOT cams), at 16Z
+// (9 AM MST: HDRelay player configs, read by day because some cams power down after lift close), plus Mondays at
+// 12Z (NWS /points). Slot 9 is the lightest slot that has no roads run: its 17 subrequests would push slot 10
+// (roads + the group B resorts) past the 50-subrequest cap.
+export const MAINT = { slot: 9, utcHours: [8, 9, 10, 11], hdrelayUtcHour: 16, mondayUtcHour: 12 } as const;
 
 // counters key `cpu-suspect:{job}:{date}` lives this long; /api/health lists the last 24 h as warnings and
 // ?strict=1 fails once one job was flagged CPU_SUSPECT_FAIL times in them.

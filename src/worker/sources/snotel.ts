@@ -1,11 +1,13 @@
 // SNOTEL hourly snowpack (spec §5.4 'snotel', §5.7 derivations, C.3). Job and row id 'snotel'.
 // Stamps 'yyyy-MM-dd HH:mm' are PST all year; missing hours are omitted (index by time, never by position),
 // and a whole element can be absent (off-season WTEQ at 628 and 1300 is filtered as suspect).
+// pctMedian = the latest SWE over the station's daily median from `snotel:median` (snotel-median.ts, daily at 08Z).
 import { SNOTEL } from '../../../config/resorts.ts';
+import { obj } from '../../shared/json.ts';
 import { num, range, round1 } from '../../shared/num.ts';
-import { DAY, HOUR, isoUtc, pstToUtc } from '../../shared/time.ts';
+import { DAY, daysBetween, HOUR, isoUtc, localDate, pstToUtc } from '../../shared/time.ts';
 import type { SnotelSeries } from '../../shared/types.ts';
-import { type FetchCtx, type Output, type Source, ValidationError } from './types.ts';
+import { type FetchCtx, type Output, type ParseCtx, type Source, ValidationError } from './types.ts';
 
 type Triplet = keyof typeof SNOTEL;
 const TRIPLETS = Object.keys(SNOTEL) as Triplet[];
@@ -14,6 +16,8 @@ export const SNOTEL_URL = `${BASE}?stationTriplets=${TRIPLETS.join(',')}&element
 const PROBE_URL = `${BASE}?stationTriplets=1308:UT:SNTL&elements=SNWD&duration=HOURLY&beginDate=-72&endDate=0`;
 
 const ANCHOR_UTC_H = 23; // 16:00 MST = 15:00 PST = 23:00 UTC; the window is 15:00-17:00 MST (§5.7)
+const MEDIAN_ROW = 'snotel:median'; // written by the maintenance sub snotel-median.ts
+const MEDIAN_MAX_DAYS = 3; // a median older than this (the daily run failed) is not shown
 
 /** Plausibility gates per element (imperial, as stored upstream). */
 const GATES = { SNWD: [0, 400], WTEQ: [0, 200], TOBS: [-60, 120] } as const;
@@ -116,15 +120,29 @@ function series(triplet: Triplet, data: unknown, stamp: Stamp): SnotelSeries {
   };
 }
 
-/** Pure: AWDB `[{stationTriplet, data:[{stationElement:{elementCode}, values:[{date, value}]}]}]` -> by triplet. */
-export function parseSnotel(raw: unknown): Record<string, SnotelSeries> {
+/** Percent of median from a `snotel:median` entry ({date, medianIn}) for a `median: true` station, else null. */
+function pctMedian(triplet: Triplet, sweIn: number | null, entry: unknown, now: number): number | null {
+  const e = obj(entry);
+  const median = num(e?.medianIn);
+  if (!SNOTEL[triplet].median || sweIn === null || median === null || median <= 0) return null;
+  const age = typeof e?.date === 'string' ? daysBetween(e.date, localDate(now)) : Number.POSITIVE_INFINITY;
+  return age >= 0 && age <= MEDIAN_MAX_DAYS ? Math.round((100 * sweIn) / median) : null;
+}
+
+/**
+ * Pure: AWDB `[{stationTriplet, data:[{stationElement:{elementCode}, values:[{date, value}]}]}]` -> by triplet.
+ * `medians` is the last-good `snotel:median` row (absent: every pctMedian is null).
+ */
+export function parseSnotel(raw: unknown, medians?: unknown, now = 0): Record<string, SnotelSeries> {
   const doc = json(raw);
   if (!Array.isArray(doc)) throw new ValidationError('snotel: body is not an array');
   const out: Record<string, SnotelSeries> = {};
   const stamp = stamper();
   for (const st of doc as { stationTriplet?: unknown; data?: unknown }[]) {
     const triplet = st?.stationTriplet;
-    if (typeof triplet === 'string' && triplet in SNOTEL) out[triplet] = series(triplet as Triplet, st.data, stamp);
+    if (typeof triplet !== 'string' || !(triplet in SNOTEL)) continue;
+    const s = series(triplet as Triplet, st.data, stamp);
+    out[triplet] = { ...s, pctMedian: pctMedian(triplet as Triplet, s.sweIn, obj(medians)?.[triplet], now) };
   }
   // gate: >= 1 station with SNWD values
   if (!Object.values(out).some((s) => s.snwdIn !== null)) throw new ValidationError('snotel: no station has SNWD');
@@ -135,6 +153,7 @@ export const snotel: Source<string> = {
   id: 'snotel',
   staleAfterMin: 180,
   rows: ['snotel'],
+  reads: [MEDIAN_ROW],
   maxSubrequests: () => 1, // one GET for all 7 stations; redirects are not followed
   probes: [{ hostId: 'snotel', url: PROBE_URL }],
   async fetch(ctx: FetchCtx): Promise<string> {
@@ -142,7 +161,7 @@ export const snotel: Source<string> = {
     if (res.status !== 200) throw new Error(`snotel: HTTP ${res.status} (redirects are not followed)`);
     return res.data;
   },
-  parse(raw: string): Output {
-    return { rows: { snotel: parseSnotel(raw) } };
+  parse(raw: string, ctx: ParseCtx): Output {
+    return { rows: { snotel: parseSnotel(raw, ctx.prev[MEDIAN_ROW], ctx.now) } };
   },
 };

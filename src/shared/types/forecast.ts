@@ -73,6 +73,7 @@ export interface SnotelSeries {
   snwdChange24In: number | null;
   snwdSince16In: number | null; // §5.7
   at: string | null;
+  pctMedian?: number | null; // sweIn as % of the station's daily median (C.3 `median: true` stations only)
 }
 
 export interface ObsNow {

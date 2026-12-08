@@ -30,7 +30,7 @@ beforeEach(async () => {
 });
 
 describe('slot math', () => {
-  it('slot = UTC minute / 5, morning = Denver 04-10, maintenance = slot 9 at 08-11Z or Monday 12Z', () => {
+  it('slot = UTC minute / 5, morning = Denver 04-10, maintenance = slot 9 at 08-11Z, 16Z or Monday 12Z', () => {
     expect(slotOf(at('2026-12-28T15:00:00Z'))).toBe(0);
     expect(slotOf(at('2026-12-28T15:14:59Z'))).toBe(2);
     expect(slotOf(at('2026-12-28T15:55:00Z'))).toBe(11);
@@ -39,6 +39,7 @@ describe('slot math', () => {
     expect(isMorning(at('2026-12-28T18:00:00Z'))).toBe(false);
     expect(isMaintenance(at('2026-12-29T08:45:00Z'))).toBe(true);
     expect(isMaintenance(at('2026-12-29T08:50:00Z'))).toBe(false);
+    expect([isMaintenance(at('2026-12-29T16:45:00Z')), isPruneTick(at('2026-12-29T16:45:00Z'))]).toEqual([true, false]);
     expect(isMaintenance(at('2026-12-28T12:45:00Z'))).toBe(true); // Monday
     expect(isMaintenance(at('2026-12-29T12:45:00Z'))).toBe(false);
   });
@@ -68,9 +69,9 @@ describe('admission', () => {
   });
 });
 
-// Maintenance runs one sub-job per hour (08Z HDRelay, 09-11Z UDOT, Monday 12Z NWS points, 2026-12-28 is a Monday);
-// 15Z is a Denver morning hour, 20Z is not. Each hour is shifted into every slot.
-const HOURS = ['08', '09', '10', '11', '12', '15', '20'].map((h) => at(`2026-12-28T${h}:00:00Z`));
+// Maintenance runs one sub-job per hour (08Z SNOTEL medians, 09-11Z UDOT, Monday 12Z NWS points, 16Z HDRelay;
+// 2026-12-28 is a Monday); 15Z and 16Z are Denver morning hours, 20Z is not. Each hour is shifted into every slot.
+const HOURS = ['08', '09', '10', '11', '12', '15', '16', '20'].map((h) => at(`2026-12-28T${h}:00:00Z`));
 
 /** Worst case over every slot x keyed/keyless x morning x maintenance hour: fetches, fetches + internal, deferrals. */
 function worstSlotLoad(sources: readonly Source[]) {

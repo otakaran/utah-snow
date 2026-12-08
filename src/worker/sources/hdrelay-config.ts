@@ -1,5 +1,6 @@
-// HDRelay player configs (spec §6.2, §5.4): Snowbird 5 + Snowbasin 7. Runs inside the maintenance job at 08Z.
-// Job 'hdrelay-config', row `hdrelay:config` = {[camId]: HdrelayCamConfig}. One GET per GUID, 12 subrequests.
+// HDRelay player configs (spec §6.2, §5.4): Snowbird 5 + Snowbasin 8. Runs inside the maintenance job at 16Z (9 AM
+// MST): Little Cloud powers down after lift close and read offline all day from an 08Z run. Job 'hdrelay-config',
+// row `hdrelay:config` = {[camId]: HdrelayCamConfig}. One GET per GUID, 13 subrequests.
 // fetchx sends its explicit UA and never a Referer: manage.hdrelay.com answers 403 to any foreign Referer, and
 // browsers never fetch these configs. Never use server.jpg (b15b answers 404) and never run the config's
 // prepareFunction/_script. A GUID answering 404 ('player not found') marks the cam offline and `gone`.
@@ -24,13 +25,13 @@ export interface PlayerProbe {
 /** Raw: cam id -> what its player GUID answered. */
 export type HdrelayConfigRaw = Record<string, PlayerProbe>;
 
-/** The 12 HDRelay cams with a player GUID, from the registry. */
+/** The HDRelay cams with a player GUID (13), from the registry. */
 export const PLAYERS = (CAMS as readonly CamDef[])
   .filter((c) => c.kind === 'hdrelay' && c.live?.playerGuid)
   .map((c) => ({ id: c.id, guid: c.live?.playerGuid ?? '', cameraId: c.live?.cameraId ?? '' }));
 
-/** True in the maintenance tick that runs this job: MAINT.utcHours[0] (08Z, with the D1 prune). */
-export const hdrelayConfigDue = (now: number): boolean => Math.floor(now / HOUR) % 24 === MAINT.utcHours[0];
+/** True in the maintenance tick that runs this job: MAINT.hdrelayUtcHour (16Z, 9 AM MST). */
+export const hdrelayConfigDue = (now: number): boolean => Math.floor(now / HOUR) % 24 === MAINT.hdrelayUtcHour;
 
 type Player = (typeof PLAYERS)[number];
 interface Body {

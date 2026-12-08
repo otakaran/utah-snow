@@ -11,7 +11,7 @@ import { type FetchCtx, type Output, type ParseCtx, type Source, ValidationError
 
 export const UDOT_CAMS_ROW = 'udot:cams';
 export const CCTV_URL = 'https://www.udottraffic.utah.gov/map/Cctv/';
-/** 09, 10 and 11Z: MAINT.utcHours without its first hour (08Z = hdrelay-config and the prune). */
+/** 09, 10 and 11Z: MAINT.utcHours without its first hour (08Z = the prune and the SNOTEL medians). */
 const UDOT_HOURS: readonly number[] = MAINT.utcHours.slice(1);
 const BATCHES = UDOT_HOURS.length;
 

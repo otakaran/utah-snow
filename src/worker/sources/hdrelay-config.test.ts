@@ -13,12 +13,12 @@ const parse = (raw: unknown, prev: PrevRows = {}) =>
   hdrelayConfig.parse(raw as HdrelayConfigRaw, { now: NOW, prev }).rows['hdrelay:config'] as HdrelayConfigRow;
 
 describe('hdrelay-config', () => {
-  it('covers the 12 player GUIDs (Snowbird 5 + Snowbasin 7), one subrequest each, due at 08Z only', () => {
+  it('covers the 12 player GUIDs (Snowbird 5 + Snowbasin 7), one subrequest each, due at 16Z (9 AM MST) only', () => {
     expect(PLAYERS).toHaveLength(12);
     expect(Object.keys(LIVE).sort()).toEqual(PLAYERS.map((p) => p.id).sort());
     expect(hdrelayConfig.maxSubrequests({} as FetchCtx)).toBe(12);
-    expect(hdrelayConfigDue(Date.UTC(2026, 11, 27, 8, 50))).toBe(true);
-    expect(hdrelayConfigDue(Date.UTC(2026, 11, 27, 9, 50))).toBe(false);
+    expect(hdrelayConfigDue(Date.UTC(2026, 11, 27, 16, 45))).toBe(true);
+    expect(hdrelayConfigDue(Date.UTC(2026, 11, 27, 8, 50))).toBe(false); // night: Little Cloud powers down
   });
 
   it('live 2026-10-12: every camera online on b15, ids match the registry', () => {

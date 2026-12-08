@@ -9,15 +9,19 @@ export const isMorning = (ms: number): boolean => {
   const h = localHour(ms);
   return h >= MORNING_HOURS.from && h <= MORNING_HOURS.to;
 };
-/** MAINT.slot (9) at 08-11Z, plus Mondays at 12Z. */
+/** MAINT.slot (9) at 08-11Z and 16Z, plus Mondays at 12Z. */
 export function isMaintenance(ms: number): boolean {
   if (slotOf(ms) !== MAINT.slot) return false;
   const h = Math.floor(ms / HOUR) % 24;
   const monday = (Math.floor(ms / DAY) + 4) % 7 === 1; // 1970-01-01 was a Thursday
-  return (MAINT.utcHours as readonly number[]).includes(h) || (monday && h === MAINT.mondayUtcHour);
+  return (
+    (MAINT.utcHours as readonly number[]).includes(h) ||
+    h === MAINT.hdrelayUtcHour ||
+    (monday && h === MAINT.mondayUtcHour)
+  );
 }
 
-/** The daily D1 prune rides on the first maintenance hour (08Z, with hdrelay-config). */
+/** The daily D1 prune rides on the first maintenance hour (08Z). */
 export const isPruneTick = (ms: number): boolean =>
   isMaintenance(ms) && Math.floor(ms / HOUR) % 24 === MAINT.utcHours[0];
 
