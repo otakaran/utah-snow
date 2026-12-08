@@ -36,7 +36,7 @@ function modeLabel(r: PickResult | null, now: number): { long: string; short: st
 }
 
 /** The title while no snapshot exists because the first load failed (not merely still loading). */
-export const NO_DATA = 'Data unavailable'; // the banner above says it is retrying
+export const NO_DATA = 'No data'; // one line at 320 px in the display face; the banner above says it is retrying
 
 const VIEW_OPTIONS = [
   { value: 'crew', label: 'Crew' },
