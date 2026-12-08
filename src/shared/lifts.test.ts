@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { RESORTS } from '../../config/resorts.ts';
 import {
   afterLastChair,
-  closureNotice,
   dayWindow,
   LAST_CHAIR_FALLBACK,
   lastChair,
@@ -155,30 +154,5 @@ describe('liftsRunning (closed is red only in season, inside the lift day)', () 
     expect(liftsRunning('alta', d('open'), off(open, -HOUR / 2))).toBe(false);
     const night = { season: 'open', lifts: lifts(3, [row('open', '16:00', '21:00')]) } as Partial<ResortSnapshot>;
     expect(liftsRunning('brighton', night, at('2027-01-08 19:30'))).toBe(false);
-  });
-});
-
-describe('closureNotice (explicit whole-resort closure in a staff banner)', () => {
-  it('reads the resort, the mountain or all lifts closed today, never one lift or area', () => {
-    const yes = [
-      'Alta is closed today due to avalanche danger.',
-      'Brighton will not open today due to high winds.',
-      'The resort will remain closed today.',
-      'We are closed today. Stay safe!',
-      'No lifts will operate today.',
-      'Closed today: interlodge in effect.',
-      'All lifts are closed for the day.',
-    ];
-    for (const a of yes) expect(closureNotice([a], a.startsWith('Brighton') ? 'Brighton' : 'Alta'), a).toBe(true);
-    const no = [
-      'Collins is closed today for avalanche work.',
-      'Mineral Basin remains closed.',
-      'Powderhorn chairlift is now open along with all trails in Wanderer Bowl.',
-      'The resort is closed to uphill traffic until further notice.',
-      'All lifts are on a weather hold.',
-      'Parking is closed today after 10 AM.',
-    ];
-    for (const a of no) expect(closureNotice([a], 'Alta'), a).toBe(false);
-    expect(closureNotice(undefined, 'Alta')).toBe(false);
   });
 });

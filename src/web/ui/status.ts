@@ -2,7 +2,8 @@
 // a glyph shape and a word, never color alone. ok ● circle, warn ▲ triangle, bad ◆ diamond, off ◌ dashed ring.
 import { RESORTS } from '../../../config/resorts.ts';
 import { type Badge, usable } from '../../shared/freshness.ts';
-import { closureNotice, liftDay, START_GRACE_MIN } from '../../shared/lifts.ts';
+import { closureNotice } from '../../shared/closure.ts';
+import { liftDay, START_GRACE_MIN } from '../../shared/lifts.ts';
 import { hm12, hmPlus, localDate, localHM } from '../../shared/time.ts';
 import type { Block, LiftState, ResortId, ResortSnapshot, RoadState } from '../../shared/types.ts';
 
