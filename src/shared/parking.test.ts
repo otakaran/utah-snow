@@ -86,6 +86,8 @@ describe('parkingCal (Appendix C.7)', () => {
     expect(parkingCal('alta', '2027-01-09').notes.join(' ')).toContain('Early Morning reservation $25');
     expect(parkingCal('alta', '2026-12-08').notes.join(' ')).not.toMatch(/Early/);
     expect(parkingCal('alta', '2026-12-08').summary).toBe('No reservation needed · free');
+    expect(parkingCal('alta', '2026-12-08').notes.join(' ')).not.toMatch(/Fines/); // live check 2026-12-08
+    expect(parkingCal('alta', '2027-01-09').notes.join(' ')).toMatch(/Fines: no-res/);
   });
 
   it('Snowbird: Wasatch Parking from $30, cancel by 07:00, carpool spots (parking#03)', () => {

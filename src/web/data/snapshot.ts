@@ -130,9 +130,13 @@ export function startSnapshot(periodMs: () => number): void {
   }, TICK_MS);
   document.addEventListener('visibilitychange', soon);
   addEventListener('focus', soon);
-  // Signal back (out of a canyon, airplane mode off): refresh now instead of on the next 2-min tick.
+  // Signal back (out of a canyon, airplane mode off): refresh now instead of on the next 2-min tick. Signal lost:
+  // say so now, not at the next failed poll up to 2 min later.
   addEventListener('online', () => {
     if (visible()) void refresh();
+  });
+  addEventListener('offline', () => {
+    offline.value = true;
   });
   void firstLoad();
   startMtnPowder(server, () => Date.now() + skewMs.peek());

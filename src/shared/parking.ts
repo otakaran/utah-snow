@@ -94,7 +94,7 @@ function extra(id: ResortId, rule: ParkingRule, d: ParkingDay): Extra {
           `Before ${e.before}: Early Morning reservation ${price} (${e.from}–${e.before}; cancel by ${e.cancelBy})`,
         );
       }
-      if (rule.fines) notes.push(`Fines: ${rule.fines}`);
+      if (rule.fines && (d.required || e)) notes.push(`Fines: ${rule.fines}`); // never under "No reservation needed"
       const summary = d.required ? reqText(rule, d.window) : e ? 'No reservation after 08:00 · free' : free;
       return { summary, notes, book, cancelBy };
     }

@@ -96,3 +96,13 @@ test('when the connection returns, the snapshot and cam states refresh at once',
   expect(asked.snapshot).toBe(before.snapshot + 1);
   await expect.poll(() => asked.cams).toBe(before.cams + 1);
 });
+
+// Live check 2026-12-08: going offline showed only at the next failed poll (up to 2 min).
+test('losing the connection shows Offline at once', async ({ page }) => {
+  await snapshotAt(page, '2027-01-05T14:45:00Z');
+  await page.goto('/');
+  await expect(page.getByTestId('pick')).toBeVisible();
+  await page.evaluate(() => dispatchEvent(new Event('offline'))); // no clock time passes, no poll runs
+  await expect(page.locator('.app-banner')).toHaveText(/^Offline –/);
+  await expect(page.getByTestId('global-fresh').locator('.fresh')).toContainText('Offline');
+});

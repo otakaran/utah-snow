@@ -85,6 +85,10 @@ export const featuredAt = (yts: readonly CamDef[], ytPage: number): CamDef | nul
 export const featuredIds = (yt: CamDef | null): ReadonlySet<string> =>
   new Set(yt ? [yt.id, ...(yt.fallback?.slice(0, 1) ?? [])] : [FEATURE_STILL]);
 
+/** Night cells without a down cam (the top-up `fill` holds those last). */
+const nightUp = (list: readonly CamDef[], states: ReadonlyMap<string, CamApiState>): CamDef[] =>
+  list.filter((d) => states.get(d.id)?.status !== 'offline' && states.get(d.id)?.online !== false);
+
 export function WallGrid({ params, night, paused, stills, paging, step, ytPage, yts, fill }: Props) {
   const states = camStates.value;
   const pick = flagPick.value?.pick ?? null;
@@ -95,7 +99,7 @@ export function WallGrid({ params, night, paused, stills, paging, step, ytPage, 
     // 9 cells hold a picture before 06:30 whatever the set.
     return (
       <ul class="wall-grid" data-testid="wall-grid">
-        {topUp(visibleCams(nightCams(params.set), states, 'wall', now), fill, CELLS).map((d) => (
+        {topUp(nightUp(visibleCams(nightCams(params.set), states, 'wall', now), states), fill, CELLS).map((d) => (
           <li key={d.id} class="wall-cell" data-testid="wall-tile" data-slot={d.isStake ? 'stake' : 'road'}>
             <CamTile cam={d} variant="wall" pick={pick} archive={d.id === ALTA} everyS={WALL_NIGHT_STILL_S} />
           </li>

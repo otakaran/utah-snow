@@ -10,7 +10,7 @@ import type { CamDef, ResortId } from '../../../shared/types.ts';
 import { camStates, ensureCams } from '../../data/cams.ts';
 import { serverNow } from '../../data/snapshot.ts';
 import { CamTile } from './CamTile.tsx';
-import { leadCam, type Variant, visibleCams } from './cam-view.ts';
+import { galleryOrder, leadCam, tileStillUrl, type Variant, visibleCams } from './cam-view.ts';
 
 interface Props {
   /** The cams to show, in order; or pass `resort` for that resort's full gallery. */
@@ -39,10 +39,12 @@ export function CamGallery(p: Props) {
   useEffect(ensureCams, []);
   const variant = p.variant ?? 'detail';
   const list = p.cams ?? (p.resort ? resortGallery(p.resort) : []);
-  const shown = visibleCams(list, camStates.value, variant, serverNow.value);
+  const states = camStates.value;
+  const now = serverNow.value;
+  const shown = visibleCams(list, states, variant, now);
   if (shown.length === 0) return <p class="cam-none">No cams to show right now.</p>;
-  const lead = p.hero ? leadCam(shown, p.hero) : (shown.find((d) => d.isStake) ?? null);
-  const ordered = lead ? [lead, ...shown.filter((d) => d !== lead)] : shown;
+  const first = p.hero ? leadCam(shown, p.hero) : (shown.find((d) => d.isStake) ?? null);
+  const { ordered, lead } = galleryOrder(shown, first, (d) => tileStillUrl(d, states, variant, now) !== null);
   const leadCls = p.hero ? 'cam-lead cam-hero' : 'cam-lead';
   return (
     <ul class={`cam-gallery cam-gallery-${variant}`} data-testid="cam-gallery">

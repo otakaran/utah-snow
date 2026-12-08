@@ -15,6 +15,19 @@
   min-width: 0;
 }
 
+/* phones: a heading's title stays on one line ("Solitude · 8-day outlook" broke after "8-day" at 393 px); the
+   source line moves under it when both do not fit */
+@media (max-width: 599px) {
+  .wx .sec-h {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .wx .sec-title {
+    white-space: nowrap;
+  }
+}
+
 .wx-top {
   display: grid;
   gap: var(--space-1);

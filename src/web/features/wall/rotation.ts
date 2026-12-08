@@ -75,6 +75,19 @@ export function roadFill(set: WallSet): CamDef[] {
   return interleave([...own, ...ALL_CORRIDORS.filter((c) => !own.includes(c))]);
 }
 
+/**
+ * The wall's rotating list and its top-up without cams that are down (Offline plate, e.g. a frozen Snowbird Little
+ * Cloud still): a down cam only fills a cell nothing else can, at the very end of the top-up.
+ */
+export function upFirst(
+  rotating: readonly CamDef[],
+  fill: readonly CamDef[],
+  down: (d: CamDef) => boolean,
+): { rotating: CamDef[]; fill: CamDef[] } {
+  const up = (l: readonly CamDef[]) => l.filter((d) => !down(d));
+  return { rotating: up(rotating), fill: uniq([...up(fill), ...rotating.filter(down), ...fill.filter(down)]) };
+}
+
 /** `list` topped up from `fill` to `n` cams, none twice. */
 export function topUp(list: readonly CamDef[], fill: readonly CamDef[], n: number): CamDef[] {
   return uniq([...list, ...fill]).slice(0, Math.max(n, 0));

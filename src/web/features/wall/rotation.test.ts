@@ -14,6 +14,7 @@ import {
   setCams,
   stepSet,
   topUp,
+  upFirst,
   wallPage,
   wxSequence,
   ytOrder,
@@ -188,6 +189,18 @@ describe('roadFill and topUp', () => {
       expect(night).toHaveLength(9);
       expect(new Set(night).size).toBe(9);
     }
+  });
+});
+
+// Live check 2026-12-08: a frozen Snowbird Little Cloud still with an OFFLINE plate took a cell on the all and lcc sets.
+describe('upFirst', () => {
+  const cams = (s: string) => s.split('').map((id) => ({ id }) as CamDef);
+  const down = (d: CamDef) => d.id === 'b' || d.id === 'y';
+  it('leaves down cams out of the rotation and puts them last in the top-up', () => {
+    const { rotating, fill } = upFirst(cams('abc'), cams('xyz'), down);
+    expect(ids(rotating)).toEqual(['a', 'c']);
+    expect(ids(fill)).toEqual(['x', 'z', 'b', 'y']);
+    expect(ids(wallPage(rotating, 0, 5, new Set(), fill))).toEqual(['a', 'c', 'x', 'z', 'b']); // only to fill
   });
 });
 

@@ -107,6 +107,22 @@ export function visibleCams(list: readonly CamDef[], states: States, variant: Va
   });
 }
 
+/**
+ * A gallery in display order: the lead (2x2) first when it has a picture, the tiles with a picture, then those
+ * without one ("No preview"), so no gallery leads with an empty tile while another has a picture (Brighton's page
+ * led with its parking-lot YouTube slot). A lead without a picture hands the lead to the first pictured tile.
+ */
+export function galleryOrder(
+  shown: readonly CamDef[],
+  lead: CamDef | null,
+  pictured: (d: CamDef) => boolean,
+): { ordered: CamDef[]; lead: CamDef | null } {
+  const withPic = shown.filter(pictured);
+  const top = !lead || pictured(lead) ? lead : (withPic[0] ?? lead);
+  const rest = [...withPic, ...shown.filter((d) => !pictured(d))].filter((d) => d !== top);
+  return { ordered: top ? [top, ...rest] : rest, lead: top };
+}
+
 /** A gallery's lead (2x2) tile: its first shown stake, else the cam `heroId` (the resort's hero); null if neither. */
 export const leadCam = (shown: readonly CamDef[], heroId: string): CamDef | null =>
   shown.find((d) => d.isStake) ?? shown.find((d) => d.id === heroId) ?? null;
