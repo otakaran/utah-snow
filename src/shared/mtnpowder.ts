@@ -209,12 +209,12 @@ export function parseMtnPowder(json: unknown, resort: MtnResort, now: number, pr
   const areas = arr(root.MountainAreas).map(rec);
   const list = areas.flatMap((a) => arr(a.Lifts).map((l) => lift(rec(l), weekday, unmapped))).filter((l) => l !== null);
   const count = (st: LiftState) => list.filter((l) => l.state === st).length;
-  const total = range(num(sr.TotalLifts), 1, 100) ?? list.length;
-  // TotalOpenLifts counts 'Scheduled' lifts too (5 of 9 at Solitude at night, every row Scheduled), so with a list
-  // the rows decide: open = the rows that run, capped by the headline (carpet and tow rows are not in TotalLifts).
+  // With a list the rows decide every count: TotalOpenLifts counts 'Scheduled' lifts too (5 of 9 at Solitude at
+  // night, every row Scheduled) and TotalLifts leaves a row out (Solitude 9 over 10 rows, Deer Valley 31 over 32),
+  // so the card read 0/9 over a list of 10. The headline numbers serve only a feed without lift rows.
   const listed = list.length > 0;
-  const tol = range(num(sr.TotalOpenLifts), 0, total);
-  const open = listed ? Math.min(tol ?? count('open'), count('open')) : (tol ?? 0);
+  const total = listed ? list.length : (range(num(sr.TotalLifts), 1, 100) ?? 0);
+  const open = listed ? count('open') : (range(num(sr.TotalOpenLifts), 0, total) ?? 0);
   const st = seasonState(
     list.map((l) => l.state),
     prevOpenedAt(prev),

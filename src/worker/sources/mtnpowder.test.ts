@@ -30,7 +30,7 @@ describe('mtnpowder live feeds (2026-10-12, pre-season)', () => {
     expect(s.snow.text).toMatch(/^Winter is coming! .*November 20\.$/);
     expect(s.weather).toMatchObject({ midTempF: 32, baseTempF: null, summitWindMph: null, sky: 'Snow' });
     expect(s.weather.obsAt).toBe('2026-10-12T19:52:48-06:00');
-    expect(s.lifts).toMatchObject({ open: 0, hold: 0, scheduled: 0, total: 9 });
+    expect(s.lifts).toMatchObject({ open: 0, hold: 0, scheduled: 0, total: 10 }); // the rows, not TotalLifts 9
     expect(s.lifts.list).toHaveLength(10);
     expect(s.lifts.list[0]).toMatchObject({ id: '535', name: 'Link', state: 'closed', raw: 'Closed' });
     expect(s.lifts.list[0]).toMatchObject({ area: 'Moonbeam Area', opensAt: '09:00', closesAt: '16:00' });
@@ -48,7 +48,7 @@ describe('mtnpowder live feeds (2026-10-12, pre-season)', () => {
     expect(d.snow).toMatchObject({ new24hIn: null, surface: null, reportAt: '2026-09-21T09:42:57-06:00' });
     expect(d.weather).toMatchObject({ baseTempF: 40, midTempF: 37, summitTempF: 33 });
     expect(d.weather).toMatchObject({ summitWindMph: 27, summitGustMph: 31, windDir: 'S', sky: 'Rain' });
-    expect(d.lifts).toMatchObject({ open: 0, total: 31 });
+    expect(d.lifts).toMatchObject({ open: 0, total: 32 }); // the rows, not TotalLifts 31
     expect(d.lifts.list).toHaveLength(32);
     expect(d.lifts.list.every((l) => l.state === 'closed' && l.raw === 'Closed for Season')).toBe(true);
     expect(d.trails.total).toBe(202);
@@ -97,7 +97,7 @@ describe('mtnpowder in-season samples', () => {
       'Good morning! 10" at the summit since the lifts closed. Patrol is working on Lady Morgan this morning.',
     );
     expect(d.weather).toMatchObject({ summitTempF: 9, summitWindMph: 17, summitGustMph: 18, windDir: 'WNW' });
-    expect(d.lifts).toMatchObject({ open: 6, total: 31, hold: 2, scheduled: 2 }); // the rows, not TotalOpenLifts 21
+    expect(d.lifts).toMatchObject({ open: 6, total: 10, hold: 2, scheduled: 2 }); // the rows, not TotalOpenLifts 21 of 31
     expect(d.lifts.list.find((l) => l.id === '151')).toMatchObject({
       state: 'scheduled',
       opensAt: '09:00',
