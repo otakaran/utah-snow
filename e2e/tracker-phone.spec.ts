@@ -74,10 +74,12 @@ test('"Not listed? Add me…" in either I-am select focuses the Crew name input'
   await page.evaluate(() => scrollTo(0, 0));
   await page.locator('#add-person').blur();
   const iam = page.getByTestId('tracker-iam').locator('select');
+  const entries = await page.evaluate(() => history.length);
   await iam.selectOption({ label: 'Not listed? Add me…' });
   await expect.poll(focused).toBe('add-person');
   await expect(iam).toHaveValue(''); // still "Not set (ask me)"
   await expect(page.locator('#add-person')).toBeInViewport();
+  expect(await page.evaluate(() => history.length)).toBe(entries); // same page: no entry for Back to undo
 });
 
 test('tracker head counts down to first chair before the trip', async ({ page }) => {
