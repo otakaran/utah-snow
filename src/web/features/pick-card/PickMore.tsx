@@ -1,5 +1,5 @@
 // The pick card's collapsed block (spec §8.2): crew chips (who is going on the shown day: today, or tomorrow once
-// the evening card leads with it), excluded resorts with their reasons (a booking URL in a reason is a link), the
+// the evening card leads with it; before the trip, who the preview counts), excluded resorts with their reasons (a booking URL in a reason is a link), the
 // one-line score explainer and the inputs footnote (each source by name with its age). The summary counts what is
 // inside, stale inputs as a chip.
 import { RESORTS } from '../../../../config/resorts.ts';
@@ -9,7 +9,7 @@ import { serverNow } from '../../data/snapshot.ts';
 import { people } from '../../data/tracker.ts';
 import { sourceLabel } from '../../lib/source-label.ts';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
-import { scoreExplainer } from './labels.ts';
+import { crewHeading, scoreExplainer } from './labels.ts';
 import { chipDate, crewIdsOn, toggleCrew } from './prefs.ts';
 
 const URL_RE = /(https?:\/\/[^\s)]+)/;
@@ -32,11 +32,11 @@ function Linked({ text }: { text: string }) {
   );
 }
 
-function CrewChips({ date, tomorrow }: { date: string; tomorrow: boolean }) {
+function CrewChips({ date, heading }: { date: string; heading: string }) {
   const going = crewIdsOn(date);
   return (
     <>
-      <h3 class="pick-more-h">{tomorrow ? 'Going tomorrow' : 'Going today'}</h3>
+      <h3 class="pick-more-h">{heading}</h3>
       <div class="pick-crew">
         {people.value.map((p) => (
           <button
@@ -75,7 +75,7 @@ export function PickMore({ r }: { r: PickResult }) {
         ) : null}
       </summary>
       <div class="pick-more-body">
-        {showCrew ? <CrewChips date={date} tomorrow={r.mode === 'tomorrow'} /> : null}
+        {showCrew ? <CrewChips date={date} heading={crewHeading(r)} /> : null}
         {r.excluded.length > 0 ? (
           <>
             <h3 class="pick-more-h">Excluded</h3>

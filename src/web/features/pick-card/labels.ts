@@ -53,6 +53,15 @@ export function modeLabel(
 export const chipDate = (r: Pick<PickResult, 'mode' | 'date'>, now: number): string =>
   r.mode === 'tomorrow' ? r.date : localDate(now);
 
+/** The crew chips' heading, true for the day the card shows: before the trip the chips set who the Dec 27 preview
+ * counts ('Crew for the Dec 27 preview'), never 'Going today'. */
+export const crewHeading = (r: Pick<PickResult, 'mode' | 'date'>): string =>
+  r.mode === 'tomorrow'
+    ? 'Going tomorrow'
+    : r.mode === 'preview'
+      ? `Crew for the ${formatLocalDate(r.date, 'md')} preview`
+      : 'Going today';
+
 /** A reason's short wall form: its parentheticals (sources, signed values) left out, so more fit one line:
  * '0″ overnight (resort report 5:34 AM), 5″ in 24 h' -> '0″ overnight, 5″ in 24 h'. */
 export const wallReason = (text: string): string =>
