@@ -18,18 +18,23 @@ const FUTURE_RE = new RegExp(
 );
 const LATER_RE = /\b(?:tonight|tomorrow|this (?:evening|afternoon)|later today)\b/i;
 
+// 'Interlodge has been lifted', 'Alta lifted interlodge'; never 'will be lifted at 8 AM' (still on until then).
+const LIFTED_RE =
+  /\b(?:interlodge|traction law|restrictions?|closure)\b[^.\n]{0,40}\b(?<!will be )(?:lifted|has ended)\b|\blifted (?:the )?interlodge\b/i;
+
 /**
- * Some sentence says interlodge is on now (or just 'Interlodge'), not only that it may come. A future word makes a
- * sentence future unless it also says the interlodge is on or until when ('likely until 9 AM'), outside tonight or
- * tomorrow ('possible tonight until 2 AM' stays future).
+ * Some sentence says interlodge is on now (or just 'Interlodge'): not lifted, and not only that it may come. A
+ * future word makes a sentence future unless it also says the interlodge is on or until when ('likely until 9 AM'),
+ * outside tonight or tomorrow ('possible tonight until 2 AM' stays future). Sentence by sentence, so 'Snowbird
+ * remains under interlodge' wins over 'The Town of Alta lifted interlodge' in the same alert.
  */
 const interlodgeNow = (text: string): boolean =>
   text
     .split(SENTENCE_RE)
-    .some((s) => INTERLODGE_RE.test(s) && (!FUTURE_RE.test(s) || (NOW_RE.test(s) && !LATER_RE.test(s))));
-// 'Interlodge has been lifted', 'Alta lifted interlodge'; never 'will be lifted at 8 AM' (still on until then).
-const LIFTED_RE =
-  /\b(?:interlodge|traction law|restrictions?|closure)\b[^.\n]{0,40}\b(?<!will be )(?:lifted|has ended)\b|\blifted (?:the )?interlodge\b/i;
+    .some(
+      (s) =>
+        INTERLODGE_RE.test(s) && !LIFTED_RE.test(s) && (!FUTURE_RE.test(s) || (NOW_RE.test(s) && !LATER_RE.test(s))),
+    );
 const SCHEDULED_RE = /\bwill (?:be )?(?:temporarily )?clos(?:e|ed)\b/i;
 const CLOSED_RE = /\bclosed\b|\bfull (?:canyon )?closure\b/i;
 const NO_TRACTION_RE =
@@ -39,8 +44,8 @@ const OPEN_RE = /\bopen\b/i;
 
 /** 'Interlodge in effect' -> interlodge, 'Closed: avalanche control' -> closed, '4x4 or Chains Req' -> traction. */
 export function roadHintState(text: string): RoadState {
+  if (interlodgeNow(text)) return 'interlodge'; // a current interlodge anywhere in the alert wins
   const lifted = LIFTED_RE.test(text);
-  if (interlodgeNow(text) && !lifted) return 'interlodge';
   if (SCHEDULED_RE.test(text)) return 'unknown';
   if (CLOSED_RE.test(text)) return 'closed';
   if (lifted || NO_TRACTION_RE.test(text)) return 'open';

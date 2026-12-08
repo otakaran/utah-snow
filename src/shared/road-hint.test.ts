@@ -54,4 +54,14 @@ describe('roadHintState', () => {
     }
     expect(roadHintState('The Town of Alta lifted interlodge at 8:30')).toBe('open');
   });
+
+  it('per sentence: interlodge still on anywhere in the alert wins over a lifted one', () => {
+    expect(roadHintState('Interlodge in effect at Snowbird. The Town of Alta lifted interlodge at 8:30.')).toBe(
+      'interlodge',
+    );
+    expect(
+      roadHintState('Interlodge lifted for the Town of Alta. Snowbird remains under interlodge until 9:30 AM.'),
+    ).toBe('interlodge');
+    expect(roadHintState('Interlodge has been lifted. Roads open at 9 AM.')).toBe('open');
+  });
 });
