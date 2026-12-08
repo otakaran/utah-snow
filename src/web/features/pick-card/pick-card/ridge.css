@@ -127,11 +127,27 @@
   padding-right: calc(25% + var(--ridge-name-pad));
 }
 
-/* 320 px: six names at the caption size touched (0 px between Snowbird and Brighton); 11 px keeps them 9 px apart
-   (Linux Chromium rounds glyph advances and lands a few px closer than macOS) */
+/* 320 px: six names side by side need more room than a column gives (0.6 px between Snowbird and Brighton on Linux
+   Chromium even at 11 px). So the names alternate between two lines: neighbours on one line are two columns apart,
+   whatever the platform's text width, and every name stays whole on one line. The boxes keep one height (the
+   ground line stays straight): the second line is padding inside the same min-height. */
 @media (max-width: 340px) {
   .ridge-name {
-    font-size: 11px;
-    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .ridge-pk:nth-child(even) .ridge-name {
+    padding-top: calc(var(--space-1) + 1.15em);
+  }
+
+  /* the outer names lean inwards, so a name wider than its column never meets the card edge: a line too wide for
+     its box overflows on the inline-end side, so the last one runs right to left (one Latin word reads the same) */
+  .ridge-pk:first-child .ridge-name {
+    text-align: left;
+  }
+
+  .ridge-pk:last-child .ridge-name {
+    direction: rtl;
+    text-align: start;
   }
 }
