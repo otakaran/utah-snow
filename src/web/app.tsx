@@ -34,13 +34,20 @@ const NAV: { href: string; label: string; name: RouteName; wide?: true }[] = [
 ];
 const RANK: Record<Badge, number> = { red: 0, amber: 1, green: 2, grey: 3 };
 
-/** The header badge's words when the sources are fine but no snapshot could be loaded (it would read "OK"). */
-const NO_SNAPSHOT = { long: "Can't load", short: 'Down' };
+/**
+ * The header badge agrees with the banner under it: offline it says so (the sources may be fine, this phone is not),
+ * a failed first load is red, and with no snapshot yet it never says OK. Otherwise the critical sources' summary.
+ */
+function headerFresh(): { badge: Badge; long: string; short: string } {
+  if (offline.value) return { badge: 'amber', long: 'Offline', short: 'Offline' };
+  if (firstLoadFailed.value) return { badge: 'red', long: "Can't load", short: 'Down' };
+  if (snapshot.value === null) return { badge: 'grey', ...freshLabel(null) };
+  const g = globalFresh.value;
+  return { badge: g?.badge ?? 'grey', ...freshLabel(g) };
+}
 
 function GlobalFreshness({ now }: { now: number }) {
-  const g = globalFresh.value;
-  const failed = firstLoadFailed.value;
-  const { long: label, short } = failed ? NO_SNAPSHOT : freshLabel(g);
+  const { badge: tone, long: label, short } = headerFresh();
   const rows: SourceRow[] = sources.value
     .map((m) => ({ id: m.source, badge: badge(m, now), age: ageMin(m, now), error: m.error, via: m.via }))
     .sort((a, b) => RANK[a.badge] - RANK[b.badge] || (a.id < b.id ? -1 : 1));
@@ -54,7 +61,7 @@ function GlobalFreshness({ now }: { now: number }) {
         aria-label={`${label}: list every source`}
       >
         {/* The words fit the boxes shell/header.css reserves ('2 down' on a phone), so the header never reflows. */}
-        <FreshnessBadge badge={failed ? 'red' : (g?.badge ?? 'grey')} label={label} short={short} />
+        <FreshnessBadge badge={tone} label={label} short={short} />
       </button>
       <div id="fresh-pop" popover="auto" class="pop">
         <p class="pop-title">Sources · worst first</p>

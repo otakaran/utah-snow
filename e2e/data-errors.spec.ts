@@ -46,8 +46,12 @@ test('a stalled snapshot request times out as offline and the next focus retries
   });
   await page.goto('/');
   await expect.poll(() => requests).toBe(1);
+  const fresh = page.getByTestId('global-fresh').locator('.fresh');
+  await expect(fresh).toHaveAttribute('data-badge', 'grey'); // no data yet is never "OK", whatever health says
   await page.clock.runFor(16_000);
   await expect(page.locator('.app-banner')).toHaveText(/^Offline –/);
+  await expect(fresh).toHaveAttribute('data-badge', 'amber'); // the badge agrees with the banner
+  await expect(fresh).toContainText('Offline');
   await page.evaluate(() => dispatchEvent(new Event('focus')));
   await expect.poll(() => requests).toBe(2);
 });
