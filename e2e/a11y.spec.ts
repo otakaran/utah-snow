@@ -42,16 +42,31 @@ test.describe('320 px', () => {
     await pinTime(page, AT);
     await page.goto('/');
     await expect(page.getByTestId('pick-ridge')).toBeVisible();
-    const gaps = await page.evaluate(async () => {
+    // Names alternate between two lines here (side by side they touched on Linux Chromium): any two on one line keep
+    // the 393 px floor of 6 px, and none runs past the ridge (it clips). Measured 2026-12-08 (macOS Chromium and WebKit):
+    // 34 px with the webfont, 25 px with it blocked (fallback face), 27 px with +0.4 px letter-spacing.
+    const got = await page.evaluate(async () => {
       await document.fonts.ready;
+      const box = (document.querySelector('[data-testid="pick-ridge"]') as HTMLElement).getBoundingClientRect();
       const text = [...document.querySelectorAll('[data-testid="pick-ridge"] .ridge-name')].map((el) => {
         const range = document.createRange();
         range.selectNodeContents(el);
         return range.getBoundingClientRect();
       });
-      return text.slice(1).map((t, i) => t.left - (text[i] as DOMRect).right);
+      const gaps = text.flatMap((a, i) =>
+        text
+          .slice(i + 1)
+          .flatMap((b) => (Math.abs(a.top - b.top) < 4 ? [Math.max(b.left - a.right, a.left - b.right)] : [])),
+      );
+      const inside = text.every((t) => t.left >= box.left + 4 && t.right <= box.right - 4);
+      return { gaps, inside, lines: new Set(text.map((t) => Math.round(t.top))).size };
     });
-    expect(Math.min(...gaps), `gaps ${gaps.map((g) => g.toFixed(1)).join(' ')}`).toBeGreaterThanOrEqual(3);
+    expect(got.lines).toBe(2);
+    expect(
+      Math.min(...got.gaps),
+      `same-line gaps ${got.gaps.map((g) => g.toFixed(1)).join(' ')}`,
+    ).toBeGreaterThanOrEqual(6);
+    expect(got.inside).toBe(true);
 
     // The longest status word a card head carries (evenings): it must wrap inside its chip, not push the chevron out.
     const summaries = page.locator('summary.rc-top');
