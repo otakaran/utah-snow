@@ -4,6 +4,7 @@
 // Keyless without any List page (UDOT answers 403 to Worker egress) the rows come from the WP feeds and say so.
 import { CORRIDORS, SIGN_NAMES } from '../../../../config/roads.ts';
 import { obj } from '../../../shared/json.ts';
+import { isoToMs } from '../../../shared/time.ts';
 import type { Corridor, RoadStatus } from '../../../shared/types.ts';
 import { type Output, type ParseCtx, ValidationError } from '../types.ts';
 import { assembleCorridor } from './assemble.ts';
@@ -51,14 +52,21 @@ const SIGNS = new Set<string>(DEFS.flatMap((d) => [...d.signs.travel, ...d.signs
 // UDOT re-issues sign ids (all of them after Nov 5 2026) but keeps the names: a row matches its alias by name first.
 const NAME_TO_ALIAS = new Map<string, string>(Object.entries(SIGN_NAMES).map(([id, name]) => [name, id]));
 
+/** Of two rows with one name (a stale blank twin beside the live sign): the newer `at`, on a tie the one with a page. */
+function better(a: SignRow, b: SignRow | undefined): boolean {
+  if (!b) return true;
+  const [ma, mb] = [isoToMs(a.at) ?? Number.NEGATIVE_INFINITY, isoToMs(b.at) ?? Number.NEGATIVE_INFINITY];
+  return ma !== mb ? ma > mb : a.pages.length > b.pages.length;
+}
+
 /** Sign rows by alias: a configured name wins; a configured id counts only for an alias no name claimed. */
 function aliasSigns(rows: SignRow[]): Map<string, SignRow> {
   const out = new Map<string, SignRow>();
   const byId: SignRow[] = [];
   for (const r of rows) {
     const alias = NAME_TO_ALIAS.get(r.name);
-    if (alias) out.set(alias, { ...r, id: alias });
-    else if (SIGNS.has(r.id)) byId.push(r);
+    if (alias && better(r, out.get(alias))) out.set(alias, { ...r, id: alias });
+    else if (!alias && SIGNS.has(r.id)) byId.push(r);
   }
   for (const r of byId) if (!out.has(r.id)) out.set(r.id, r);
   return out;

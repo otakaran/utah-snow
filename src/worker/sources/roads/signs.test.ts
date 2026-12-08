@@ -158,4 +158,37 @@ describe('roads signs: rows match their configured alias by UDOT name (ids re-is
     const snap = { roads: { lcc: { data, meta: { ...meta, status: 'ok', failCount: 0, staleAfterMin: 25 } } } };
     expect(liveDelayMin(snap as unknown as Snapshot, 'alta', BASES['cottonwood-heights'], NOW)).toBe(41);
   });
+
+  it('two rows with one configured name: the newer one wins, on a tie the one with a message', () => {
+    const r = raw(null);
+    r.keyed = true;
+    const live = { Name: '6200 S / SR-190 @ 3200 E, HDY', Messages: ['LITTLE  COTTONWOOD\nCANYON  TOP\n21min'] };
+    const at = (min: number) => NOW / 1000 - min * 60;
+    const lcc = (rows: unknown[]) => run({ ...r, signs: [rows] })['roads:lcc']?.signs.find((s) => s.id === '6019');
+    const blank = { ...live, Messages: ['NO_MESSAGE'] };
+    expect(
+      lcc([
+        { ...live, LastUpdated: at(5) },
+        { ...blank, LastUpdated: at(900) },
+      ])?.travel,
+    ).toHaveLength(1);
+    expect(
+      lcc([
+        { ...blank, LastUpdated: at(5) },
+        { ...live, LastUpdated: at(5) },
+      ])?.travel,
+    ).toHaveLength(1);
+    expect(
+      lcc([
+        { ...live, LastUpdated: at(5) },
+        { ...blank, LastUpdated: at(5) },
+      ])?.travel,
+    ).toHaveLength(1);
+    expect(
+      lcc([
+        { ...live, LastUpdated: at(900) },
+        { ...blank, LastUpdated: at(5) },
+      ])?.travel,
+    ).toEqual([]);
+  });
 });
