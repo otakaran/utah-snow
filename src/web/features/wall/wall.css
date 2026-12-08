@@ -98,12 +98,17 @@
   list-style: none;
 }
 
-/* one line each; a reason that does not fit whole is hidden by WallSidebar (dropCut), never cut */
+/* one line each; the first may take two (wall-why.ts shortens it at a word), any other that does not fit whole is
+   hidden, never cut */
 .wall-why li {
   flex: none;
   width: 100%;
   overflow: hidden;
   white-space: nowrap;
+}
+
+.wall-why li.is-wrap {
+  white-space: normal;
 }
 
 .wall-why li::before {

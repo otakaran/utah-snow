@@ -16,6 +16,7 @@ import { Countdown } from '../../ui/Countdown.tsx';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
 import { AvalanchePanel, RoadsPanel } from '../conditions/index.ts';
 import { flagPick, PickCompact, wallReason } from '../pick-card/index.ts';
+import { fitReasons } from './wall-why.ts';
 
 interface Props {
   now: number;
@@ -26,20 +27,7 @@ interface Props {
   page: readonly [number, number] | 'weather' | null;
 }
 
-/**
- * Hides each reason that does not fit whole: wider than its one line, or below the pick block's clip. A reason is
- * shown complete or not at all, never cut mid-word (review 2026-12-08: "resort report 6:10 A…").
- */
-function dropCut(ul: HTMLUListElement): void {
-  const clip = ul.closest('.wall-pick')?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
-  const items = [...ul.querySelectorAll('li')];
-  for (const li of items) li.hidden = false;
-  const bottom = Math.min(ul.getBoundingClientRect().bottom, clip);
-  for (const li of items)
-    li.hidden = li.scrollWidth > li.clientWidth + 1 || li.getBoundingClientRect().bottom > bottom + 0.5;
-}
-
-/** PickCompact (crew, no ridge) plus the pick's top 2 reasons in their short wall form, one line each (wall.css). */
+/** PickCompact (crew, no ridge) plus the pick's top 2 reasons in their short wall form, fitted by wall-why.ts. */
 function WallPick() {
   const r = flagPick.value;
   const top = r && r.mode !== 'post' ? r.ranked.find((x) => x.resort === r.pick) : undefined;
@@ -49,8 +37,13 @@ function WallPick() {
   useLayoutEffect(() => {
     const ul = ref.current;
     if (!ul) return;
-    dropCut(ul);
-    void document.fonts?.ready.then(() => ref.current && dropCut(ref.current));
+    const refit = () => ref.current && fitReasons(ref.current, reasons);
+    refit();
+    void document.fonts?.ready.then(refit);
+    // a re-laid sidebar (fonts, a TV's own scaling) fits again, a frame later so fitting never loops the observer
+    const ro = new ResizeObserver(() => requestAnimationFrame(refit));
+    ro.observe(ul);
+    return () => ro.disconnect();
   }, [key]);
   return (
     <div class="wall-pick">
@@ -58,7 +51,9 @@ function WallPick() {
       {reasons.length > 0 ? (
         <ul class="wall-why" data-testid="wall-why" ref={ref}>
           {reasons.map((why) => (
-            <li key={why}>{why}</li>
+            <li key={why} data-full={why}>
+              <span class="wall-why-text">{why}</span>
+            </li>
           ))}
         </ul>
       ) : null}
