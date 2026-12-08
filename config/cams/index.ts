@@ -1,4 +1,4 @@
-// Cam registry (spec §4.3, Appendix A): CAMS = 57 resort cams + 52 UDOT cams, STAKE_ORDER, HEROES. Data only;
+// Cam registry (spec §4.3, Appendix A): CAMS = 58 resort cams + 52 UDOT cams, STAKE_ORDER, HEROES. Data only;
 // URL templates expand in src/shared/cam-url.ts. Integrity checks live in src/shared/config.test.ts.
 import type { CamDef, ResortId } from '../../src/shared/types.ts';
 import { ALTA_CAMS } from './alta.ts';
@@ -11,7 +11,7 @@ import { UDOT_CAMS } from './udot.ts';
 
 export { UDOT_CAMS };
 
-/** Row the maintenance job's hdrelay-config writes (08Z) and cam-status reads for the HDRelay cams' `online`. */
+/** Row the maintenance job's hdrelay-config writes (16Z) and cam-status reads for the HDRelay cams' `online`. */
 export const HDRELAY_CONFIG_ROW = 'hdrelay:config';
 
 export const RESORT_CAMS = {

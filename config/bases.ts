@@ -92,8 +92,9 @@ export const SIGN_RULE = {
   snowbasin: null,
 } as const;
 
-// liveDelayMin = max(0, signMin - baselineMin). 2026-10-12 off-peak readings; on Dec 1 recalibrate each to the
-// minimum overnight value in road_history. `dest` matches the sign line case-insensitively.
+// liveDelayMin = max(0, signMin - baselineMin). 2026-10-12 off-peak readings. One overnight reading on 2026-12-07 ran
+// 3-7 min lower (6019 LCC 21 / BCC 22, 6040 LCC 21 / BCC 29, 6014 13): re-baseline each to the minimum of at least
+// three nights' overnight values; until then delays read low, never false. `dest` matches the sign line in any case.
 export const SIGN_BASELINES = [
   { sign: '6019', corridor: 'lcc', dest: 'LCC top', min: 24 },
   { sign: '6019', corridor: 'bcc', dest: 'BCC top', min: 27 },

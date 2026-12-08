@@ -1,4 +1,4 @@
-// Fixtures: live 2026-10-12 (all 12 players, trimmed to the parsed paths). In season: Wayback's only capture of
+// Fixtures: live 2026-10-12 (the 12 players then, trimmed to the parsed paths). In season: Wayback's only capture of
 // one of our GUIDs from a ski season (Peruvian, 2024-11-23; nothing exists for Jan-Mar 2026), served from b9.
 import { describe, expect, it } from 'vitest';
 import type { HdrelayConfigRow } from '../../shared/types.ts';
@@ -13,17 +13,18 @@ const parse = (raw: unknown, prev: PrevRows = {}) =>
   hdrelayConfig.parse(raw as HdrelayConfigRaw, { now: NOW, prev }).rows['hdrelay:config'] as HdrelayConfigRow;
 
 describe('hdrelay-config', () => {
-  it('covers the 12 player GUIDs (Snowbird 5 + Snowbasin 7), one subrequest each, due at 08Z only', () => {
-    expect(PLAYERS).toHaveLength(12);
-    expect(Object.keys(LIVE).sort()).toEqual(PLAYERS.map((p) => p.id).sort());
-    expect(hdrelayConfig.maxSubrequests({} as FetchCtx)).toBe(12);
-    expect(hdrelayConfigDue(Date.UTC(2026, 11, 27, 8, 50))).toBe(true);
-    expect(hdrelayConfigDue(Date.UTC(2026, 11, 27, 9, 50))).toBe(false);
+  it('covers the 13 player GUIDs (Snowbird 5 + Snowbasin 8), one subrequest each, due at 16Z (9 AM MST) only', () => {
+    expect(PLAYERS).toHaveLength(13);
+    expect(hdrelayConfig.maxSubrequests({} as FetchCtx)).toBe(13);
+    expect(hdrelayConfigDue(Date.UTC(2026, 11, 27, 16, 45))).toBe(true);
+    expect(hdrelayConfigDue(Date.UTC(2026, 11, 27, 8, 50))).toBe(false); // night: Little Cloud powers down
   });
 
   it('live 2026-10-12: every camera online on b15, ids match the registry', () => {
     const row = parse(LIVE);
-    for (const p of PLAYERS) {
+    const captured = PLAYERS.filter((p) => p.id !== 'snowbasin-top-of-demoisy'); // added 2026-12-07
+    expect(Object.keys(LIVE).sort()).toEqual(captured.map((p) => p.id).sort());
+    for (const p of captured) {
       expect(row[p.id]).toMatchObject({ guid: p.guid, cameraId: p.cameraId, host: '//b15.hdrelay.com', online: true });
     }
     expect(row['snowbird-snowstake']).toMatchObject({ timeoutInactive: 90, recordEnabled: false, hotlink: null });
@@ -78,7 +79,7 @@ describe('hdrelay-config', () => {
     );
   });
 
-  it('fetch: 12 GETs to manage.hdrelay.com, redirects off, no Referer header', async () => {
+  it('fetch: 13 GETs to manage.hdrelay.com, redirects off, no Referer header', async () => {
     const seen: [string, FetchOpts | undefined][] = [];
     const fake = async (url: string, opts?: FetchOpts) => {
       seen.push([url, opts]);
@@ -88,7 +89,7 @@ describe('hdrelay-config', () => {
     };
     const fx = Object.assign(fake, { remaining: () => 45, used: () => seen.length }) as unknown as FetchX;
     const raw = await hdrelayConfig.fetch({ fetch: fx, now: NOW } as FetchCtx);
-    expect(seen).toHaveLength(12);
+    expect(seen).toHaveLength(13);
     expect(seen.every(([u, o]) => u.startsWith('https://manage.hdrelay.com/player/') && o?.follow === false)).toBe(
       true,
     );

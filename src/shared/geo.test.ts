@@ -17,7 +17,7 @@ import type { Meta, RoadStatus, Snapshot } from './types.ts';
 const NOW = Date.parse('2026-12-27T13:00:00Z');
 const CH = BASES['cottonwood-heights'];
 
-function snapWithSign(okAt: string, travel: { dest: string; min: number }[]): Snapshot {
+function snapWithSign(okAt: string, travel: { dest: string; min: number }[], at = okAt): Snapshot {
   const meta: Meta = {
     source: 'roads:lcc',
     fetchedAt: okAt,
@@ -27,7 +27,7 @@ function snapWithSign(okAt: string, travel: { dest: string; min: number }[]): Sn
     failCount: 0,
     staleAfterMin: 15,
   };
-  const sign = { id: '6019', name: 'Wasatch Blvd', lines: [], travel, advisory: null, at: okAt };
+  const sign = { id: '6019', name: 'Wasatch Blvd', lines: [], travel, advisory: null, at };
   const data = { corridor: 'lcc', signs: [sign] } as unknown as RoadStatus;
   return { roads: { lcc: { data, meta } } } as unknown as Snapshot;
 }
@@ -66,6 +66,11 @@ describe('liveDelayMin', () => {
     const other = snapWithSign('2026-12-27T12:58:00Z', [{ dest: 'BCC Top', min: 40 }]);
     expect(liveDelayMin(other, 'alta', CH, NOW)).toBeNull();
     expect(liveDelayMin(null, 'alta', CH, NOW)).toBeNull();
+  });
+
+  it('is null for a frozen sign: a fresh row carrying a sign stamped 7 weeks ago', () => {
+    const lcc = [{ dest: 'LITTLE COTTONWOOD CANYON TOP', min: 32 }];
+    expect(liveDelayMin(snapWithSign('2026-12-27T12:58:00Z', lcc, '2026-11-05T04:20:00Z'), 'alta', CH, NOW)).toBeNull();
   });
 });
 

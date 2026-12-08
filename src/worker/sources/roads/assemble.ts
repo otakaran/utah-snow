@@ -2,7 +2,8 @@
 // tractionLaw, advisories and the display blocks. Pure; inputs are already normalized by roads/parse.ts.
 import { HOUR, isBetweenLocal, isoToMs, localDate } from '../../../shared/time.ts';
 import type { Corridor, ResortId, RoadState, RoadStatus } from '../../../shared/types.ts';
-import { type PostFacts, parkingIn } from './classify.ts';
+import type { PostFacts } from './classify.ts';
+import { parkingIn } from './parking.ts';
 import { type Signal, worse } from './raw.ts';
 import type { SignView } from './signs.ts';
 import { type Advisory, GUARDSMAN_SOURCE } from './traffic.ts';
@@ -43,7 +44,8 @@ function baseState(posts: PostFacts[], now: number): { state: RoadState; headlin
   const st = posts.find((p) => !p.advisory && p.state !== null);
   if (st?.state) {
     const age = now - st.ms;
-    if (age < STATE_MS) {
+    // 'Expect delays!' bears state as long as the delay overlay below counts it (RECENT_MS), not STATE_MS.
+    if (age < (st.state === 'delays' ? RECENT_MS : STATE_MS)) {
       const passed = st.state === 'closure-scheduled' && st.closesAt !== null && msOf(st.closesAt) <= now;
       return { state: passed ? 'closed' : st.state, headline: firstLine(st), src: st };
     }
@@ -74,6 +76,26 @@ function guardsmanNote(posts: PostFacts[], signals: Signal[], carried: string | 
   const post = posts.find((p) => p.guardsman)?.guardsman;
   const event = signals.find((s) => s.source === GUARDSMAN_SOURCE)?.raw;
   return post ?? (event ? `Guardsman Pass: ${event}`.slice(0, 300) : carried);
+}
+
+/**
+ * Lots full today: per resort, the newest of today's posts that says it is full or has room decides, so a later
+ * 'Parking update from Alta' (the reopen, posted as an image) clears the morning's 'FULL: Alta … parking' while a
+ * mere mention ('Alta parking: carpool') changes nothing.
+ */
+function parkingToday(posts: PostFacts[], now: number): Set<ResortId> {
+  const today = localDate(now);
+  const seen = new Set<ResortId>();
+  const full = new Set<ResortId>();
+  for (const p of posts) {
+    if (localDate(p.ms) !== today) continue;
+    for (const r of [...p.parkingFull, ...p.parkingOpen]) {
+      if (seen.has(r)) continue;
+      seen.add(r);
+      if (p.parkingFull.includes(r)) full.add(r);
+    }
+  }
+  return full;
 }
 
 export function assembleCorridor(inp: CorridorInput): RoadStatus {
@@ -132,10 +154,7 @@ export function assembleCorridor(inp: CorridorInput): RoadStatus {
     headline += INTERLODGE_NOTE;
   }
 
-  const today = localDate(now);
-  const parking = new Set<ResortId>(
-    up ? list.filter((p) => localDate(p.ms) === today).flatMap((p) => p.parkingFull) : (prev?.parkingFull ?? []),
-  );
+  const parking = up ? parkingToday(list, now) : new Set<ResortId>(prev?.parkingFull ?? []);
   for (const s of inp.signs) for (const r of parkingIn((s.advisory ?? '').toUpperCase())) parking.add(r);
 
   const lp = list[0];

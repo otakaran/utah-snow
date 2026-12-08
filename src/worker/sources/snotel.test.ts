@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { SnotelSeries } from '../../shared/types.ts';
 import feb18 from './fixtures/snotel/20260218-inseason.json?raw';
 import live from './fixtures/snotel/20261012-live.json?raw';
+import median766 from './fixtures/snotel-median/20261207-live.json?raw';
+import { maintenance } from './maintenance.ts';
 import { deriveDepth, median, SNOTEL_URL, snotel } from './snotel.ts';
 import { type FetchCtx, type FetchX, ValidationError } from './types.ts';
 
@@ -33,6 +35,7 @@ describe('snotel (NRCS AWDB hourly)', () => {
       snwdChange24In: 0,
       snwdSince16In: 0,
       at: '2026-10-13T01:00:00.000Z', // '2026-10-12 17:00' PST
+      pctMedian: null, // no snotel:median row
     });
     expect(s['628:UT:SNTL']?.sweIn).toBeNull(); // WTEQ filtered as suspect off-season
     expect(s['1300:UT:SNTL']).toMatchObject({ sweIn: null, snwdIn: 0, snwdChange24In: -1, tempF: 36 });
@@ -95,6 +98,26 @@ describe('snotel (NRCS AWDB hourly)', () => {
       },
     ]);
     expect(parse(raw)['766:UT:SNTL']).toMatchObject({ snwdIn: 60, at: '2026-01-10T13:00:00.000Z', sweIn: null });
+  });
+
+  it('% of median: the live SWE over the daily median of `median: true` stations (one daily maintenance GET)', () => {
+    const now = Date.parse('2026-12-07T09:00:00Z');
+    const medians = maintenance.parse({ 'snotel-median': median766 }, { now, prev: {} }).rows['snotel:median'];
+    const doc = JSON.parse(live) as {
+      stationTriplet: string;
+      data: { stationElement: { elementCode: string }; values: unknown[] }[];
+    }[];
+    for (const st of doc)
+      for (const el of st.data)
+        if (el.stationElement.elementCode === 'WTEQ') el.values = [{ date: '2026-12-07 00:00', value: 8.1 }];
+    const s = snotel.parse(JSON.stringify(doc), { now, prev: { 'snotel:median': medians } }).rows.snotel as Record<
+      string,
+      SnotelSeries
+    >;
+    expect(s['766:UT:SNTL']).toMatchObject({ sweIn: 8.1, pctMedian: 131 });
+    expect(s['1308:UT:SNTL']?.pctMedian).toBeNull(); // Atwater: median: false
+    const old = snotel.parse(JSON.stringify(doc), { now: now + 7 * 86_400_000, prev: { 'snotel:median': medians } });
+    expect((old.rows.snotel as Record<string, SnotelSeries>)['766:UT:SNTL']?.pctMedian).toBeNull(); // 8 days old
   });
 
   it('validation gate: garbage, an empty array or no SNWD anywhere throw ValidationError', () => {

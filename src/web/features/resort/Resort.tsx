@@ -80,7 +80,14 @@ export function Resort({ id }: { id: ResortId }) {
         days={days}
       />
       <ResortCams id={id} pick={pick} />
-      <SnowReport id={id} r={r} today={today} now={now} units={u} />
+      <SnowReport
+        id={id}
+        r={r}
+        today={today}
+        now={now}
+        units={u}
+        snotel={snap?.snotel?.data?.[RESORTS[id].snotel.primary]}
+      />
       <LiftList r={r} today={today} stale={stale} running={liftsRunning(id, r?.season, now)} />
       <WeatherPanel id={id} r={r} forecast={snap?.forecast} today={today} now={now} units={u} />
       <RoadsPanel

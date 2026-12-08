@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RoadStatus } from '../../../shared/types.ts';
 import { roads } from '../roads.ts';
 import type { RoadsRaw } from './raw.ts';
+import { trafficFor } from './traffic.ts';
 
 const CC = 'https://cottonwoodcanyons.udot.utah.gov';
 // Keyless traffic row 36810 as served on 2026-10-13 (the seasonal Guardsman Pass gate), trimmed to the fields read.
@@ -56,5 +57,31 @@ describe('roads traffic: Guardsman Pass events never close BCC', () => {
   it('a full SR-190 closure below Brighton still closes BCC, also one that runs up to the pass', () => {
     expect(bcc([incident(1, 'SR-190 at MP 6 (S-Curves)')])?.state).toBe('closed');
     expect(bcc([incident(2, 'SR-190 MP 12 to Guardsman Pass')])?.state).toBe('closed');
+  });
+});
+
+describe('roads traffic: traction-device incidents', () => {
+  // Event 39781 as served on 2026-12-07 (SR 224 search), in TrafficEvent form.
+  const EMPIRE = {
+    id: 'udot-event:39781',
+    route: 'SR-224',
+    layer: 'Incidents',
+    full: false,
+    startMs: Date.parse('2026-11-17T00:09:00Z'),
+    endMs: null,
+    text: 'Road Restrictions, Traction Devices Required [For All Vehicles] SR-224 MP 2 - 5 (Empire Pass). No Lanes Blocked.',
+  };
+  const now = Date.parse('2026-12-07T07:05:00Z');
+
+  it('Empire Pass is recorded only; the same requirement on I-80 Parleys is traction', () => {
+    expect(trafficFor('parleys', [EMPIRE], now).signals).toEqual([
+      { source: 'UDOT event (Empire Pass)', raw: EMPIRE.text, state: 'unknown' },
+    ]);
+    const i80 = {
+      ...EMPIRE,
+      route: 'I-80',
+      text: EMPIRE.text.replace('SR-224 MP 2 - 5 (Empire Pass)', 'I-80 Parleys Canyon'),
+    };
+    expect(trafficFor('parleys', [i80], now).signals.map((s) => s.state)).toEqual(['traction']);
   });
 });

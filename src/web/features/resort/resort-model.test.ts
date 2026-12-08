@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { ResortSnapshot } from '../../../shared/types.ts';
-import { daysLeft, driveInfo, groupByArea, hm12, hoursLines, resortData, span12 } from './resort-model.ts';
+import type { ResortSnapshot, SnotelSeries } from '../../../shared/types.ts';
+import {
+  daysLeft,
+  driveInfo,
+  groupByArea,
+  hm12,
+  hoursLines,
+  resortData,
+  snowpackText,
+  span12,
+} from './resort-model.ts';
 
 const lift = (id: string, area: string | null) => ({ id, name: id, state: 'open' as const, raw: 'Open', area });
 
@@ -19,11 +28,20 @@ describe('resort page helpers', () => {
     expect(hm12('09:15')).toBe('9:15 AM');
     expect(hm12('16:30')).toBe('4:30 PM');
     expect(hm12('12:00')).toBe('12:00 PM');
-    expect(span12(null, '15:45')).toBe('?–3:45 PM');
+    expect(span12(null, '12:00')).toBe('until 12:00 PM'); // Brighton's Crest 6 has no opening time
+    expect(span12('09:00', null)).toBe('from 9:00 AM');
     expect(span12(null, null)).toBe('');
     const brighton = hoursLines('brighton');
-    expect(brighton.at(-1)).toMatchObject({ hours: '4:00 PM–9:00 PM', note: 'not Tues, Dec 24, Dec 25, Dec 31' });
+    expect(brighton.at(-1)).toMatchObject({ hours: '4:00 PM–9:00 PM', note: 'Fri–Sun; not Dec 24, Dec 25, Dec 31' });
     expect(hoursLines('alta')[0]).toEqual({ label: 'Collins, Sunnyside', hours: '9:15 AM–4:30 PM' });
+    expect(hoursLines('solitude').map((l) => l.hours)).toEqual(['9:00 AM–4:00 PM', '9:00 AM–3:30 PM']); // no 8 AM row
+  });
+
+  it('the snowpack line: SWE and its % of median (SNOTEL)', () => {
+    const s = { sweIn: 8.1, pctMedian: 131 } as SnotelSeries;
+    expect(snowpackText(s, 'imperial')).toBe('SWE 8.1 in · 131 % of median');
+    expect(snowpackText({ ...s, pctMedian: null }, 'metric')).toBe('SWE 206 mm');
+    expect(snowpackText({ ...s, sweIn: null }, 'imperial')).toBeNull();
   });
 
   it('builds the drive line and the days left', () => {

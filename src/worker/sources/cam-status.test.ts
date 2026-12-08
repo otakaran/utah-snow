@@ -15,11 +15,18 @@ const row = (raw: unknown, now: number, prev: PrevRows = {}) => parseCamStatus(r
 const BRIGHTON_ETAG = '835874fa51dcf1c5d2d957de6b08e7b8ae2b36c0';
 
 describe('cam-status plan', () => {
-  it('makes 20 requests, one per fixture probe, and admits at 20 subrequests', () => {
+  it('makes 24 requests (the fixture probes + 4 Prism still HEADs) and admits a CAP window of 20', () => {
     const reqs = allRequests(LIVE_NOW);
-    expect(reqs).toHaveLength(20);
-    expect(new Set(reqs.map((r) => r.key))).toEqual(new Set(Object.keys(LIVE.probes)));
-    expect(camStatus.maxSubrequests({ now: LIVE_NOW } as FetchCtx)).toBe(20);
+    expect(reqs).toHaveLength(24);
+    const heads = reqs.filter((r) => r.key.startsWith('prism:'));
+    expect(heads.map((r) => [r.method, r.url.replace(/\?t=\d+$/, '?t=')])).toContainEqual([
+      'HEAD',
+      'https://storage.googleapis.com/prism-cam-00088/360.jpg?t=',
+    ]);
+    expect(new Set(reqs.filter((r) => !heads.includes(r)).map((r) => r.key))).toEqual(
+      new Set(Object.keys(LIVE.probes)),
+    );
+    expect(camStatus.maxSubrequests({ now: LIVE_NOW } as FetchCtx)).toBe(CAP);
     expect(reqs.find((r) => r.key === 'skiutah:brighton-snowstake-skiutah')?.url).toMatch(/\?_ts=\d{10}$/);
     expect(reqs.find((r) => r.key === 'prism')?.url).toBe(
       'https://php.prismcam.com/public/helpers/cam_init.php?cams=65,88,54,115&pages=&url=%2F%2Futah.otakar.dev%2F',
@@ -40,7 +47,7 @@ describe('cam-status plan', () => {
     expect(new Set([...h0, ...h1]).size).toBe(25);
   });
 
-  it('fetch sends 20 requests with redirects off and records Location/ETag/Last-Modified', async () => {
+  it('fetch sends a 20-request window with redirects off and records Location/ETag/Last-Modified', async () => {
     const seen: [string, FetchOpts | undefined][] = [];
     const fake = async (url: string, opts?: FetchOpts) => {
       seen.push([url, opts]);
@@ -69,10 +76,10 @@ describe('cam-status parse, live 2026-10-12 (pre-season, after dusk)', () => {
     expect(r['alta-collins-stake']).toBeUndefined(); // stake-alta's archive owns it
   });
 
-  it('Prism: asOf from the epoch `time`, path without the 000NN/ prefix, 24 h archive bounds', () => {
+  it('Prism: asOf from the newest epoch (time, images[]), path without the 000NN/ prefix, 24 h archive bounds', () => {
     expect(r['alta-albion-basin']).toMatchObject({
       online: true,
-      asOf: '2026-10-13T02:06:05.000Z',
+      asOf: '2026-10-13T02:06:23.000Z',
       path: '2026/10/12/20-06',
       archive: { first: '2026-10-12T03:38:18.000Z', last: '2026-10-13T02:06:23.000Z', enabled: true },
     });
@@ -158,7 +165,7 @@ describe('cam-status parse, in season (synthetic 2026-01-15 09:55 MST)', () => {
   });
 
   it('Prism: a 130 min old frame keeps its asOf (the client greys it); camStatus 0 is offline', () => {
-    expect(r['alta-mount-baldy']).toMatchObject({ online: true, asOf: '2026-01-15T14:45:00.000Z' });
+    expect(r['alta-mount-baldy']).toMatchObject({ online: true, asOf: '2026-01-15T14:45:18.000Z' });
     expect(r['snowbasin-john-paul']?.online).toBe(false);
     expect(r['alta-albion-basin']?.path).toBe('2026/01/15/09-52');
   });
@@ -191,6 +198,43 @@ describe('cam-status parse, in season (synthetic 2026-01-15 09:55 MST)', () => {
 
   it('Brighton stake: the same ETag for 4 h 25 min -> hidden, asOf = when it first appeared', () => {
     expect(r['brighton-snowstake-skiutah']).toMatchObject({ hidden: true, asOf: '2026-01-15T12:30:00.000Z' });
+  });
+});
+
+describe('cam-status Prism still HEADs (cam_init lags 0-60 min at random)', () => {
+  const T = Date.parse('2026-12-07T06:55:00Z');
+  const s = (min: number) => Math.floor((T - min * 60_000) / 1000);
+  const http = (min: number) => new Date(T - min * 60_000).toUTCString();
+  const camInit = {
+    status: 200,
+    body: {
+      cams: [
+        {
+          id: 88,
+          cam: { camStatus: '1' },
+          current: { time: s(64) },
+          images: [{ time: s(94) }, { time: s(34), path: '2026/12/06/23-21' }],
+        },
+      ],
+    },
+  };
+  const head = { status: 200, lastModified: http(8), etag: '"a"' };
+
+  it("the still's ETag/Last-Modified wins over cam_init, which keeps online, archive and path", () => {
+    const probes = { 'prism:alta-mount-baldy': head, prism: camInit }; // order-independent
+    expect(row({ probes }, T)['alta-mount-baldy']).toMatchObject({
+      online: true,
+      asOf: '2026-12-07T06:47:00.000Z',
+      etag: 'a',
+      path: '2026/12/06/23-21',
+      archive: { enabled: true },
+    });
+  });
+
+  it('cam_init alone: the newest of current.time and images[], never older than the previous asOf', () => {
+    expect(row({ probes: { prism: camInit } }, T)['alta-mount-baldy']?.asOf).toBe('2026-12-07T06:21:00.000Z');
+    const prev = { 'cams:status': { 'alta-mount-baldy': { online: true, asOf: '2026-12-07T06:40:00.000Z' } } };
+    expect(row({ probes: { prism: camInit } }, T, prev)['alta-mount-baldy']?.asOf).toBe('2026-12-07T06:40:00.000Z');
   });
 });
 

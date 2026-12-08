@@ -65,6 +65,12 @@ describe('resorts', () => {
   });
 });
 
+describe('resort links', () => {
+  it('the conditions link is a report page, never a webcam page', () => {
+    for (const id of resorts.RESORT_IDS) expect(resorts.RESORTS[id].links.conditions).not.toMatch(/webcam/);
+  });
+});
+
 describe('cams', () => {
   it('ids are unique and every UDOT cam is in CAMS', () => {
     expect(camIds.size).toBe(CAMS.length);
@@ -113,6 +119,12 @@ describe('roads', () => {
     }
     expect(CORRIDORS.parleys.signs.travel).toContain(bases.SIGN_RULE['deer-valley']);
     for (const b of bases.SIGN_BASELINES) expect(CORRIDORS[b.corridor].signs.travel).toContain(b.sign);
+  });
+
+  it('every configured sign has one UDOT name (parse matches re-issued ids by name)', () => {
+    const ids = new Set(Object.values(CORRIDORS).flatMap((c) => [...c.signs.travel, ...c.signs.advisory]));
+    expect(new Set(Object.keys(roads.SIGN_NAMES))).toEqual(ids);
+    expect(new Set(Object.values(roads.SIGN_NAMES)).size).toBe(ids.size);
   });
 });
 

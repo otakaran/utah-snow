@@ -87,7 +87,7 @@ function weatherNow(cond: Record<string, CondRow>): WeatherNow {
     summitTempF: null, // no summit sensor; summit wind and gust come from obs (§5.5 weather resolution)
     summitWindMph: null,
     summitGustMph: null,
-    windDir: mid?.windDir ?? base?.windDir ?? null,
+    windDir: null, // the Conditions rows' wind is mid-mountain or base, never the summit wind it would sit under
     sky: base?.sky ?? mid?.sky ?? null,
     obsAt: null, // the Conditions temperatures carry no timestamp
     src: 'snowbasin',

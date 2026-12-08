@@ -66,7 +66,7 @@ describe('mtnpowder in-season samples', () => {
     expect(s.snow).toMatchObject({ overnightIn: 5, new24hIn: 11, new48hIn: 11, new72hIn: 11, new7dIn: 0 });
     expect(s.snow).toMatchObject({ stormTotalIn: 11, seasonTotalIn: 304, baseDepthIn: 88, surface: 'Powder' });
     expect(s.snow).toMatchObject({ reportAt: '2022-03-14T05:23:02-06:00', reportIsToday: true });
-    expect(s.lifts).toMatchObject({ open: 8, total: 8, hold: 0, scheduled: 1 });
+    expect(s.lifts).toMatchObject({ open: 7, total: 8, hold: 0, scheduled: 1 }); // 7 'Open' rows + 1 pending
     const hc = s.lifts.list.find((l) => l.name === 'Honeycomb Return');
     expect(hc).toMatchObject({ id: 'honeycomb-return', state: 'scheduled', raw: 'Pending Mitigation' });
     expect(s.trails).toEqual({ open: 77, total: 82, groomed: 26 });
@@ -97,7 +97,7 @@ describe('mtnpowder in-season samples', () => {
       'Good morning! 10" at the summit since the lifts closed. Patrol is working on Lady Morgan this morning.',
     );
     expect(d.weather).toMatchObject({ summitTempF: 9, summitWindMph: 17, summitGustMph: 18, windDir: 'WNW' });
-    expect(d.lifts).toMatchObject({ open: 21, total: 31, hold: 2, scheduled: 2 });
+    expect(d.lifts).toMatchObject({ open: 6, total: 31, hold: 2, scheduled: 2 }); // the rows, not TotalOpenLifts 21
     expect(d.lifts.list.find((l) => l.id === '151')).toMatchObject({
       state: 'scheduled',
       opensAt: '09:00',

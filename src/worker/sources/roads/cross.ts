@@ -2,7 +2,9 @@
 // Fetched by this job: Snowbird roads/parking/alerts, Brighton reportpal-roads. Read from last-good resort rows
 // (ctx.prev, ResortSnapshot.roadHint/alerts): Alta, Brighton comments, Deer Valley Roads[].
 import { arr, obj } from '../../../shared/json.ts';
+import { num } from '../../../shared/num.ts';
 import { roadHintState } from '../../../shared/road-hint.ts';
+import { HOUR } from '../../../shared/time.ts';
 import type { Corridor, RoadState } from '../../../shared/types.ts';
 import type { PrevRows } from '../types.ts';
 import { type RoadsRaw, type Signal, str } from './raw.ts';
@@ -10,10 +12,11 @@ import { type RoadsRaw, type Signal, str } from './raw.ts';
 export const RESORT_ROWS = ['resort:alta', 'resort:brighton', 'resort:deer-valley'] as const;
 const ROAD_WORDS = /\b(road|canyon|sr-?210|highway|hwy)\b/i;
 const MAX_ALERTS = 3;
+const ALERT_MAX_AGE_MS = 12 * HOUR; // Snowbird leaves alerts up for days ('SR-210 Traction Law' of Dec 4 on Dec 7)
 
 const clip = (s: string): string => s.replace(/\s+/g, ' ').trim().slice(0, 200);
 
-/** Text of an alert item of unknown schema (the Snowbird winter schema is unverified). */
+/** Text of an alert item: Snowbird's are {id, title, message (HTML), type, header_alert, created, updated (unix s)}. */
 function alertText(v: unknown): string {
   if (typeof v === 'string') return clip(v);
   const o = obj(v);
@@ -40,7 +43,14 @@ function roadHint(prev: PrevRows, row: string, source: string): Signal | null {
   return { source, raw, state: STATES.has(s) ? (s as RoadState) : 'unknown' }; // the resort adapter's own reading
 }
 
-function snowbird(raw: RoadsRaw): Signal[] {
+/** A Snowbird alert edited within 12 h; one without stamps is kept. */
+function recent(v: unknown, now: number): boolean {
+  const o = obj(v);
+  const s = Math.max(num(o?.created) ?? 0, num(o?.updated) ?? 0);
+  return s <= 0 || now - s * 1000 <= ALERT_MAX_AGE_MS;
+}
+
+function snowbird(raw: RoadsRaw, now: number): Signal[] {
   const out: Signal[] = [];
   const road = arr(raw.snowbird.roads)
     .map(obj)
@@ -52,6 +62,7 @@ function snowbird(raw: RoadsRaw): Signal[] {
     out.push({ source: 'Snowbird SR-210', raw: st, state });
   }
   const alerts = arr(raw.snowbird.alerts)
+    .filter((a) => recent(a, now))
     .map(alertText)
     .filter((t) => /interlodge/i.test(t) || ROAD_WORDS.test(t));
   for (const t of alerts.slice(0, MAX_ALERTS)) {
@@ -97,8 +108,8 @@ function brighton(raw: RoadsRaw, prev: PrevRows): Signal[] {
 }
 
 /** Resort signals for one corridor. */
-export function resortSignals(c: Corridor, raw: RoadsRaw, prev: PrevRows): Signal[] {
-  if (c === 'lcc') return [...snowbird(raw), ...alta(prev)];
+export function resortSignals(c: Corridor, raw: RoadsRaw, prev: PrevRows, now: number): Signal[] {
+  if (c === 'lcc') return [...snowbird(raw, now), ...alta(prev)];
   if (c === 'bcc') return brighton(raw, prev);
   if (c === 'parleys') {
     const dv = roadHint(prev, 'resort:deer-valley', 'Deer Valley roads'); // I-80, US-40, SR-224, SR-248

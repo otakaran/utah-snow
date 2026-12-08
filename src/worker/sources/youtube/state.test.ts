@@ -42,7 +42,7 @@ describe('readState: a corrected config seed', () => {
     const cam = 'deer-valley-snow-park';
     const cs = { videoId: 'CCCCCCCCCCC', status: 'unknown', source: 'camstreamer', csMisses: 1 } as const;
     const first = readState(row(cam, cs), NOW);
-    expect(first.slots[cam]).toMatchObject({ videoId: 'QozKoFs-hL0', source: 'seed' });
+    expect(first.slots[cam]).toMatchObject({ videoId: 'nJ54gJejVu4', source: 'seed' });
     const again = JSON.parse(JSON.stringify(first)) as YtState;
     Object.assign(again.slots[cam] ?? {}, cs); // CamStreamer puts its candidate back
     expect(readState(again, NOW).slots[cam]).toMatchObject({ videoId: 'CCCCCCCCCCC', csMisses: 1 });
@@ -51,7 +51,10 @@ describe('readState: a corrected config seed', () => {
   it('a seed-sourced slot follows a changed seed at once, and a slot without a config seed is left alone', () => {
     const st = readState(row(SUMMIT, { videoId: 'rUXoOLxKKX4', status: 'unknown', source: 'seed' }), NOW);
     expect(st.slots[SUMMIT]?.videoId).toBe(SEED);
-    const none = readState(row('brighton-majestic', { videoId: 'DDDDDDDDDDD', status: 'offline', source: 'api' }), NOW);
-    expect(none.slots['brighton-majestic']).toMatchObject({ videoId: 'DDDDDDDDDDD', seed: null });
+    const none = readState(
+      row('brighton-great-western', { videoId: 'DDDDDDDDDDD', status: 'offline', source: 'api' }),
+      NOW,
+    );
+    expect(none.slots['brighton-great-western']).toMatchObject({ videoId: 'DDDDDDDDDDD', seed: null });
   });
 });

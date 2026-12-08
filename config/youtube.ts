@@ -40,7 +40,7 @@ export const SLOTS = {
     { cam: 'brighton-explorer', re: /^explorer\b/i, seed: 'vMwQRjlfqtA' },
     { cam: 'brighton-milly-express', re: /^milly\b/i, seed: 'N-d3MuOagLg' },
     { cam: 'brighton-great-western', re: /^great western\b/i },
-    { cam: 'brighton-majestic', re: /^majestic\b/i },
+    { cam: 'brighton-majestic', re: /^majestic\b/i, seed: 'Y4jUF38n3gM' }, // 'Majestic Uphill' (Dec 2026)
   ],
   solitude: [
     { cam: 'solitude-snowstake', re: /snow\s*stake/i, seed: 'lkEM6EC8NVA' },
@@ -48,7 +48,7 @@ export const SLOTS = {
     { cam: 'solitude-powderhorn', re: /^powderhorn\s*$/i, seed: 'xNER0JHrqLg' },
     { cam: 'solitude-honeycomb-return', re: /honeycomb\s*return/i },
     { cam: 'solitude-honeycomb-canyon', re: /honeycomb/i, seed: 'ta-4QZbfMXc' },
-    { cam: 'solitude-moonbeam-parking', re: /moonbeam.*park/i, seed: 'jZ09h9qo-Vs' },
+    { cam: 'solitude-moonbeam-parking', re: /moonbeam.*park/i, seed: 'k5Lg7GsnMRs' },
     { cam: 'solitude-moonbeam-lift-line', re: /moonbeam/i, seed: 'NSiItCGabfo' },
     { cam: 'solitude-sunshine-bowl', re: /sunshine/i, seed: 'Lnznapxh2xM' },
     { cam: 'solitude-apex-sunrise', re: /apex|sunrise/i, seed: 'l2X9DlRzX54' },
@@ -73,7 +73,7 @@ export const SLOTS = {
       cam: 'deer-valley-snow-park',
       re: /snow\s*park/i,
       camstreamer: 'M5ToybhwNTDP6Y5Yt6lIr9hylOONXTv892poZIyH',
-      seed: 'QozKoFs-hL0',
+      seed: 'nJ54gJejVu4', // 'Snow Park Lodge Livestream' (Dec 2026)
     },
     {
       cam: 'deer-valley-silver-lake',

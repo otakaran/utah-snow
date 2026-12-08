@@ -65,6 +65,48 @@ describe('nws-text (SLC AFD + active alerts)', () => {
     expect(long?.endsWith('…')).toBe(true);
   });
 
+  it("'.KEY MESSAGES, Issued …' headers of the carried-over products (23:28Z on 2026-12-06) still parse", () => {
+    const text =
+      'Area Forecast Discussion\n\n.KEY MESSAGES, Issued 1145 AM MST Sun Dec 6 2026...\n\n- Dry conditions will build.\n\n&&\n';
+    const afd = parseAfd({ id: 'x', issuanceTime: '2026-12-06T23:28:00+00:00', productCode: 'AFD', productText: text });
+    expect(afd.keyMessages).toBe('- Dry conditions will build.');
+    // The real 23:28Z product of 2026-12-06 (FXUS65 KSLC 062328), with its first two key messages.
+    const productText = [
+      '',
+      '000',
+      'FXUS65 KSLC 062328',
+      'AFDSLC',
+      '',
+      'Area Forecast Discussion',
+      'National Weather Service Salt Lake City UT',
+      '428 PM MST Sun Dec 6 2026',
+      '',
+      '.KEY MESSAGES, Issued 1145 AM MST Sun Dec 6 2026...',
+      '',
+      '',
+      '- Dry conditions will build into the region today, with another',
+      '  dry cold front reinforcing the cold airmass Monday into early',
+      '  Tuesday.',
+      '',
+      '- Northern valley inversions will begin to strengthen Tuesday,',
+      '  potentially limiting any warm-up for valley locations that ',
+      '  remain inverted through Friday.',
+      '',
+      '&&',
+      '',
+      '.DISCUSSION, Issued 1145 AM MST Sun Dec 6 2026...',
+      'The main upper level low continues to eject across',
+      '',
+      '&&',
+      '',
+    ].join('\n');
+    const real = parseAfd({ id: 'y', issuanceTime: '2026-12-06T23:28:00+00:00', productCode: 'AFD', productText });
+    const lines = real.keyMessages?.split('\n') ?? [];
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^- Dry conditions will build into the region today/);
+    expect(afdSection(productText, 'DISCUSSION')?.trim()).toBe('The main upper level low continues to eject across');
+  });
+
   it('validation gate: a non-AFD body or alerts without features[] throw ValidationError', () => {
     const good = JSON.parse(live) as { afd: unknown; alerts: unknown };
     expect(() => run({ afd: { id: 'x', productText: '<html>' }, alerts: good.alerts })).toThrow(ValidationError);

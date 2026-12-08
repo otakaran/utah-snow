@@ -138,9 +138,48 @@ describe('parseMtnPowder', () => {
     expect(open.ok && open.data.snow).toMatchObject({ seasonTotalIn: null, stormTotalIn: 14, surface: 'Powder' });
   });
 
-  it('ignores a malformed prev and opens the season from TotalOpenLifts after the floor', () => {
-    const r = parseMtnPowder(feed({}, { TotalOpenLifts: '3' }), 'solitude', NOW, { seasonOpenedAt: 'yesterday' });
+  it('ignores a malformed prev and, without a lift list, opens the season from TotalOpenLifts after the floor', () => {
+    const noList = feed({ MountainAreas: [] }, { TotalOpenLifts: '3' });
+    const r = parseMtnPowder(noList, 'solitude', NOW, { seasonOpenedAt: 'yesterday' });
     expect(r.ok && r.data).toMatchObject({ season: 'open', seasonOpenedAt: '2026-12-28T06:30:00-07:00' });
     expect(r.ok && r.data.lifts.open).toBe(3);
+  });
+
+  it('with a lift list the rows decide: TotalOpenLifts counts Scheduled lifts and holds (Solitude, Dec 2026)', () => {
+    const rows = (status: string, n: number) =>
+      Array.from({ length: n }, (_, i) => ({ Id: i + 1, Name: `Lift ${i + 1}`, Status: status }));
+    const night = feed({ MountainAreas: [{ Name: 'A', Lifts: rows('Scheduled', 6) }] }, { TotalOpenLifts: 5 });
+    const r = parseMtnPowder(night, 'solitude', NOW, null);
+    expect(r.ok && [r.data.lifts.open, r.data.lifts.scheduled, r.data.season]).toEqual([0, 6, 'preseason']);
+    const held = feed({ MountainAreas: [{ Name: 'A', Lifts: rows('Wind Hold', 3) }] }, { TotalOpenLifts: 3 });
+    const h = parseMtnPowder(held, 'solitude', NOW, OPENED);
+    expect(h.ok && [h.data.lifts.open, h.data.lifts.hold]).toEqual([0, 3]);
+  });
+
+  it('never dates a lift by its UpdateDate (it stays put when a lift flips open -> scheduled)', () => {
+    const lift = { Id: 9, Name: 'Powderhorn II', Status: 'Scheduled', UpdateDate: '2026-12-05T10:23:36-0700' };
+    const r = parseMtnPowder(feed({ MountainAreas: [{ Name: 'A', Lifts: [lift] }] }), 'solitude', NOW, OPENED);
+    expect(r.ok && r.data.lifts.list[0]).not.toHaveProperty('updatedAt');
+  });
+
+  it("text: Deer Valley's SafetyReport conditions line beats the AdditionalText ad; a long report is whole", () => {
+    const ad = "It's Kids Ski Free Week at Deer Valley Resort!";
+    const dv = feed(
+      {},
+      { Report: '--', SafetyReport: `Fresh snow and light winds today. \n${ad}`, AdditionalText: ad },
+    );
+    const r = parseMtnPowder(dv, 'solitude', NOW, OPENED);
+    expect(r.ok && r.data.snow.text).toBe('Fresh snow and light winds today.');
+    const adOnly = parseMtnPowder(feed({}, { SafetyReport: ad, AdditionalText: ad }), 'solitude', NOW, OPENED);
+    expect(adOnly.ok && adOnly.data.snow.text).toBe(ad);
+    const long = `December 06, 2026 at 5:35 a.m. — ${'It is going to be a bluebird Sunday. '.repeat(24)}`;
+    const l = parseMtnPowder(feed({}, { Report: long }), 'solitude', NOW, OPENED);
+    expect(l.ok && [l.data.snow.text?.length, l.data.snow.text?.endsWith('Sunday.')]).toEqual([
+      long.trim().length,
+      true,
+    ]);
+    const longer = parseMtnPowder(feed({}, { Report: long.repeat(2) }), 'solitude', NOW, OPENED);
+    const t = (longer.ok && longer.data.snow.text) || '';
+    expect([t.length <= 1200, t.endsWith('Sunday.')]).toEqual([true, true]); // cut at a sentence, no '…'
   });
 });

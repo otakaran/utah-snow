@@ -9,6 +9,7 @@ import { checkHdrelay } from './drift-check/hdrelay.ts';
 import { checkSnowbasin } from './drift-check/snowbasin.ts';
 import { checkSnowbird } from './drift-check/snowbird.ts';
 import { checkUdot } from './drift-check/udot.ts';
+import { checkUdotSigns } from './drift-check/udot-signs.ts';
 import { checkYoutube } from './drift-check/youtube.ts';
 
 const SITES: [string, () => Promise<SiteResult>][] = [
@@ -19,6 +20,7 @@ const SITES: [string, () => Promise<SiteResult>][] = [
   ['Brighton', () => checkYoutube('brighton')],
   ['Deer Valley', () => checkYoutube('deer-valley')],
   ['UDOT Cottonwood Canyons', checkUdot],
+  ['UDOT message signs', checkUdotSigns],
   ['HDRelay players', checkHdrelay],
 ];
 
