@@ -97,20 +97,22 @@ export function normRoute(name: string): string | null {
 }
 
 // Events filed under a road name ('Big Cottonwood Canyon Road', 'Dwight D. Eisenhower Highway', 'Homestead Road')
-// carry no route number: the canyon roads map to theirs, anything else takes the first route its location or
-// description names ('EB I-80 Parleys Canyon MP 130', 'I-80 at Jeremy Ranch', '... on SR-190 at the ...').
+// carry no route number: the canyon roads map to theirs, anything else takes the route its location or description
+// leads with, after an optional direction ('EB I-80 Parleys Canyon MP 130', 'I-80 at Jeremy Ranch', 'SR-190 MP 5-14',
+// 'Northbound US-89 ...'). A route only mentioned later ('1300 E under I-80 near Parleys Way') is not the event's.
 const NAMED: readonly [RegExp, string][] = [
   [/BIG COTTONWOOD CANYON/i, 'SR-190'],
   [/LITTLE COTTONWOOD CANYON/i, 'SR-210'],
 ];
-const ROUTE_IN_TEXT_RE = /\b(SR|I|US)[\s-]?(\d+)\b/i;
+const LEADING_ROUTE_RE =
+  /^\s*(?:(?:[NSEW]B|NORTHBOUND|SOUTHBOUND|EASTBOUND|WESTBOUND|BOTH DIRECTIONS(?: OF)?)\s+)?(SR|I|US)[\s-]?(\d+)\b/i;
 
-/** An event's route: its roadway name's, else a named canyon road's, else the first route its texts name. */
+/** An event's route: its roadway name's, else a named canyon road's, else the route a text leads with. */
 export function eventRoute(roadway: string, ...texts: string[]): string | null {
   const own = normRoute(roadway) ?? NAMED.find(([re]) => re.test(roadway))?.[1];
   if (own) return own;
   for (const t of texts) {
-    const m = ROUTE_IN_TEXT_RE.exec(t);
+    const m = LEADING_ROUTE_RE.exec(t);
     if (m) return `${(m[1] ?? '').toUpperCase()}-${m[2]}`;
   }
   return null;
