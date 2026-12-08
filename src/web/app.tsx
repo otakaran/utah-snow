@@ -8,7 +8,7 @@ import type { ComponentChildren } from 'preact';
 import { useErrorBoundary } from 'preact/hooks';
 import { ageMin, type Badge, badge, freshLabel } from '../shared/freshness.ts';
 import { CLIENT_BUILD, globalFresh, sources } from './data/health.ts';
-import { offline, serverNow, snapshot } from './data/snapshot.ts';
+import { firstLoadFailed, offline, serverNow, snapshot, snapshotError } from './data/snapshot.ts';
 import { Briefing } from './features/briefing/index.ts';
 import { CamsPage } from './features/cams/index.ts';
 import { crewPick } from './features/pick-card/index.ts';
@@ -17,7 +17,7 @@ import { BaseChip, IAmChip, Settings, ThemeToggle, UnitsToggle } from './feature
 import { TrackerPage } from './features/tracker/index.ts';
 import { Wall } from './features/wall/index.ts';
 import { WeatherPage } from './features/weather/index.ts';
-import { clock, shortDate, tzAbbr } from './lib/format.ts';
+import { clock, clockRel, shortDate, tzAbbr } from './lib/format.ts';
 import { type Route, type RouteName, route } from './router.ts';
 import { Attribution } from './ui/Attribution.tsx';
 import { FreshnessBadge } from './ui/FreshnessBadge.tsx';
@@ -34,9 +34,13 @@ const NAV: { href: string; label: string; name: RouteName; wide?: true }[] = [
 ];
 const RANK: Record<Badge, number> = { red: 0, amber: 1, green: 2, grey: 3 };
 
+/** The header badge's words when the sources are fine but no snapshot could be loaded (it would read "OK"). */
+const NO_SNAPSHOT = { long: "Can't load", short: 'Down' };
+
 function GlobalFreshness({ now }: { now: number }) {
   const g = globalFresh.value;
-  const { long: label, short } = freshLabel(g);
+  const failed = firstLoadFailed.value;
+  const { long: label, short } = failed ? NO_SNAPSHOT : freshLabel(g);
   const rows: SourceRow[] = sources.value
     .map((m) => ({ id: m.source, badge: badge(m, now), age: ageMin(m, now), error: m.error, via: m.via }))
     .sort((a, b) => RANK[a.badge] - RANK[b.badge] || (a.id < b.id ? -1 : 1));
@@ -50,7 +54,7 @@ function GlobalFreshness({ now }: { now: number }) {
         aria-label={`${label}: list every source`}
       >
         {/* The words fit the boxes shell/header.css reserves ('2 down' on a phone), so the header never reflows. */}
-        <FreshnessBadge badge={g?.badge ?? 'grey'} label={label} short={short} />
+        <FreshnessBadge badge={failed ? 'red' : (g?.badge ?? 'grey')} label={label} short={short} />
       </button>
       <div id="fresh-pop" popover="auto" class="pop">
         <p class="pop-title">Sources · worst first</p>
@@ -104,12 +108,20 @@ function Header({ current, now }: { current: RouteName; now: number }) {
   );
 }
 
-function OfflineBanner() {
-  if (!offline.value) return null;
+/** Offline (with the day of the data shown), or a first load that failed (a 5xx with nothing cached). */
+function DataBanner({ now }: { now: number }) {
   const snap = snapshot.value;
+  if (offline.value) {
+    return (
+      <p class="app-banner" role="status">
+        {snap ? `Offline – showing data from ${clockRel(snap.generatedAt, now)}` : 'Offline – no data yet'}
+      </p>
+    );
+  }
+  if (!firstLoadFailed.value) return null;
   return (
     <p class="app-banner" role="status">
-      {snap ? `Offline – showing data from ${clock(snap.generatedAt)}` : 'Offline – no data yet'}
+      Can't reach the data ({snapshotError.value}) – retrying
     </p>
   );
 }
@@ -173,7 +185,7 @@ export function App() {
         Skip to content
       </button>
       <Header current={r.name} now={now} />
-      <OfflineBanner />
+      <DataBanner now={now} />
       <main id="main" class="app-main" tabIndex={-1}>
         <RouteBoundary key={r.name === 'resort' ? `resort:${r.id}` : r.name}>
           <Outlet r={r} />

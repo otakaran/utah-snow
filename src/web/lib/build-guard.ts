@@ -15,8 +15,12 @@ const GUARD_MS = 10 * 60_000;
 
 let pending = false; // a newer build exists; reload when the user comes back to the tab
 
-/** Reloads unless a guarded reload already happened in the last 10 min (or storage is unavailable). */
+/**
+ * Reloads unless a guarded reload already happened in the last 10 min (or storage is unavailable), and never while
+ * offline: a failed chunk then means no signal, not a redeploy, and a reload would land on the browser's error page.
+ */
 export function reloadOnce(): boolean {
+  if (navigator.onLine === false) return false; // the import rejects instead; the player says it cannot play
   const now = Date.now();
   try {
     const last = Number(sessionStorage.getItem(RELOAD_KEY));

@@ -12,12 +12,15 @@ import { browserRows, overlayBrowser, startMtnPowder } from './mtnpowder.ts';
 const CACHE_KEY = 'utahsnow.snap';
 const TICK_MS = 15_000;
 const FOCUS_GAP_MS = 10_000;
+const FETCH_TIMEOUT_MS = 15_000;
 
 const server = signal<Snapshot | null>(readCache()); // the Worker's /api/snapshot body (cached, then polled)
 /** What every view reads: the Worker's snapshot plus newer browser-fetched MtnPowder rows (meta.via 'browser'). */
 export const snapshot = computed(() => overlayBrowser(server.value, browserRows.value));
 export const snapshotError = signal<string | null>(null); // HTTP or payload problem; data may still be cached
-export const offline = signal(false); // last fetch failed at the network level
+export const offline = signal(false); // last fetch failed at the network level (or timed out)
+/** No snapshot at all (none cached) and the last answer was an error: say so instead of "Waiting for data…". */
+export const firstLoadFailed = computed(() => snapshot.value === null && snapshotError.value !== null);
 export const skewMs = signal(0);
 export const serverNow = signal(Date.now());
 
@@ -58,10 +61,16 @@ async function refresh(): Promise<void> {
   if (inflight) return;
   inflight = true;
   lastAt = Date.now();
+  // A stalled connection would hold `inflight` (and every later refresh) until the browser gave up: abort it after
+  // FETCH_TIMEOUT_MS, which reads as offline, and the next tick or focus retries. setTimeout, not
+  // AbortSignal.timeout(), so Playwright's clock drives it.
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), FETCH_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await fetch('/api/snapshot', { cache: 'no-cache' });
+    res = await fetch('/api/snapshot', { cache: 'no-cache', signal: ac.signal });
   } catch {
+    clearTimeout(timer);
     offline.value = true;
     inflight = false;
     return;
@@ -87,8 +96,11 @@ async function refresh(): Promise<void> {
     snapshotError.value = null;
     writeCache(body);
   } catch (err) {
-    snapshotError.value = err instanceof Error ? err.message : 'bad snapshot';
+    if (ac.signal.aborted)
+      offline.value = true; // the body stalled past the timeout
+    else snapshotError.value = err instanceof Error ? err.message : 'bad snapshot';
   } finally {
+    clearTimeout(timer);
     inflight = false;
   }
 }

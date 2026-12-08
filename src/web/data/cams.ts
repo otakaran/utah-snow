@@ -20,6 +20,7 @@ export type CamsApiStatus = 'idle' | 'ok' | 'error';
 const PERIOD_MS = 60_000;
 const TICK_MS = 15_000;
 const REPORT_GAP_MS = 10 * 60_000;
+const FETCH_TIMEOUT_MS = 15_000;
 const REPORT_CODES: ReadonlySet<number> = new Set(YT_REPORT_CODES);
 
 export const camStates = signal<ReadonlyMap<string, CamApiState>>(new Map());
@@ -40,10 +41,12 @@ async function refresh(): Promise<void> {
   if (inflight) return;
   inflight = true;
   lastAt = Date.now();
+  const ac = new AbortController(); // a stalled request must not hold `inflight` forever (setTimeout: Playwright's clock)
+  const timer = setTimeout(() => ac.abort(), FETCH_TIMEOUT_MS);
   try {
     // Default cache mode: the response is public max-age=60. Its Date header can be that old, so it never feeds the
     // server clock (snapshot/health do).
-    const res = await fetch('/api/cams');
+    const res = await fetch('/api/cams', { signal: ac.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body: unknown = await res.json();
     if (!isPayload(body)) throw new Error('unexpected payload');
@@ -56,6 +59,7 @@ async function refresh(): Promise<void> {
   } catch {
     camsStatus.value = 'error'; // keep the last good states; tiles fall back to config where they have none
   } finally {
+    clearTimeout(timer);
     inflight = false;
   }
 }
