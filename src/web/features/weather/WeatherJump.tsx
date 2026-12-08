@@ -4,6 +4,7 @@ import { RESORT_IDS, RESORTS } from '../../../../config/resorts.ts';
 import type { ResortId } from '../../../shared/types.ts';
 import { weatherHref } from '../../router.ts';
 import { JumpBar, type JumpItem } from '../../ui/JumpBar.tsx';
+import { flagWords } from '../pick-card/index.ts';
 
 const SECTIONS: JumpItem[] = [
   { id: 'week', label: 'Week' },
@@ -20,7 +21,7 @@ export function WeatherJump({ id, pick }: { id: ResortId; pick: ResortId | null 
       href: weatherHref(r),
       current: r === id,
       accent: r === id,
-      star: r === pick,
+      star: r === pick ? flagWords.value : undefined,
       rule: i === RESORT_IDS.length - 1,
     }),
   );

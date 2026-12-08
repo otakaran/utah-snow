@@ -34,4 +34,10 @@ test('the Dec 26 eve shows one Dec 27 answer, not a preview beside an outlook', 
   await expect(band(page)).not.toContainText('Preview');
   await expect(page.getByTestId('pick-tomorrow')).toHaveCount(0);
   await expect(page.getByTestId('pick').locator('#pick-title')).not.toHaveText('');
+  // The ★'s spoken words name the same day as the card, on every page that stars the pick.
+  await expect(band(page)).toContainText("Tomorrow's pick");
+  for (const route of ['#/resort/alta', '#/weather', '#/cams']) {
+    await page.goto(`/${route}`);
+    await expect(page.getByTestId('jumpbar').locator('.sr-only')).toHaveText("Tomorrow's pick: ");
+  }
 });

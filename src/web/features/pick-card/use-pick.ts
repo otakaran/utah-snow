@@ -9,6 +9,7 @@ import { customDrive } from '../../data/drive.ts';
 import { baseInfo, skiFraction, units } from '../../data/settings.ts';
 import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { people, pickTracker } from '../../data/tracker.ts';
+import { pickFlag } from './labels.ts';
 import { cardPicks, flagResult, isEvening, type PickTarget, runPick } from './pick-adapter.ts';
 import { crewIds, crewIdsOn, effectiveView, me } from './prefs.ts';
 
@@ -79,6 +80,9 @@ export const tomorrowPick = computed<PickResult | null>(() => {
 export const flagPick = computed<PickResult | null>(() =>
   flagResult(crewPick.value, crewTomorrow.value, isEvening(snapshot.value, minute.value)),
 );
+
+/** The ★ flag's words for flagPick's day ("Today's pick", "Preview pick", the trip eve's "Tomorrow's pick"). */
+export const flagWords = computed<string>(() => pickFlag(flagPick.value?.mode));
 
 const card = computed(() => cardPicks(todayPick.value, tomorrowPick.value, isEvening(snapshot.value, minute.value)));
 

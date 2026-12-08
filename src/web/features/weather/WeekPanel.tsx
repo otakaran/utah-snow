@@ -8,6 +8,7 @@ import { weatherHref } from '../../router.ts';
 import { Bars, HRule, Plot, VRule } from '../../ui/Chart.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { peakWhen, SourceLine, type WeekRow, weekLeader, worstMeta } from '../conditions/index.ts';
+import { flagWords } from '../pick-card/index.ts';
 import { type Lane, type WeekView, weekView } from './week-view.ts';
 
 const H = 40;
@@ -48,7 +49,7 @@ function LaneRow({ l, v, onPick }: { l: Lane; v: WeekView; onPick: (id: ResortId
             <span class="wx-star" aria-hidden="true">
               ★
             </span>
-            <span class="sr-only">Today's pick: </span>
+            <span class="sr-only">{flagWords.value}: </span>
           </>
         ) : null}
         {l.name}
