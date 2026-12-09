@@ -1,6 +1,7 @@
 // (e) UDOT: the Cottonwood Canyons road-information page (`Cctv/(\d+)` plus each <img> alt text) vs the 52-entry
 // registry in config/cams/udot.ts. The page shows only some LCC/BCC cams, so only ids missing from the registry are
-// listed; a cam whose alt text names another milepost than its registry name is a note (UDOT re-pointed the id).
+// listed; a cam whose alt text names another milepost than its registry name needs a config edit (UDOT re-pointed
+// the id, so the site shows another camera under that name): needs-code, a warning in /api/health, never an issue.
 // The page lists new ids for the same cameras every week while the old ids keep serving the live image: a page id
 // that pairs with a registry cam by road + milepost (or place) whose registry id still serves that camera is an alias.
 import { UDOT_CAMS } from '../../config/cams/udot.ts';
@@ -152,14 +153,14 @@ export async function checkUdot(): Promise<SiteResult> {
       if (cam) {
         const want = MP_RE.exec(cam.name)?.[1];
         if (want && want !== MP_RE.exec(alt)?.[1])
-          r.notes.push(`${cam.id} "${cam.name}": the page's alt text is "${alt}"`);
+          r.needsCode.push(`${cam.id} "${cam.name}": the page's alt text is "${alt}"`);
         return id;
       }
       const twin = pairAlias(alt, cams);
       if (!twin) return id; // unknown location: the set diff reports it with its alt text
       const regId = twin.id.replace(/^udot-/, '');
       const { why, note } = await sameImage(id, regId);
-      if (why) r.notes.push(`\`${id}\` ("${alt}") pairs with ${twin.id} "${twin.name}" but ${why}`);
+      if (why) r.needsCode.push(`\`${id}\` ("${alt}") pairs with ${twin.id} "${twin.name}" but ${why}`);
       else if (note)
         r.notes.push(`\`${id}\` pairs with ${twin.id} by place; its picture could not confirm it (${note})`);
       else aliases.push(`\`${id}\` alias of ${twin.id}`);

@@ -1,8 +1,8 @@
 // Pure core of the daily watch (scripts/drift-check.ts): per-site set diffs, the site status, the observation body
 // and the markdown report. No I/O. A difference between a page and config is a note (a new upstream cam, or a
 // configured one the page dropped, which the site already shows offline); what the watch sent to the site to
-// adopt is `healed`; `needs-code` is only a page that answered without any of the values the check expects (a
-// shape change) or a check that threw.
+// adopt is `healed`; `needs-code` is a page that answered without any of the values the check expects (a shape
+// change), a check that threw, or a UDOT id that now shows another camera (udot.ts).
 import type { Observation, WatchStatus } from '../../src/shared/types.ts';
 
 /** One comparison of what config/ expects with what the live page shows. */
