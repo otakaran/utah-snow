@@ -1,23 +1,24 @@
-# Weekly cam drift check (spec §11): Mondays 15:00 UTC, plus manual dispatch. On drift, comment on the open "drift"
-# issue or create one. Hosts that block the runner are reported as unreachable and do not fail the run; a clean run
-# closes the issue only when every site was reached (an unreachable site may still be the one that drifted).
-name: Drift
+# Daily watch (spec §11): 15:17 UTC, plus manual dispatch. Reads the resort webcam pages, UDOT and Deer Valley's
+# sold-out banner (pages the Worker cannot read: Imperva) and POSTs what it saw to /api/debug/observe, so the site
+# adopts it (scripts/drift-check.ts --heal). Nothing here opens an issue: the report lands in the run summary, and
+# /api/health shows the per-site statuses (`watch`; a needs-code site is a warning). The run fails only on a script
+# error (exit 2: a crash or a rejected POST).
+name: Watch
 
 on:
   schedule:
-    - cron: '0 15 * * 1'
+    - cron: '17 15 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
-  group: drift
+  group: watch
   cancel-in-progress: false
 
 jobs:
-  drift:
+  watch:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -26,54 +27,15 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
-      # Exit 1 = drift (or a crashed check, whose error lands in drift.err).
-      - name: Drift check
+      - name: Watch and heal
         shell: bash
+        env:
+          PROBE_KEY: ${{ secrets.PROBE_KEY }}
         run: |
-          node scripts/drift-check.ts > drift.md 2> drift.err || rc=$?
-          cat drift.md drift.err
-          cat drift.md >> "$GITHUB_STEP_SUMMARY"
+          node scripts/drift-check.ts --heal > watch.md 2> watch.err || rc=$?
+          cat watch.md watch.err
+          cat watch.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -s watch.err ]; then { echo; echo '```'; cat watch.err; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; fi
+          code=$(grep -m1 '^# Watch: needs code' watch.md || true)
+          if [ -n "$code" ]; then echo "::warning title=Watch::${code#\# Watch: }"; fi
           exit "${rc:-0}"
-      - name: Open or update the drift issue
-        if: failure()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          gh label create drift --color FBCA04 --description 'Weekly cam drift check' --force || true
-          {
-            echo "Cam drift check failed at $(date -u +%Y-%m-%dT%H:%MZ) ([run]($RUN_URL))."
-            echo
-            head -c 60000 drift.md 2>/dev/null || echo '(no report)'
-            if [ -s drift.err ]; then
-              echo
-              echo '```'
-              head -c 5000 drift.err
-              echo
-              echo '```'
-            fi
-          } > body.md
-          open=$(gh issue list --label drift --state open --json number --jq length)
-          if [ "$open" = 0 ]; then
-            gh issue create --title 'Cam drift' --label drift --body-file body.md
-          else
-            num=$(gh issue list --label drift --state open --limit 1 --json number --jq '.[0].number')
-            gh issue comment "$num" --body-file body.md
-          fi
-      - name: Close the drift issue on a clean run
-        if: success()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          if grep -q ': unreachable' drift.md; then
-            echo 'A site was unreachable: leaving any open drift issue as it is.'
-            exit 0
-          fi
-          for num in $(gh issue list --label drift --state open --json number --jq '.[].number'); do
-            gh issue close "$num" --comment "No drift at $(date -u +%Y-%m-%dT%H:%MZ), every site reached ([run]($RUN_URL))."
-          done

@@ -1,6 +1,7 @@
-# Scheduled strict health check (spec §11): 14:00 and 23:00 UTC. On failure, open one "health" issue or comment on it;
-# on a pass, close it with a note (an issue left open after a recovery hides the next failure in its comments).
-# A body with warnings (e.g. `upstream:` rows red within UPSTREAM_GRACE_MIN) adds a run annotation, never an issue.
+# Scheduled strict health check (spec §11): 14:00 and 23:00 UTC. Never opens an issue. The run goes red only when
+# the body says `sustained: true` (a strict failure nothing heals by itself: api/health/sustained.ts), or when the
+# site gives no JSON body on two tries 60 s apart. Every other failure or warning (an upstream outage within grace,
+# a cpu-suspect job, a needs-code watch site) is a run annotation on a green run.
 name: Health
 
 on:
@@ -10,7 +11,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: health
@@ -21,52 +21,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # --fail-with-body is curl -f that still saves the JSON body (failures[]) for the issue below.
+      # ?strict=1 answers 503 with the JSON body on a failure, so curl's exit code says nothing: the body decides.
       - name: Strict health check
         shell: bash
         run: |
-          curl -sS --fail-with-body --max-time 30 -o health.json 'https://utah.otakar.dev/api/health?strict=1' \
-            2> curl.err || rc=$?
-          cat curl.err
-          jq -c '{ok, version, failures, warnings, lastTickAt: .cron.lastTickAt}' health.json 2>/dev/null || true
-          # Warnings (an upstream outage within grace, a cpu-suspect job) never fail the run but show on its page.
-          warnings=$(jq -r '(.warnings // []) | join(", ")' health.json 2>/dev/null || true)
-          if [ -n "$warnings" ]; then echo "::warning title=Health warnings::$warnings"; fi
-          exit "${rc:-0}"
-      - name: Open or update the health issue
-        if: failure()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          gh label create health --color B60205 --description 'Scheduled health check failures' --force || true
-          jq . health.json > out.txt 2>/dev/null || cp health.json out.txt 2>/dev/null || echo '(no response body)' > out.txt
-          {
-            echo "Strict health check failed at $(date -u +%Y-%m-%dT%H:%MZ) ([run]($RUN_URL))."
-            echo
-            echo '```'
-            cat curl.err 2>/dev/null || true
-            head -c 60000 out.txt
-            echo
-            echo '```'
-          } > body.md
-          open=$(gh issue list --label health --state open --json number --jq length)
-          if [ "$open" = 0 ]; then
-            gh issue create --title 'Health check failed' --label health --body-file body.md
-          else
-            num=$(gh issue list --label health --state open --limit 1 --json number --jq '.[0].number')
-            gh issue comment "$num" --body-file body.md
-          fi
-      - name: Close the health issue on recovery
-        if: success()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          for num in $(gh issue list --label health --state open --json number --jq '.[].number'); do
-            gh issue close "$num" --comment "Recovered: strict health passed at $(date -u +%Y-%m-%dT%H:%MZ) ([run]($RUN_URL))."
+          for try in 1 2; do
+            curl -sS --max-time 30 -o health.json 'https://utah.otakar.dev/api/health?strict=1' || true
+            if jq -e 'type == "object" and has("ok")' health.json > /dev/null 2>&1; then break; fi
+            rm -f health.json
+            if [ "$try" = 1 ]; then echo 'No JSON body; trying again in 60 s.'; sleep 60; fi
           done
+          if [ ! -s health.json ]; then
+            echo '::error title=Health::the site gave no JSON body on two tries 60 s apart'
+            exit 1
+          fi
+          jq -c '{ok, sustained, version, failures, warnings, lastTickAt: .cron.lastTickAt}' health.json
+          failures=$(jq -r '(.failures // []) | join(", ")' health.json)
+          warnings=$(jq -r '(.warnings // []) | join(", ")' health.json)
+          if [ "$(jq -r '.sustained' health.json)" = true ]; then
+            echo "::error title=Sustained health failure::$failures"
+            exit 1
+          fi
+          if [ -n "$failures" ]; then echo "::warning title=Health failures (not sustained)::$failures"; fi
+          if [ -n "$warnings" ]; then echo "::warning title=Health warnings::$warnings"; fi

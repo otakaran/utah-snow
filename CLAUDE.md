@@ -9,15 +9,15 @@
 - `config/`: typed registries, data only (ikon, resorts, cams/, youtube, roads, bases, parking, strategy, schedule, site, wall).
 - `migrations/`: D1 SQL, `0001_init.sql` (state, histories, frames index, counters, drive_cache) and `0002_tracker.sql`.
 - `src/shared/`: pure, runtime-agnostic logic with colocated tests: `types.ts` (+ `types/`), time (+ `time/`; `hm12`/`times12` print every UI clock), units, num,
-  caps, freshness, json, season, lifts (`liftDay`, `lastChair`; `outliers` in `config/resorts.ts` never set the ski day), obs-weather, road-hint, mtnpowder, stake-archive, alta-page, parking (`parkingCal`), cam-url,
+  caps, freshness, json, season, lifts (`liftDay`, `lastChair`; `outliers` in `config/resorts.ts` never set the ski day), obs-weather, road-hint, mtnpowder, stake-archive, alta-page, parking (`parkingCal`), observe (`soldOutInForce`), cam-url,
   geo (drive matrix, corridors, live-sign delay), `pick/` (the pick engine). `config.test.ts` checks the registries.
 - `src/worker/index.ts`: `export default { fetch, scheduled }` + the `Scheduler` DO (`scheduler.ts`); `/api/*` -> router, else 404 text/plain no-store.
-- `src/worker/{router,http}.ts`: `/api` path table (health, snapshot, cams[/report], stake, drive, tracker, debug/{probe,tick}) + helpers.
+- `src/worker/{router,http}.ts`: `/api` path table (health, snapshot, cams[/report], stake, drive, tracker, debug/{probe,tick,observe}) + helpers.
 - `src/worker/lib/`: fetchx (all outbound I/O), log, hash.
 - `src/worker/sources/`: `types.ts` (Source contract), `index.ts` (SOURCES: every adapter + `maintenance.ts`),
   `probe-seed.ts` (hosts no adapter probes). Adapters: `<id>.ts` + `<id>.test.ts` + `fixtures/<id>/` (+ `<id>/` helpers).
 - `src/worker/cron/`: `dispatcher.ts` (`runTick` admits jobs within budget; 08Z prune), `job.ts`, `slots.ts` (pure slot rules).
-- `src/worker/store/`: the ONLY code touching D1/KV (snapshot, source-state, tick-state, row-meta, history, frames, counters,
+- `src/worker/store/`: the ONLY code touching D1/KV (snapshot, source-state, observations, tick-state, row-meta, history, frames, counters,
   drive, prune, tracker (+ `tracker/`); `test-db.ts` for tests).
 - `src/worker/api/`: one file per route + contract test (`edge.ts`: caches.default + ETag; `post-guard.ts`: shared POST checks);
   `cams/`, `tracker/` helpers. `src/worker/frames/`: timelapse frame lists (KV archive, HDRelay, Prism, Roundshot).
@@ -28,7 +28,7 @@
   `audit-phone.ts` (same-name folders hold their parts; `lib/`: the Node fetchx shim and the job list they share).
 - `public/`: `_headers`, `robots.txt`, `favicon.svg`, `manifest.webmanifest`, `fonts/` (Barlow woff2 + OFL, <= 120 KB).
 - Root: `wrangler.jsonc`, `worker-configuration.d.ts` (generated, committed), vite/vitest/playwright/biome/tsconfig files.
-- `.github/workflows/`: ci (check, e2e, deploy on main), health (twice daily `/api/health?strict=1`; a red row from an upstream network error < 6 h only warns), drift (Mondays; `drift` issue), tick (*/5 cron fallback).
+- `.github/workflows/` (never open issues): ci (check, e2e, deploy on main), health (twice daily `/api/health?strict=1`; red only when `sustained` or no JSON twice), watch (daily `drift-check.ts --heal`), tick (*/5 cron fallback).
 - Status now: Phase 2 and its polish passes (the last on 2026-11-15) are done: every adapter and `/api` route, all seven pages (wall, weather), scrubbers,
   custom base, MtnPowder browser fallback, model table, scripts. Next: Phase 3, checking parsers as each resort opens.
 
@@ -37,8 +37,8 @@
 - `pnpm check` = `node scripts/check-repo.ts && biome check . && tsc -b && vitest run`. Must pass before commit.
 - `pnpm test` (vitest projects `unit` = node, `worker` = workerd). `pnpm e2e` (Playwright on `vite preview :4173`;
   `E2E_PORT=4193 pnpm e2e` if 4173 is busy, since a running server there is reused, and it keeps serving the old `index.html` after a build: restart it). `pnpm exec biome check --write .` formats.
-- Network scripts (not in `pnpm check`): `pnpm drift` (cam pages vs `config/cams/`, UDOT sign names, Deer Valley's sold-out banner vs `soldOut` in `config/ikon.ts`; exit 1 on drift; a blocked host is only
-  "unreachable"), `pnpm fixtures [dir|job id] [--wayback <ts>]`, `pnpm bench [--refresh]` (parse ms per cron slot, <= 5),
+- Network scripts (not in `pnpm check`): `pnpm drift` (the watch, dry run: YouTube pages vs the live `/api/cams`, other cam pages and UDOT vs config, the DV sold-out banner; prints the observation `--heal` POSTs; exit 0, 2 = script error;
+  per site ok/healed/note/unreachable/needs-code), `pnpm fixtures [dir|job id] [--wayback <ts>]`, `pnpm bench [--refresh]` (parse ms per cron slot, <= 5),
   `pnpm audit:phone [--url] [--route] [--webkit] [--snapshot <file>]` (iPhone 15 metrics of a route, JSON in `.cache/audit/`;
   `--snapshot` replays a saved live `/api/snapshot` on a local preview).
 - `pnpm cf-typegen` after any `wrangler.jsonc` change; commit `worker-configuration.d.ts`.
@@ -79,7 +79,7 @@
   1. Add one `CamDef` to `config/cams/<resort>.ts` (UDOT: `config/cams/udot.ts` + corridor ids in `config/roads.ts`).
   2. YouTube cam: add a slot regex to `config/youtube.ts`.
   3. New provider kind: add `features/cams/kinds/<kind>.ts` and a case in `sources/cam-status.ts`.
-  4. `pnpm drift` must report no diff (a new cams page gets a checker in `scripts/drift-check/`).
+  4. `pnpm drift` must report no needs-code (a new cams page gets a checker in `scripts/drift-check/`).
 - Resort:
   1. Extend `ResortId` in `src/shared/types.ts`.
   2. Add entries to `resorts.ts`, `ikon.ts`, `parking.ts`, `bases.ts`, `cams/<resort>.ts`, `roads.ts`, `wall.ts`, `POWDER_MULT` in `strategy.ts`.
@@ -101,7 +101,7 @@
 
 ## Gotchas
 - Cam stills (UDOT, Alta, Ski Utah, Snowbasin) and scrubber frames are plain `<img>` only: no fetch, no canvas, no `crossorigin`.
-- YouTube IDs churn: ordered regexes, CamStreamer and discovery; IDs are only seeds in `config/youtube.ts`. An edited seed re-seeds its slot once while it is not live (`YtSlotState.seed`); a stream on a resort's second channel (`CHANNELS.<r>.also`) is never discovered, so its ID change needs a seed edit (`pnpm drift` flags it). The local Worker has no `YT_API_KEY`: keyless statuses differ from production's.
+- YouTube IDs churn: ordered regexes, CamStreamer and discovery; IDs are only seeds in `config/youtube.ts`. An edited seed re-seeds its slot once while it is not live (`YtSlotState.seed`); discovery also lists each `CHANNELS.<r>.also` uploads playlist, and the watch's `obs:yt` (page ids, <= 3 days) fills a non-live slot (`youtube/observed.ts`). The local Worker has no `YT_API_KEY`: keyless statuses differ from production's.
 - KV allows 1,000 writes/day, used only for frames (about 480).
 - Subrequests are 50 per invocation on the free plan and D1/KV calls count too: the dispatcher admits jobs while fetches <= 45 and fetches + 3 + (one D1 batch + `maxPuts`) per job <= 50; 6 connections at a time (fetchx 5, the 6th for KV).
 - CPU is 10 ms per API request, 30 s in the DO where ticks run (no DOM parsing, no un-memoized Intl); cron triggers fire 30-50 s late, so the 45 s tick deadline counts from the tick's actual start.
