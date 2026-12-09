@@ -5,7 +5,7 @@ Shell: `main.tsx` (build guard, router, stores, theme), `app.tsx` (header, `Outl
 ## Feature folders (`features/<f>/`)
 - `index.ts` is the only import surface; `PascalCase.tsx` components; one `<f>.css` (tokens only; over 250 lines it
   `@import`s its leading sections from `<f>/`, keeping cascade order). Features import each other only via `index.ts`.
-- briefing (BriefJump once `#pick` scrolls off; ResortCard folds < 720 px), pick-card (PickCard, PickCompact, Ridge: SVG peaks from `ridge-shape.ts`, a dry night is a bare hill, names stagger on two lines below 460 px (Linux draws them wider: `e2e/ridge.spec.ts`); the only caller
+- briefing (BriefJump once `#pick` scrolls off; ResortCard folds < 720 px; a week of >= 6″ adds a storm line under the date, `storm-line.ts`), pick-card (PickCard, PickCompact, Ridge: SVG peaks from `ridge-shape.ts`, a dry night is a bare hill, fresh snow at the pick drifts CSS flakes behind it (`snowing`), names stagger on two lines below 460 px (Linux draws them wider: `e2e/ridge.spec.ts`); the only caller
   of `src/shared/pick/`), conditions (Roads/Avalanche/Forecast panels, ModelTable), resort (status word `ui/status.ts` `resortWord`, shared with the briefing card: grey "Opens …" before first chair, green only with a lift open, amber "Holds" for 45 min after first chair; a lift or gate is the red ◆
   Closed only while `liftsRunning`, else grey ◌), settings (+ header chips sized before data lands: `e2e/layout.spec.ts`; CustomBase, DriveChips; typed fields clamp and
   flash in the Section sub), tracker (§9.5: Grid from 900 px, DayList below; DayPicker, caps, thresholds, bookings, crew,
@@ -27,7 +27,7 @@ Shell: `main.tsx` (build guard, router, stores, theme), `app.tsx` (header, `Outl
 
 ## Tokens and themes
 - Colors only via `styles/tokens.css` (locked; obey its header's UI rules); `styles/fonts.css` maps `public/fonts`.
-  `<html data-theme>` dark|sun; wall `data-scale="wall"`. `--crew-1..6`: person accents by crew order, never the only cue.
+  `<html data-theme>` dark|sun; wall `data-scale="wall"`. Motion: `--motion-fast`, `--motion`, `--ease-out` and keyframes in `styles/base.css`. `--crew-1..6`: person accents by crew order, never the only cue.
 
 ## Players and visibility (`lib/`)
 - `visibility.ts`: one 5 s scheduler + shared IntersectionObserver; work runs only on screen and while visible.
