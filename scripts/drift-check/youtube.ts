@@ -25,6 +25,8 @@ const CS_RE = /camstreamer\.com\/embed\/([A-Za-z0-9]{20,})/g;
 const CS_BUTTON_RE = /data-stream-id="([A-Za-z0-9]{20,})"/g;
 const YT_ID_RE = new RegExp(YT_RE.source); // first match only
 const GONE = new Set([400, 401, 404]); // oEmbed for a removed, private or malformed video
+const REAL_PAGE_RE = /webcam|conditions/i; // in the visible text of every real page; not in a script-only wall
+const SCRIPT_RE = /<script[\s\S]*?<\/script>/gi;
 
 /** What the site serves per cam id: its YouTube id and whether it is live. */
 export type Served = ReadonlyMap<string, { live: boolean; videoId: string | null }>;
@@ -94,6 +96,11 @@ export async function checkYoutube(resort: Resort, served: Served | string): Pro
   const slots: readonly YtSlot[] = SLOTS[resort];
   const ids = capture(page.text, YT_RE);
   const handles = slots.flatMap((s) => (s.camstreamer ? [s.camstreamer] : []));
+  const live = pageHandles(page.text);
+  if (ids.length === 0 && live.length === 0 && !REAL_PAGE_RE.test(page.text.replace(SCRIPT_RE, ''))) {
+    r.unreachable = `the webcam page: HTTP ${page.status} without the page text (bot wall?)`; // Imperva script-only 200
+    return r;
+  }
   if (ids.length === 0 && handles.length === 0) r.needsCode.push('no YouTube iframes on the page (layout changed)');
 
   const heal: ObsVideo[] = [];
@@ -113,7 +120,6 @@ export async function checkYoutube(resort: Resort, served: Served | string): Pro
 
   const labels: Record<string, string> = {};
   for (const s of slots) if (s.camstreamer) labels[s.camstreamer] = s.cam;
-  const live = pageHandles(page.text);
   for (const h of live.filter((x) => !handles.includes(x))) {
     const id = await resolveHandle(h);
     const t = id ? (await title(id)).title : null;

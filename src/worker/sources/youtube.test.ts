@@ -174,6 +174,7 @@ describe('youtube keyed (synthetic in-season, Data API)', () => {
 
     const p2 = await tick(apiRoute('now'), 3, J0 + 20 * MIN, { 'yt:state': p1.st }, true);
     expect([p2.calls.length, p2.max]).toEqual([24, 25]); // 4 playlists (Solitude's `also` lists nothing new)
+    expect(p2.calls.some((u) => u.includes('playlistId=UU7doi0RX8jMJS1_cbb5gX-A'))).toBe(true);
     expect(p2.st.unitsTick).toBe(8);
     expect(p2.slot('solitude-snowstake')).toMatchObject({ videoId: 'Q7nS3wStk26', status: 'live', deadSince: null });
     expect(p2.st.retries).toEqual({ solitude: 2 });

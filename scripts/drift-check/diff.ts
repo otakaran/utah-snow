@@ -55,12 +55,21 @@ export function diffSet(c: SetCheck): { missing: string[]; extra: string[] } {
   };
 }
 
-/** A check whose page side is empty although config expects values: the page changed shape. */
-export const shapeChanged = (c: SetCheck): boolean => !c.mayBeEmpty && c.expected.length > 0 && c.live.length === 0;
+/** A check whose page side is empty although config expects values. */
+const empty = (c: SetCheck): boolean => !c.mayBeEmpty && c.expected.length > 0 && c.live.length === 0;
+
+/**
+ * The page changed shape: every check that expects values found none. One empty kind among others (Snowbasin
+ * dropping both Prism cams) is a resort removing cams, which the set diff lists as a note.
+ */
+export const shapeChanged = (r: SiteResult): boolean => {
+  const judged = r.checks.filter((c) => !c.mayBeEmpty && c.expected.length > 0);
+  return judged.length > 0 && judged.every(empty);
+};
 
 export function siteStatus(r: SiteResult): WatchStatus {
   if (r.unreachable) return 'unreachable';
-  if (r.needsCode.length > 0 || r.checks.some(shapeChanged)) return 'needs-code';
+  if (r.needsCode.length > 0 || shapeChanged(r)) return 'needs-code';
   if (r.healed.length > 0) return 'healed';
   const diff = r.checks.some((c) => {
     const d = diffSet(c);
@@ -75,7 +84,7 @@ const show = (c: SetCheck, v: string): string => {
 };
 
 function checkLines(c: SetCheck): string[] {
-  if (shapeChanged(c)) return [`- **${c.what}: the page answered with none of the ${c.expected.length} in config**`];
+  if (empty(c)) return [`- ${c.what}: **the page answered with none of the ${c.expected.length} in config**`];
   if (c.live.length === 0 && (c.subset || c.expected.length === 0)) return [];
   const { missing, extra } = diffSet(c);
   const live = new Set(c.live).size;

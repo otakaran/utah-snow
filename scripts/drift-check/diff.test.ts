@@ -27,9 +27,11 @@ describe('siteStatus', () => {
   });
 
   it('needs code only when the page yields none of the expected values, or a check threw', () => {
-    expect(siteStatus(site('Snowbasin', { checks: [{ what: 'GUIDs', expected: ['a1'], live: [] }] }))).toBe(
-      'needs-code',
-    );
+    const guids = { what: 'GUIDs', expected: ['a1'], live: [] };
+    expect(siteStatus(site('Snowbasin', { checks: [guids] }))).toBe('needs-code');
+    // one kind gone while another still matches: the resort removed cams (a note)
+    const prism = { what: 'Prism', expected: ['65', '66'], live: [] };
+    expect(siteStatus(site('Snowbasin', { checks: [{ ...guids, live: ['a1'] }, prism] }))).toBe('note');
     const clears = { what: 'clear times', expected: ['04:00'], live: [], mayBeEmpty: true };
     expect(siteStatus(site('Alta', { checks: [clears] }))).toBe('note');
     expect(siteStatus(site('Alta', { needsCode: ['the check threw: boom'] }))).toBe('needs-code');
