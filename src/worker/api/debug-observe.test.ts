@@ -85,6 +85,7 @@ describe('POST /api/debug/observe', () => {
     const snap = (await (await via(new Request('https://utah.otakar.dev/api/snapshot'))).json()) as Snapshot;
     expect(snap.dvSoldOut).toEqual({ observedAt: isoUtc(NOW), spans: [] });
     expect(snap.sources).toEqual([]);
+    expect(snap.generatedAt).toBe(isoUtc(0)); // the post is not data: a dead cron still looks old
     const health = (await (await via(new Request('https://utah.otakar.dev/api/health'))).json()) as {
       sources: unknown[];
     };

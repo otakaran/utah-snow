@@ -1,6 +1,7 @@
 // /api/snapshot body (spec §5.1, §7, §5.8): concatenates source_state.payload strings (no JSON.parse) and
 // builds each Meta from columns. Every block is always present; a row that does not exist yet gets
-// data: null and a never-ok meta (okAt null -> red badge). ETag = W/"s-{max fetched_at}-{row count}".
+// data: null and a never-ok meta (okAt null -> red badge). ETag = W/"s-{max fetched_at}-{row count}" over every row;
+// `generatedAt` counts source rows only, so the watch's daily post never makes stale data look fresh.
 // Observation rows (store/observations.ts) are not sources: only obs:dv-sold-out is sent, as `dvSoldOut`.
 import { TRIP } from '../../../config/ikon.ts';
 import { isoUtc } from '../../shared/time.ts';
@@ -82,13 +83,14 @@ export function buildSnapshot(rows: readonly SnapshotRow[], staleAfterMin: (id: 
   const record = (pairs: [key: string, id: string][]) =>
     `{${pairs.map(([k, id]) => `${JSON.stringify(k)}:${block(id)}`).join(',')}}`;
 
-  const maxFetched = rows.reduce((m, r) => Math.max(m, r.fetched_at), 0);
+  const maxFetched = rows.reduce((m, r) => Math.max(m, r.fetched_at), 0); // obs rows too: a new post busts the ETag
+  const dataAt = rows.reduce((m, r) => (isObsRow(r.source_id) ? m : Math.max(m, r.fetched_at)), 0);
   const sources = rows
     .filter((r) => !isObsRow(r.source_id))
     .map((r) => JSON.stringify(metaOf(r.source_id, r, staleAfterMin)))
     .join(',');
   const body =
-    `{"v":1,"generatedAt":${JSON.stringify(isoUtc(maxFetched))}` +
+    `{"v":1,"generatedAt":${JSON.stringify(isoUtc(dataAt))}` +
     `,"trip":${JSON.stringify({ start: TRIP.start, end: TRIP.end })}` +
     `,"resorts":${record(RESORTS.map((r) => [r, `resort:${r}`]))}` +
     `,"forecast":${record(RESORTS.flatMap((r) => POINTS.map((p): [string, string] => [`${r}:${p}`, `nws:${r}:${p}`])))}` +
