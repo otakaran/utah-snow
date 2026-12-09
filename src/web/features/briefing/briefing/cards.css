@@ -135,6 +135,14 @@
   text-shadow: none;
 }
 
+/* no number (an old report): a thin dim dash, never the heavy glowing bar that read as a loading skeleton */
+.rc-snow .rc-big.is-none {
+  color: var(--text-dim);
+  font-family: var(--font-body);
+  font-weight: 400;
+  text-shadow: none;
+}
+
 .rc-unit {
   margin-left: 0.04em;
   font-size: 0.5em;

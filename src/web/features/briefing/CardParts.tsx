@@ -51,7 +51,7 @@ export function Snow({ data, units, now }: { data: Partial<ResortSnapshot> | nul
       ) : null}
       <div class="rc-snow-main">
         <dt>{overnightCaption(now)}</dt>
-        <dd class={isDrySnow(big.value) ? 'num rc-big is-dry' : 'num rc-big'}>
+        <dd class={`num rc-big${isDrySnow(big.value) ? ' is-dry' : big.value === '—' ? ' is-none' : ''}`}>
           {big.value}
           {big.unit ? <span class="rc-unit">{big.unit}</span> : null}
         </dd>
