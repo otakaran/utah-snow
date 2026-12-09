@@ -66,6 +66,32 @@ export function judge(slots: readonly YtSlot[], served: Served, id: string, titl
   return { kind: 'heal', cam: slot.cam, text: `${slot.cam}: sent \`${id}\` "${title}" (the site served ${was})` };
 }
 
+export interface PageVideo {
+  id: string;
+  title: string | null; // null: oEmbed gave no title
+  gone: boolean; // oEmbed says YouTube no longer serves it
+}
+
+/** The page videos to send for adoption, the report lines, and how many ids could not be judged (pure). */
+export function planHeal(slots: readonly YtSlot[], served: Served, videos: readonly PageVideo[]) {
+  const out = { heal: [] as ObsVideo[], healed: [] as string[], notes: [] as string[], unjudged: 0 };
+  for (const v of videos) {
+    if (v.gone) {
+      out.notes.push(`the page embeds \`${v.id}\`, which YouTube no longer serves`);
+      continue;
+    }
+    const verdict = judge(slots, served, v.id, v.title);
+    if (verdict.kind === 'note') {
+      if (v.title === null) out.unjudged++;
+      out.notes.push(verdict.text);
+    }
+    if (verdict.kind !== 'heal' || out.heal.length >= OBS_LIMITS.videos) continue;
+    out.heal.push({ id: v.id, title: (v.title ?? '').slice(0, OBS_LIMITS.title) });
+    out.healed.push(verdict.text);
+  }
+  return out;
+}
+
 async function title(id: string): Promise<{ title: string | null; gone: boolean }> {
   const watch = encodeURIComponent(`https://www.youtube.com/watch?v=${id}`);
   const got = await get(`https://www.youtube.com/oembed?format=json&url=${watch}`, { accept: 'application/json' });
@@ -103,20 +129,15 @@ export async function checkYoutube(resort: Resort, served: Served | string): Pro
   }
   if (ids.length === 0 && handles.length === 0) r.needsCode.push('no YouTube iframes on the page (layout changed)');
 
-  const heal: ObsVideo[] = [];
-  for (const id of ids) {
-    const v = await title(id);
-    if (v.gone) {
-      r.notes.push(`the page embeds \`${id}\`, which YouTube no longer serves`);
-      continue;
-    }
-    const verdict = judge(slots, served, id, v.title);
-    if (verdict.kind === 'note') r.notes.push(verdict.text);
-    if (verdict.kind !== 'heal' || heal.length >= OBS_LIMITS.videos) continue;
-    heal.push({ id, title: (v.title ?? '').slice(0, OBS_LIMITS.title) });
-    r.healed.push(verdict.text);
-  }
-  r.observe = { yt: { [resort]: heal } }; // [] says "the page was read and nothing needs adopting"
+  const videos: PageVideo[] = [];
+  for (const id of ids) videos.push({ id, ...(await title(id)) });
+  const plan = planHeal(slots, served, videos);
+  r.notes.push(...plan.notes);
+  r.healed.push(...plan.healed);
+  // [] says "the page was read and nothing needs adopting". A page id left unjudged (oEmbed failed for a passing
+  // reason) sends nothing for the resort, so yesterday's pending candidate is not replaced by an empty list.
+  if (plan.unjudged === 0) r.observe = { yt: { [resort]: plan.heal } };
+  else r.notes.push(`nothing sent: ${plan.unjudged} page id(s) had no title this run; the last observation stays`);
 
   const labels: Record<string, string> = {};
   for (const s of slots) if (s.camstreamer) labels[s.camstreamer] = s.cam;
