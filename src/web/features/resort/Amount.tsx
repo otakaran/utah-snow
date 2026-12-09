@@ -1,7 +1,8 @@
 // Number pieces of the resort page: an imperial value in the chosen units with the unit split out for styling
-// ('14' + '″', '—' when missing), and a stat tile whose caption sits right under its number (dt after dd visually).
+// ('14' + '″', '—' when missing; a dry 0.0″ is drawn quiet, `rs-dry`), and a stat tile whose caption sits right under its number (dt after dd visually).
 import type { ComponentChildren } from 'preact';
 import { fmt, type Kind, type Units } from '../../../shared/units.ts';
+import { isDrySnow } from '../../lib/format.ts';
 
 interface Props {
   kind: Kind;
@@ -14,8 +15,9 @@ interface Props {
 export function Amount({ kind, value, units, class: cls }: Props) {
   const q = fmt(kind, value, units);
   if (q.text === '—') return <span class="rs-num rs-none">—</span>;
+  const dry = kind === 'snow' && isDrySnow(q.text) ? ' rs-dry' : ''; // zeros recede (base.css)
   return (
-    <span class={`rs-num${cls ? ` ${cls}` : ''}`}>
+    <span class={`rs-num${cls ? ` ${cls}` : ''}${dry}`}>
       {q.value}
       {q.unit ? <span class={q.unit === '″' ? 'rs-u rs-u-mark' : 'rs-u'}>{q.unit}</span> : null}
     </span>

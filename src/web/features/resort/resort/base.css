@@ -27,6 +27,13 @@
   text-shadow: 0 0 18px var(--snow-glow);
 }
 
+/* zeros recede: a dry snow amount is quiet, so a real number on the page stands out; the head's big overnight
+   number keeps its weight and colour (the pick card's hero rule) */
+.rs .rs-num.rs-dry:not(.rs-big *) {
+  color: var(--text-dim);
+  text-shadow: none;
+}
+
 /* a missing value: thin dim dash, never the heavy glowing snow bar (it would read as a loading skeleton) */
 .rs .rs-num.rs-none {
   color: var(--text-dim);
