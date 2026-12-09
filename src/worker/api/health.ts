@@ -134,7 +134,6 @@ export async function health(_req: Request, env: Env, ctx: ExecutionContext, url
     tickAt: cron?.startedAt ?? null,
     cronStale: failures.includes('cron-stale'),
     brokenOkAt: broken.map((id) => okAtOf.get(id) ?? null),
-    cpuRepeat: repeat.length > 0,
     pointChanges: pointsMoved,
     udotFailed: udot.failures.length > 0,
     udotSignsAgeMin: udot.block.signsAgeMin,

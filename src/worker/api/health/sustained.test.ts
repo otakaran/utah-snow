@@ -60,12 +60,12 @@ describe('/api/health sustained', () => {
     expect(await health()).toMatchObject({ failures: ['red:resort:snowbird'], sustained: true });
   });
 
-  it('a cpu-suspect failure (3 flags) and moved NWS points are sustained at once', async () => {
+  it('a cpu-suspect failure (3 flags in 15 min) is not sustained; moved NWS points are at once', async () => {
     await tickAt(NOW);
     await env.DB.prepare('INSERT INTO counters (key, value, expires_at) VALUES (?1, 3, ?2)')
       .bind('cpu-suspect:roads:2026-12-09', NOW + CPU_SUSPECT_TTL_MS)
       .run();
-    expect(await health()).toMatchObject({ failures: ['cpu-suspect:roads'], sustained: true });
+    expect(await health()).toMatchObject({ failures: ['cpu-suspect:roads'], sustained: false });
     await env.DB.prepare('DELETE FROM counters').run();
     await putRow('nws:points', { changes: [{ id: 'alta:base', field: 'grid' }] }, NOW);
     expect(await health()).toMatchObject({ failures: ['nws-points:1'], sustained: true });
