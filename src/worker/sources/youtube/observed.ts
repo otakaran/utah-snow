@@ -30,6 +30,7 @@ export function observedCandidates(st: YtState, row: unknown, now: number): ObsC
       const s = def ? st.slots[def.cam] : undefined;
       if (!def || !s || held.has(v.id) || s.status === 'live' || out.some((c) => c.cam === def.cam)) continue;
       out.push({ cam: def.cam, id: v.id });
+      held.add(v.id); // one id posted under two resorts fills one slot
     }
   }
   return out;

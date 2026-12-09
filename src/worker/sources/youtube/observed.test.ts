@@ -50,6 +50,14 @@ describe('observedCandidates', () => {
     expect(observedCandidates(st, obs([{ id: PAGE_ID, title: 'Summit' }], NOW - 3 * DAY - 1), NOW)).toEqual([]);
     expect(observedCandidates(st, null, NOW)).toEqual([]);
   });
+
+  it('one id posted under two resorts becomes one candidate', () => {
+    const both: ObsYtRow = {
+      ...summitPage,
+      brighton: { observedAt: isoUtc(NOW - 3600_000), videos: [{ id: PAGE_ID, title: 'Great Western Express' }] },
+    };
+    expect(observedCandidates(deadSummit(), both, NOW)).toHaveLength(1); // two without the held set
+  });
 });
 
 describe('keyless adoption', () => {
@@ -90,6 +98,42 @@ describe('keyed adoption (liveness call)', () => {
     applyLiveness(st, call([PAGE_ID], [ended]), [], NOW, observedCandidates(st, summitPage, NOW));
     expect(st.slots[SUMMIT]?.videoId).toBe('rUXoOLxKKX4');
   });
+
+  it('no flap: a page video whose API title now picks another, newer live slot is never adopted', () => {
+    const st = deadSummit();
+    const eagle = 'solitude-eagle-express';
+    const eagleLive = {
+      videoId: 'oWaG8txpW1c',
+      status: 'live',
+      source: 'api',
+      actualStartTime: '2026-12-09T15:00:00Z',
+    };
+    Object.assign(st.slots[eagle] ?? {}, eagleLive);
+    const renamed = liveItem(PAGE_ID, 'Eagle Express Lift Line'); // older than Eagle's own stream
+    const own = liveItem('oWaG8txpW1c', 'Eagle Express Lift Line', 'UCsG59EVXq_OZatwq299yThg');
+    own.liveStreamingDetails = { actualStartTime: '2026-12-09T15:00:00Z' };
+    for (let tick = 0; tick < 4; tick++) {
+      const cands = observedCandidates(st, summitPage, NOW + tick * 20 * 60_000);
+      applyLiveness(st, call([PAGE_ID, 'oWaG8txpW1c'], [renamed, own]), [], NOW + tick * 20 * 60_000, cands);
+      expect(st.slots[SUMMIT]).toMatchObject({ videoId: 'rUXoOLxKKX4', status: 'offline' });
+      expect(st.slots[eagle]).toMatchObject({ videoId: 'oWaG8txpW1c', status: 'live' });
+      expect(st.retries).toEqual({});
+    }
+  });
+
+  it("an off-channel page video that moves to the slot its new title picks keeps the page's trust there", () => {
+    const st = deadSummit();
+    Object.assign(st.slots[SUMMIT] ?? {}, { videoId: PAGE_ID, status: 'live', source: 'api', observed: PAGE_ID });
+    const moved = liveItem(PAGE_ID, 'Honeycomb Return'); // FOREIGN channel
+    applyLiveness(st, call([PAGE_ID], [moved]), [], NOW);
+    expect(st.slots['solitude-honeycomb-return']).toMatchObject({
+      videoId: PAGE_ID,
+      status: 'live',
+      observed: PAGE_ID,
+    });
+    applyLiveness(st, call([PAGE_ID], [moved]), [], NOW + 20 * 60_000);
+    expect(st.slots['solitude-honeycomb-return']).toMatchObject({ videoId: PAGE_ID, status: 'live' });
+  });
 });
 
 describe('youtube job wiring', () => {
@@ -104,5 +148,28 @@ describe('youtube job wiring', () => {
     const st = youtube.parse(raw, { now: NOW, prev }).rows['yt:state'] as YtState;
     expect(st.slots[SUMMIT]).toMatchObject({ videoId: PAGE_ID, observed: PAGE_ID });
     expect(youtube.reads).toEqual(['obs:yt']);
+  });
+
+  it('a keyed tick whose Data API call fails adopts the keyless way too', async () => {
+    const fx = Object.assign(
+      async (url: string) => ({
+        status: url.includes('googleapis') ? 403 : 404,
+        url,
+        headers: new Headers(),
+        data: url.includes('googleapis') ? '{}' : null,
+        bytes: 0,
+        blocked: false,
+        wallMs: 0,
+      }),
+      { remaining: () => 40, used: () => 0 },
+    );
+    const prev = { 'yt:state': deadSummit(), 'obs:yt': summitPage };
+    const keyed = { yt: true, udot: false };
+    const secrets = { yt: 'test-key' };
+    const ctx = { fetch: fx, now: NOW, slot: 11, morning: false, keyed, secrets, prev } as unknown as FetchCtx;
+    const raw = await youtube.fetch(ctx);
+    expect(raw).toMatchObject({ keyed: true, liveness: { status: 403, items: null } });
+    const st = youtube.parse(raw, { now: NOW, prev }).rows['yt:state'] as YtState;
+    expect(st.slots[SUMMIT]).toMatchObject({ videoId: PAGE_ID, source: expect.any(String), observed: PAGE_ID });
   });
 });

@@ -51,9 +51,12 @@ function stepLiveness(st: YtState, raw: YtRaw, now: number): void {
   if (ok && raw.liveness) applyLiveness(st, raw.liveness, raw.cs, now, raw.obs);
 }
 
-/** Without a key, page-observed ids are adopted once (with a key they wait for the API to call them live). */
+/**
+ * Page-observed ids: when the Data API answered, the liveness step adopts them once it calls them live; otherwise
+ * (no key, or a revoked/throttled one) each is adopted once the keyless way. Runs after stepLiveness in fetch and parse.
+ */
 function stepObserved(st: YtState, raw: YtRaw): void {
-  if (!raw.keyed) adoptKeyless(st, raw.obs);
+  if (!apiOk(raw)) adoptKeyless(st, raw.obs);
 }
 
 export const youtube: Source<YtRaw> = {
@@ -95,11 +98,11 @@ export const youtube: Source<YtRaw> = {
       etagCursor: st.etagCursor,
       obs: observedCandidates(st, ctx.prev[OBS_ROW], ctx.now),
     };
-    stepObserved(st, raw);
     if (!lite) raw.cs = await fetchCamstreamer(ctx.fetch);
     const observed = raw.obs.map((c) => c.id);
     if (keyed) raw.liveness = await fetchVideos(ctx.fetch, key, livenessIds(st, raw.cs, observed));
     stepLiveness(st, raw, ctx.now);
+    stepObserved(st, raw);
     if (apiOk(raw)) {
       const plan = planDiscovery(st, {
         slot: ctx.slot,
@@ -124,8 +127,8 @@ export const youtube: Source<YtRaw> = {
     const [asked, answered] = answerCount(raw);
     if (asked > 0 && answered === 0) throw new ValidationError(`youtube: none of ${asked} requests answered`);
     const st = readState(ctx.prev[ROW], ctx.now);
-    stepObserved(st, raw);
     stepLiveness(st, raw, ctx.now);
+    stepObserved(st, raw);
     if (apiOk(raw)) applyDiscovery(st, raw.discovery, ctx.now);
     applyThumbs(st, raw.thumbs, ctx.now);
     st.mode = apiOk(raw) ? 'api' : 'keyless';

@@ -104,23 +104,28 @@ export function applyLiveness(
     if (ch) remember(st, id, ch, byId.get(id), now);
   }
 
-  const moves: [SlotDef, VideoItem][] = [];
+  const moves: [SlotDef, VideoItem, boolean][] = [];
   for (const def of SLOT_DEFS) {
     const s = st.slots[def.cam];
     if (!s?.videoId || !call.ids.includes(s.videoId)) continue;
     const it = byId.get(s.videoId);
-    if (!isLive(it, def.channel, s.observed === s.videoId)) {
+    const trusted = s.observed === s.videoId;
+    if (!isLive(it, def.channel, trusted)) {
       setDead(s, now);
       continue;
     }
     const target = matchSlot(def.channel, titleOf(it));
     if (target && target.cam !== def.cam) {
-      moves.push([target, it]); // this slot's ID is another camera's stream
+      moves.push([target, it, trusted]); // this slot's ID is another camera's stream
       setVideo(s, null, 'api');
       setDead(s, now);
     } else setLive(s, it, now);
   }
-  for (const [def, it] of moves) offerLive(st, def, it, now);
+  for (const [def, it, trusted] of moves) {
+    offerLive(st, def, it, now);
+    const s = st.slots[def.cam];
+    if (trusted && s?.videoId === it.id) s.observed = it.id; // the page's trust moves with the video
+  }
   for (const [def, id] of candidates) {
     const it = byId.get(id);
     if (st.slots[def.cam]?.videoId === id || !isLive(it, def.channel)) continue;
@@ -132,6 +137,9 @@ export function applyLiveness(
     const s = st.slots[c.cam];
     const it = byId.get(c.id);
     if (!def || !s || s.status === 'live' || s.videoId === c.id || !isLive(it, def.channel, true)) continue;
+    // The API's current title must still pick this slot: a title that now belongs to another slot would move the
+    // video there next tick, be refused if that slot is live on a newer stream, and come back here: a flap.
+    if (matchSlot(def.channel, titleOf(it))?.cam !== def.cam) continue;
     offerLive(st, def, it, now); // the page is the trust anchor: whatever its channel
     s.observed = c.id;
   }
