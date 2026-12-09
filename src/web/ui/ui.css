@@ -113,8 +113,11 @@
   scroll-margin-top: var(--jump-h); /* clear of a sticky JumpBar (ui/jumpbar.css) */
 }
 
+/* a sub-line too long to share the title's line drops under the rule, right-aligned, instead of squeezing the
+   title to a word a line ("04 CANYON / ROADS" at 320 px, "04 ★ / SOLITUDE" on #/cams) */
 .sec-h {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2);
   margin-bottom: var(--space-3);

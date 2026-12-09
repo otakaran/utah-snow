@@ -131,11 +131,6 @@
   border-top: 2px solid var(--accent);
 }
 
-/* a long sub-line drops under the rule instead of squeezing the title to one word a line ("04 ★ / SOLITUDE") */
-.cams-sec > .sec-h {
-  flex-wrap: wrap;
-}
-
 .cams-sec .sec-sub {
   display: inline-flex;
   flex-wrap: wrap;
