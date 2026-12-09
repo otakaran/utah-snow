@@ -1,6 +1,7 @@
 /* Self-hosted fonts (spec §8.9): Google Fonts latin subsets of the two locked families, about 90 KB in all
    (cap 120 KB), font-display: swap. Missing weights resolve to the nearest file (Barlow 500 -> 400, Barlow
-   Condensed 600 -> 700). SIL Open Font License: public/fonts/OFL.txt. */
+   Condensed 600 -> 700). SIL Open Font License: public/fonts/OFL.txt. index.html preloads the three faces every
+   first paint uses (Condensed 800 + 900, Barlow 400). */
 @font-face {
   font-family: "Barlow";
   font-style: normal;
@@ -60,4 +61,26 @@
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
     U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Metric-matched stand-ins for Barlow Condensed while it loads (tokens.css stacks), so the swap does not reflow the
+   display text: widths matched on caps + digits, ascent 1.0 / descent 0.2 em like Barlow (the overrides are divided
+   by size-adjust). Measured in Chromium and WebKit, 2026-12-09. Body text needs none: system-ui is within 2 %. */
+@font-face {
+  font-family: "Barlow Condensed Fallback";
+  font-weight: 600 900;
+  src: local("HelveticaNeue-CondensedBold"), local("Helvetica Neue Condensed Bold"); /* Apple */
+  size-adjust: 89.5%;
+  ascent-override: 111.7%;
+  descent-override: 22.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Barlow Condensed Fallback Narrow";
+  font-weight: 600 900;
+  src: local("Arial Narrow Bold"), local("ArialNarrow-Bold"); /* Windows, Office */
+  size-adjust: 86.5%;
+  ascent-override: 115.6%;
+  descent-override: 23.1%;
+  line-gap-override: 0%;
 }
