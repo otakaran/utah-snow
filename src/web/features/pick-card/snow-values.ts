@@ -57,3 +57,12 @@ export function snowContext(snap: Snapshot | null, id: ResortId | null): { label
   ];
   return rows.filter((r): r is { label: string; inches: number } => typeof r.inches === 'number' && r.inches > 0);
 }
+
+/** Fresh snow at the pick, for the ridge's falling flakes: an overnight number above 0 (tonight's forecast on a
+ * tomorrow result), or at least 1 inch forecast at its summit today. */
+export function pickSnowing(snap: Snapshot | null, r: PickResult | null, now: number): boolean {
+  if (!r?.pick) return false;
+  if ((overnightFor(snap, r, r.pick, now).inches ?? 0) > 0) return true;
+  const today = snap?.forecast?.[`${r.pick}:summit`]?.data?.todayDaytimeSnowIn;
+  return typeof today === 'number' && today >= 1;
+}

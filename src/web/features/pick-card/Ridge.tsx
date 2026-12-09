@@ -2,10 +2,15 @@
 // names, the pick's peak lit in --accent. `baseline` puts every number on one shared line (the wall's strip).
 // Fresh snow makes a peak taller and whiter: its height and its snow line both follow the night's inches against
 // the deepest of the six. A 0″ or unknown night (`is-dry`) is a bare hill of DRY height with a quiet number, so a
-// dry morning still reads as a ridge and not as six slivers (2026-11-22). Shapes: ridge-shape.ts.
+// dry morning still reads as a ridge and not as six slivers (2026-11-22). Shapes: ridge-shape.ts. `snowing` (the pick
+// card on a fresh-snow morning) lets CSS-only flakes drift behind the peaks: moving only while the ridge is on screen
+// and the tab visible, never under reduced motion or data saver (pick-card/ridge-snow.css).
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { RESORTS } from '../../../../config/resorts.ts';
 import type { ResortId } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
+import { dataSaverOn } from '../../lib/data-saver.ts';
+import { pageVisible, watchInView } from '../../lib/visibility.ts';
 import { peakShares, snowQty } from './labels.ts';
 import { capPolygons, outlineOf, points, shadePolygon, snowLine } from './ridge-shape.ts';
 
@@ -17,6 +22,15 @@ export interface RidgeProps {
   pick: ResortId | null;
   units: Units;
   baseline?: boolean;
+  /** Fresh snow at the pick: flakes drift behind the peaks. */
+  snowing?: boolean;
+}
+
+/** True while `el` is at least a quarter on screen. */
+function useOnScreen(el: { current: Element | null }, on: boolean): boolean {
+  const [seen, setSeen] = useState(false);
+  useEffect(() => (on && el.current ? watchInView(el.current, setSeen) : undefined), [on, el]);
+  return seen;
 }
 
 function Mountain({ index, share }: { index: number; share: number }) {
@@ -33,13 +47,17 @@ function Mountain({ index, share }: { index: number; share: number }) {
   );
 }
 
-export function Ridge({ values, pick, units, baseline = false }: RidgeProps) {
+export function Ridge({ values, pick, units, baseline = false, snowing = false }: RidgeProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const snow = snowing && !dataSaverOn.value;
+  const moving = useOnScreen(root, snow) && pageVisible.value;
   const shares = peakShares(values.map((v) => v.inches));
   const label = values.map((v) => `${RESORTS[v.id].name} ${snowQty(v.inches, units).text}`).join(', ');
   const pickName = pick ? `; pick ${RESORTS[pick].name}` : '';
   return (
     <div
-      class={`ridge${baseline ? ' ridge--baseline' : ''}`}
+      ref={root}
+      class={`ridge${baseline ? ' ridge--baseline' : ''}${snow ? ' is-snowing' : ''}`}
       role="img"
       aria-label={`Overnight snow: ${label}${pickName}`}
       data-testid="pick-ridge"
@@ -62,6 +80,7 @@ export function Ridge({ values, pick, units, baseline = false }: RidgeProps) {
           </div>
         );
       })}
+      {snow ? <span class={moving ? 'ridge-snow is-moving' : 'ridge-snow'} aria-hidden="true" /> : null}
     </div>
   );
 }

@@ -117,12 +117,12 @@
 }
 
 /* the outer names grow by the spacer track on their side (25% of a column) */
-.ridge-pk:first-child .ridge-name {
+.ridge-pk:first-of-type .ridge-name {
   margin-left: -25%;
   padding-left: calc(25% + var(--ridge-name-pad));
 }
 
-.ridge-pk:last-child .ridge-name {
+.ridge-pk:last-of-type .ridge-name {
   margin-right: -25%;
   padding-right: calc(25% + var(--ridge-name-pad));
 }
@@ -137,21 +137,83 @@
     white-space: nowrap;
   }
 
-  .ridge-pk:nth-child(even) .ridge-name {
+  .ridge-pk:nth-of-type(even) .ridge-name {
     padding-top: calc(var(--space-1) + 1.15em);
   }
 
   /* the outer names lean inwards, so a name wider than its column never meets the card edge: a line too wide for
      its box overflows on the inline-end side, so the last one runs right to left (one Latin word reads the same) */
-  .ridge-pk:first-child .ridge-name {
+  .ridge-pk:first-of-type .ridge-name {
     text-align: left;
   }
 
   /* the last name (Snowbasin, the longest on its line) also leans into its spacer track, 8 px from the card edge:
      its line's tightest gap, to the pick-wide Solitude, grows by ~7 px at 320 px */
-  .ridge-pk:last-child .ridge-name {
+  .ridge-pk:last-of-type .ridge-name {
     padding-right: calc(var(--ridge-name-pad) + 4px);
     direction: rtl;
     text-align: start;
+  }
+}
+
+/* Fresh snow at the pick (Ridge `snowing`): two layers of flakes in --peak-cap drift down behind the peaks, from the
+   rule to the ground line. Each layer moves a whole number of its tiles per loop, so the loop has no seam. Paused
+   off screen or in a hidden tab (.is-moving), absent under reduced motion. Numbers over the flakes get a halo in
+   the card colour, so a flake never sits behind a digit's edge at full strength. */
+.ridge.is-snowing {
+  position: relative;
+  isolation: isolate;
+}
+
+.ridge-snow {
+  position: absolute;
+  inset: 0 0 calc(2.3em + 6px) 0;
+  z-index: -1;
+  background-image:
+    radial-gradient(circle, var(--peak-cap) 0 1.4px, transparent 2px),
+    radial-gradient(circle, var(--peak-cap) 0 0.9px, transparent 1.4px),
+    radial-gradient(circle, var(--peak-cap) 0 0.7px, transparent 1.2px);
+  background-size:
+    71px 61px,
+    53px 47px,
+    31px 37px;
+  background-position:
+    13px 5px,
+    41px 29px,
+    7px 17px;
+  font: 700 var(--fs-5) / 1.15 var(--font-display); /* the inset is the name boxes' height, in their em */
+  opacity: 0.45;
+  pointer-events: none;
+  animation: ridge-snow 12s linear infinite paused;
+}
+
+.ridge-snow.is-moving {
+  animation-play-state: running;
+}
+
+/* near flakes (the big layer) fall fastest; every layer moves whole tiles, so the loop has no seam */
+@keyframes ridge-snow {
+  to {
+    background-position:
+      84px 310px,
+      -12px 217px,
+      38px 128px;
+  }
+}
+
+/* a thin halo in the card colour: where a flake passes behind a number, the glyph edge keeps its contrast */
+.ridge.is-snowing .ridge-num {
+  text-shadow: 0 0 3px var(--surface);
+}
+
+.ridge.is-snowing .ridge-pk:not(.is-dry) .ridge-num {
+  text-shadow:
+    0 0 3px var(--surface),
+    0 0 14px var(--snow-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ridge-snow {
+    display: none;
   }
 }
