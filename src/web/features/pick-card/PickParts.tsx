@@ -5,6 +5,7 @@ import type { PickResult, ResortId } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
 import { serverNow, snapshot } from '../../data/snapshot.ts';
 import { skiDays } from '../../data/tracker.ts';
+import { isDrySnow } from '../../lib/format.ts';
 import { altReason, isDayCost, memberCosts, scoreText, snowQty } from './labels.ts';
 import { overnightFor } from './snow-values.ts';
 
@@ -68,7 +69,11 @@ export function Alternatives({ r, units }: { r: PickResult; units: Units }) {
   if (alts.length === 0) return null;
   const alt = (id: ResortId) => {
     const inches = overnightFor(snapshot.value, r, id, serverNow.value).inches;
-    return inches === null ? null : <span class="num pick-alt-in">{snowQty(inches, units).text}</span>;
+    return inches === null ? null : (
+      <span class={isDrySnow(snowQty(inches, units).text) ? 'num pick-alt-in is-dry' : 'num pick-alt-in'}>
+        {snowQty(inches, units).text}
+      </span>
+    );
   };
   return (
     <div class="pick-alts-box">

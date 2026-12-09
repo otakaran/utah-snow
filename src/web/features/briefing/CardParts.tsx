@@ -6,7 +6,7 @@ import { oldReport } from '../../../shared/season.ts';
 import { localDate } from '../../../shared/time.ts';
 import type { ResortId, ResortSnapshot } from '../../../shared/types.ts';
 import { fmt, type Units } from '../../../shared/units.ts';
-import { clockRel } from '../../lib/format.ts';
+import { clockRel, isDrySnow } from '../../lib/format.ts';
 import { Countdown } from '../../ui/Countdown.tsx';
 import { overnightCaption } from '../pick-card/index.ts';
 import { type DaysPart, preseasonLine } from './resort-facts.ts';
@@ -51,14 +51,16 @@ export function Snow({ data, units, now }: { data: Partial<ResortSnapshot> | nul
       ) : null}
       <div class="rc-snow-main">
         <dt>{overnightCaption(now)}</dt>
-        <dd class="num rc-big">
+        <dd class={isDrySnow(big.value) ? 'num rc-big is-dry' : 'num rc-big'}>
           {big.value}
           {big.unit ? <span class="rc-unit">{big.unit}</span> : null}
         </dd>
       </div>
       <div>
         <dt>24 h</dt>
-        <dd class="num">{fmt('snow', s?.new24hIn, units).text}</dd>
+        <dd class={isDrySnow(fmt('snow', s?.new24hIn, units).text) ? 'num is-dry' : 'num'}>
+          {fmt('snow', s?.new24hIn, units).text}
+        </dd>
       </div>
       <div>
         <dt>Base</dt>

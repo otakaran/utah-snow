@@ -79,6 +79,10 @@
   color: var(--snow);
 }
 
+.pick .pick-alt-in.is-dry {
+  color: var(--text-dim);
+}
+
 .pick-alt-net {
   margin-left: auto;
 }
