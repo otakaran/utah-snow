@@ -1,10 +1,13 @@
 // About (spec §8.5 item 8): build ids, repo, license, source links. Tapping the build id 5 times toggles the
-// hidden Admin panel, which lists the YouTube titles no slot regex matched (`unmapped` from /api/cams, §11).
+// hidden Admin panel, which lists the YouTube titles no slot regex matched (`unmapped` from /api/cams, §11) and
+// the daily watch's last report (`watch` from /api/health).
 import { useEffect, useRef } from 'preact/hooks';
 import { RESORTS } from '../../../../config/resorts.ts';
+import { formatClockRel } from '../../../shared/time.ts';
 import { camsStatus, ensureCams, unmappedVideos } from '../../data/cams.ts';
 import { CLIENT_BUILD, health } from '../../data/health.ts';
 import { admin, setAdmin } from '../../data/settings.ts';
+import { serverNow } from '../../data/snapshot.ts';
 import { CREDITS, REPO_URL } from '../../ui/Attribution.tsx';
 
 const STATUS_NOTE = {
@@ -35,10 +38,30 @@ function AdminPanel() {
           ))}
         </ul>
       )}
+      <WatchReport />
       <button type="button" class="btn" onClick={() => setAdmin(false)}>
         Hide admin
       </button>
     </div>
+  );
+}
+
+/** The daily watch's per-site statuses ('needs-code' = a page changed shape: the code needs a look). */
+function WatchReport() {
+  const w = health.value?.watch;
+  if (!w) return <p class="field-note">Watch: no report yet.</p>;
+  const sites = Object.entries(w.sites);
+  return (
+    <>
+      <h3>Admin: watch, {formatClockRel(w.at, serverNow.value)}</h3>
+      <ul class="plain-list" data-testid="admin-watch">
+        {sites.map(([site, status]) => (
+          <li key={site}>
+            {site} <span class={status === 'needs-code' ? undefined : 'dim'}>{status}</span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

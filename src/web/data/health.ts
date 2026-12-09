@@ -2,7 +2,7 @@
 // Also derives the source list and the global freshness badge shown in the header (§8.1).
 import { computed, signal } from '@preact/signals';
 import { type Badge, type FreshSummary, freshSummary } from '../../shared/freshness.ts';
-import type { Meta, SourceStatus } from '../../shared/types.ts';
+import type { Meta, SourceStatus, WatchStatus } from '../../shared/types.ts';
 import { noteServerDate, serverNow, snapshot } from './snapshot.ts';
 
 declare const __BUILD_ID__: string; // injected by vite.config.ts `define`
@@ -27,6 +27,7 @@ export interface Health {
   generatedAt: string | null;
   cron?: { lastTickAt?: string | null; lastSlot?: string | null };
   sources?: HealthSource[];
+  watch?: { at: string; sites: Record<string, WatchStatus> } | null; // the daily watch's last report
 }
 
 export const health = signal<Health | null>(null);
