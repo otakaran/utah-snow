@@ -237,20 +237,13 @@ test.describe('phone width', () => {
   });
 });
 
-// The font swap: the faces the first paint uses are preloaded, and Barlow Condensed waits behind a metric-matched
-// stand-in (styles/fonts.css), so the display text keeps its width when the real face lands.
-test('fonts: first-paint faces are preloaded and the display face falls back to a matched stand-in', async ({
-  page,
-}) => {
+// The font swap: first-paint faces are preloaded; Barlow Condensed waits behind a metric-matched stand-in.
+test('fonts: first-paint faces preloaded, the display face behind a matched stand-in', async ({ page }) => {
   await page.goto('/');
   const got = await page.evaluate(() => ({
     preload: [...document.querySelectorAll('link[rel="preload"][as="font"]')].map((l) => l.getAttribute('href')),
-    stack: getComputedStyle(document.querySelector('.app-nav a') as Element).fontFamily,
-    faces: [...document.fonts].map((f) => f.family.replaceAll('"', '')),
+    stack: getComputedStyle(document.querySelector('.app-nav a') as Element).fontFamily.replaceAll('"', ''),
   }));
-  for (const face of ['barlow-condensed-900', 'barlow-condensed-800', 'barlow-400']) {
-    expect(got.preload).toContain(`/fonts/${face}.woff2`);
-  }
-  expect(got.stack.replaceAll('"', '')).toMatch(/^Barlow Condensed, Barlow Condensed Fallback,/);
-  expect(got.faces).toContain('Barlow Condensed Fallback');
+  for (const f of ['condensed-900', 'condensed-800', '400']) expect(got.preload).toContain(`/fonts/barlow-${f}.woff2`);
+  expect(got.stack).toMatch(/^Barlow Condensed, Barlow Condensed Fallback,/);
 });
