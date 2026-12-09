@@ -5,7 +5,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { CAR_SLOTS, carOf } from '../../../shared/parking.ts';
 import { formatLocalDate, localDate } from '../../../shared/time.ts';
 import type { BookingKind } from '../../../shared/types.ts';
-import { serverNow } from '../../data/snapshot.ts';
+import { dvSoldOut, serverNow } from '../../data/snapshot.ts';
 import { bookings, mutate, people, skiDays } from '../../data/tracker.ts';
 import { Glyph } from '../../ui/StatusChip.tsx';
 import {
@@ -32,7 +32,7 @@ function BookLink({ url }: { url: string | null }) {
 }
 
 function Needed({ today, now }: { today: string; now: number }) {
-  const list = missingBookings(people.value, skiDays.value, bookings.value, today);
+  const list = missingBookings(people.value, skiDays.value, bookings.value, today, dvSoldOut.value);
   if (list.length === 0) {
     return (
       <p class="trk-need-none trk-tone-ok">
@@ -115,7 +115,7 @@ function AddBooking({ today }: { today: string }) {
   const chosen = list.some((p) => p.id === personId) ? personId : (list[0]?.id ?? '');
   const car = pickedCar ?? freeCarSlots(bookings.value, date, kind)[0] ?? CAR_SLOTS[0];
   const who = perPerson(kind) ? chosen : car;
-  const hint = requiredHint(kind, date);
+  const hint = requiredHint(kind, date, dvSoldOut.value);
   const submit = (e: Event) => {
     e.preventDefault();
     if (!who) return;

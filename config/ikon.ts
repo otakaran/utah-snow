@@ -34,8 +34,8 @@ export const TRACKER_RESORTS = [
 export interface LiftReservation {
   book: string;
   cancelBy: string; // late cancels and no-shows draw a penalty
-  soldOut: readonly string[]; // 'A..B' spans deervalley.com lists as sold out (cancellations reopen spots)
-  soldOutAsOf: string; // when the banner was read; `pnpm drift` compares it weekly
+  soldOut: readonly string[]; // 'A..B' spans deervalley.com lists as sold out; the fallback when the watch's read is stale
+  soldOutAsOf: string; // when the banner was read by hand (the daily watch posts fresh reads: shared/observe.ts)
   noRes: string; // skiing without a reservation (Deer Valley's season-pass policy)
 }
 

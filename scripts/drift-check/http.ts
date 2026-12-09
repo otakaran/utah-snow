@@ -1,4 +1,4 @@
-// Plain fetch for the drift check. It runs on the GitHub runner with no secrets: an honest UA, never a Referer
+// Plain fetch for the watch (drift-check.ts). It runs on the GitHub runner with no secrets: an honest UA, never a Referer
 // (manage.hdrelay.com answers 403 to a foreign one), 30 s per request. Bot walls (Cloudflare Bot Fight Mode on
 // brightonresort.com, Imperva on the Alterra sites) come back as failures that mark the site unreachable.
 import type { SiteResult } from './diff.ts';
@@ -62,12 +62,12 @@ export async function getBytes(url: string): Promise<GotBytes> {
   }
 }
 
-/** 404/410: the page itself is gone, which is drift. Anything else means the host did not serve this runner. */
+/** 404/410: the page itself is gone, so the check's URL needs code. Anything else: the host did not serve us. */
 export const isGone = (status: number): boolean => status === 404 || status === 410;
 
-/** Records a failed page fetch: a gone page is a problem, any other failure marks the site unreachable. */
+/** Records a failed page fetch: a gone page needs code, any other failure marks the site unreachable. */
 export function pageFailed(r: SiteResult, what: string, got: Failed): SiteResult {
-  if (isGone(got.status)) r.problems.push(`${what} returns ${got.reason}`);
+  if (isGone(got.status)) r.needsCode.push(`${what} returns ${got.reason}`);
   else r.unreachable = `${what}: ${got.reason}`;
   return r;
 }

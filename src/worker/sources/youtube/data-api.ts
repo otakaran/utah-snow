@@ -2,13 +2,12 @@
 // I/O and response validation live here; the state transitions live in liveness.ts. Every call costs 1 unit
 // (videos.list, playlistItems.list); search.list is never used. The key only ever appears in request URLs,
 // and fetchx redacts `key=` in its errors; nothing here stores or rethrows a URL.
-import { CHANNELS } from '../../../../config/youtube.ts';
 import { isObj } from '../../../shared/json.ts';
 import { HOUR } from '../../../shared/time.ts';
 import type { YtChannel, YtState } from '../../../shared/types.ts';
 import type { FetchX } from '../types.ts';
 import { type CsHit, csCandidate } from './camstreamer.ts';
-import { CHANNEL_IDS, DEF_BY_CAM, ID_RE, SLOT_DEFS } from './state.ts';
+import { CHANNEL_IDS, DEF_BY_CAM, ID_RE, PLAYLISTS, SLOT_DEFS } from './state.ts';
 
 export interface VideoItem {
   id: string;
@@ -24,6 +23,7 @@ export interface ApiCall {
 export type DiscoveryReason = 'hourly' | 'death' | 'pending';
 export interface DiscoveryRun {
   channel: YtChannel;
+  uploads: string; // the uploads playlist listed (the resort's own or an `also` channel's)
   reason: DiscoveryReason;
   playlist: { status: number | null; ids: string[] | null };
   videos: ApiCall | null; // null = nothing new to classify (or the playlist call failed)
@@ -34,7 +34,7 @@ const VIDEO_FIELDS =
   'items(id,snippet(channelId,title,liveBroadcastContent),liveStreamingDetails(actualStartTime,actualEndTime),status(privacyStatus,embeddable))';
 const MAX_IDS = 50;
 export const HOURLY_SLOT = 3; // hourly discovery for all channels (§6.1 D)
-export const DISCOVERY_UNITS = 2; // playlistItems + videos per channel
+export const DISCOVERY_UNITS = 2; // playlistItems + videos per uploads playlist
 export const UNITS_ANOMALY = 1000; // above this only death-triggered discovery runs (§6.1 E)
 const EXTRA_MIN_REMAINING = 8; // off-schedule discovery needs this much tick budget left
 const RECHECK_MS = HOUR;
@@ -83,8 +83,8 @@ export async function fetchVideos(fx: FetchX, key: string, ids: readonly string[
   return { status: r.status, ids: asked, items: r.json === null ? null : videoItems(r.json) };
 }
 
-/** IDs for the per-tick liveness call: every slot ID plus the CamStreamer candidates (<= 50). */
-export function livenessIds(st: YtState, hits: readonly CsHit[]): string[] {
+/** IDs for the per-tick liveness call: every slot ID, the CamStreamer candidates, then page candidates (<= 50). */
+export function livenessIds(st: YtState, hits: readonly CsHit[], observed: readonly string[] = []): string[] {
   const ids = new Set<string>();
   for (const def of SLOT_DEFS) {
     const id = st.slots[def.cam]?.videoId;
@@ -94,6 +94,7 @@ export function livenessIds(st: YtState, hits: readonly CsHit[]): string[] {
     const id = csCandidate(h);
     if (id && DEF_BY_CAM.has(h.cam)) ids.add(id);
   }
+  for (const id of observed) ids.add(id);
   return [...ids].slice(0, MAX_IDS);
 }
 
@@ -104,8 +105,14 @@ export interface PlanOpts {
   remaining: number; // tick budget left (ctx.fetch.remaining())
 }
 
-/** Channels to discover this tick (at most one run each, <= 2 units each). */
-export function planDiscovery(st: YtState, o: PlanOpts): { channel: YtChannel; reason: DiscoveryReason }[] {
+export interface PlannedRun {
+  channel: YtChannel;
+  uploads: string;
+  reason: DiscoveryReason;
+}
+
+/** Playlists to discover this tick: every uploads playlist of each planned channel (<= 2 units each). */
+export function planDiscovery(st: YtState, o: PlanOpts): PlannedRun[] {
   const anomaly = o.unitsToday > UNITS_ANOMALY;
   const plan = new Map<YtChannel, DiscoveryReason>();
   if (o.slot === HOURLY_SLOT && !anomaly) for (const ch of CHANNEL_IDS) plan.set(ch, 'hourly');
@@ -119,7 +126,9 @@ export function planDiscovery(st: YtState, o: PlanOpts): { channel: YtChannel; r
   const tooTight = o.remaining < EXTRA_MIN_REMAINING;
   return [...plan]
     .filter(([, reason]) => reason === 'hourly' || !tooTight)
-    .map(([channel, reason]) => ({ channel, reason }));
+    .flatMap(([channel, reason]) =>
+      PLAYLISTS.filter((p) => p.channel === channel).map((p) => ({ channel, uploads: p.uploads, reason })),
+    );
 }
 
 /** One discovery run: uploads playlist (1 unit), then videos.list for IDs not classified in the last hour. */
@@ -127,10 +136,10 @@ export async function fetchDiscovery(
   fx: FetchX,
   key: string,
   st: YtState,
-  run: { channel: YtChannel; reason: DiscoveryReason },
+  run: PlannedRun,
   now: number,
 ): Promise<DiscoveryRun> {
-  const pl = await getJson(fx, playlistUrl(CHANNELS[run.channel].uploads, key));
+  const pl = await getJson(fx, playlistUrl(run.uploads, key));
   const ids = pl.json === null ? null : playlistIds(pl.json);
   const fresh = (ids ?? []).filter((id) => {
     const seen = st.seen[id];

@@ -144,9 +144,9 @@ describe('youtube keyless (live capture 2026-10-12)', () => {
     expect(t3.slot('deer-valley-hoodoo')).toMatchObject({ csMisses: 2, status: 'offline' });
   });
 
-  it('keyed but the API answers 403: the tick runs keyless (6 ETag HEADs in lite slot 11), no discovery', async () => {
+  it('keyed but the API answers 403: the tick runs keyless (8 ETag HEADs in lite slot 11), no discovery', async () => {
     const t = await tick(liveRoute(0), 11, T0, {}, true);
-    expect([t.calls.length, t.max]).toEqual([7, 7]);
+    expect([t.calls.length, t.max]).toEqual([9, 9]);
     expect(t.raw.liveness).toMatchObject({ status: 403, items: null });
     expect(t.st).toMatchObject({ mode: 'keyless', unitsTick: 1 });
     expect(t.calls.filter((u) => u.includes('googleapis')).length).toBe(1);
@@ -159,7 +159,7 @@ describe('youtube keyless (live capture 2026-10-12)', () => {
 describe('youtube keyed (synthetic in-season, Data API)', () => {
   it('liveness, CamStreamer candidates, hourly and death discovery, quota units', async () => {
     const p1 = await tick(apiRoute('earlier'), 7, J0, {}, true);
-    expect([p1.calls.length, p1.max]).toEqual([19, 25]);
+    expect([p1.calls.length, p1.max]).toEqual([17, 25]); // 6 maxres HEADs
     expect(p1.st).toMatchObject({ mode: 'api', unitsTick: 1 });
     const videosCall = p1.calls.find((u) => u.includes('/videos?')) ?? '';
     expect(videosCall).toContain('part=snippet,liveStreamingDetails,status&id=');
@@ -173,8 +173,9 @@ describe('youtube keyed (synthetic in-season, Data API)', () => {
     expect(p1.slot('brighton-parking-lot')).toMatchObject({ maxres: true, thumbKind: 'custom' });
 
     const p2 = await tick(apiRoute('now'), 3, J0 + 20 * MIN, { 'yt:state': p1.st }, true);
-    expect([p2.calls.length, p2.max]).toEqual([25, 25]);
-    expect(p2.st.unitsTick).toBe(7);
+    expect([p2.calls.length, p2.max]).toEqual([24, 25]); // 4 playlists (Solitude's `also` lists nothing new)
+    expect(p2.calls.some((u) => u.includes('playlistId=UU7doi0RX8jMJS1_cbb5gX-A'))).toBe(true);
+    expect(p2.st.unitsTick).toBe(8);
     expect(p2.slot('solitude-snowstake')).toMatchObject({ videoId: 'Q7nS3wStk26', status: 'live', deadSince: null });
     expect(p2.st.retries).toEqual({ solitude: 2 });
     expect(p2.slot('deer-valley-sterling')).toMatchObject({ videoId: 'S7erlingCam', status: 'live' });
@@ -195,9 +196,9 @@ describe('youtube keyed (synthetic in-season, Data API)', () => {
 
     const prev3 = { 'yt:state': p2.st, 'yt:units': 8 };
     const p3 = await tick(apiRoute('now', ['Q7nS3wStk26']), 11, J0 + 40 * MIN, prev3, true);
-    expect([p3.calls.length, p3.max]).toEqual([2, 7]); // liveness + the Solitude playlist (nothing new to classify)
+    expect([p3.calls.length, p3.max]).toEqual([3, 9]); // liveness + Solitude's 2 playlists (nothing new to classify)
     expect(p3.slot('solitude-snowstake')).toMatchObject({ status: 'offline', deadSince: J0 + 40 * MIN });
-    expect(p3.st).toMatchObject({ unitsTick: 2, retries: { solitude: 2 } });
+    expect(p3.st).toMatchObject({ unitsTick: 3, retries: { solitude: 2 } }); // one retry per channel and tick
   });
 
   it('above 1,000 units today only death-triggered discovery runs', async () => {
@@ -208,11 +209,11 @@ describe('youtube keyed (synthetic in-season, Data API)', () => {
 });
 
 describe('youtube gates', () => {
-  it('maxSubrequests: keyless 18/18/8, keyed 25/25/7 in slots 3/7/11', () => {
+  it('maxSubrequests: keyless 18/18/8, keyed 25/25/9 in slots 3/7/11', () => {
     const at = (slot: number, yt: boolean) =>
       youtube.maxSubrequests({ slot, keyed: { yt, udot: false }, secrets: yt ? { yt: 'k' } : {} } as FetchCtx);
     expect([3, 7, 11].map((s) => at(s, false))).toEqual([18, 18, 8]);
-    expect([3, 7, 11].map((s) => at(s, true))).toEqual([25, 25, 7]);
+    expect([3, 7, 11].map((s) => at(s, true))).toEqual([25, 25, 9]);
   });
 
   it('a garbage or unanswered payload throws ValidationError', () => {
@@ -229,6 +230,7 @@ describe('youtube gates', () => {
       discovery: [],
       thumbs: [{ cam: 'brighton-explorer', id: 'vMwQRjlfqtA', kind: 'etag', status: null, etag: null }],
       etagCursor: 1,
+      obs: [],
     };
     expect(() => youtube.parse(dead, ctx)).toThrow(/none of 1 requests answered/);
   });

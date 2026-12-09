@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { DayStatus } from '../../../shared/caps.ts';
 import { formatLocalDate, localDate } from '../../../shared/time.ts';
 import type { TrackerResort } from '../../../shared/types.ts';
-import { serverNow } from '../../data/snapshot.ts';
+import { dvSoldOut, serverNow } from '../../data/snapshot.ts';
 import { mutate, people, skiDays } from '../../data/tracker.ts';
 import { Icon } from '../../ui/Icon.tsx';
 import { Toggle } from '../../ui/Toggle.tsx';
@@ -93,7 +93,7 @@ export function DayPicker() {
             onChange={(v) => setStatus(v)}
           />
           <ul class="trk-choices">
-            {resortChoices(person, days, t.date).map((c) => {
+            {resortChoices(person, days, t.date, dvSoldOut.value).map((c) => {
               const current = day?.resortId === c.resort;
               return (
                 <li key={c.resort}>

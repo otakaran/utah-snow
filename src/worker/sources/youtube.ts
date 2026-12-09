@@ -1,12 +1,15 @@
 // youtube -> yt:state: live video IDs for the Brighton, Solitude and Deer Valley YouTube cams (spec §6.1).
 // Keyless first: CamStreamer redirects (DV), config seeds and hqdefault_live ETag hints. With YT_API_KEY the
-// Data API adds liveness (1 unit per tick) and discovery (<= 2 units per channel). Runs in slots 3, 7 and 11;
-// slot 11 is lite (no CamStreamer, no hourly discovery). Worst-case subrequests (maxSubrequests):
+// Data API adds liveness (1 unit per tick) and discovery (<= 2 units per uploads playlist: 3 resorts + Solitude's
+// `also` channel = 4). Runs in slots 3, 7 and 11; slot 11 is lite (no CamStreamer, no hourly discovery).
+// Worst-case subrequests (maxSubrequests):
 //   keyless: slots 3/7 = 10 CamStreamer + 8 ETag HEADs = 18; slot 11 = 8.
-//   keyed:   slots 3/7 = 10 + 1 liveness + 6 discovery + 8 maxres HEADs = 25; slot 11 = 1 + 6 = 7
-//            (in slots 7/11 the 6 cover death/pending discovery; after an API failure they cover ETag HEADs).
-// Inputs the dispatcher may provide in ctx.prev besides the row: 'yt:pending' (cam ids reported broken) and
-// 'yt:units' (units spent today, America/Los_Angeles). The row's `unitsTick` is what this run spent.
+//   keyed:   slots 3/7 = 10 + 1 liveness + 8 discovery + 6 maxres HEADs = 25; slot 11 = 1 + 8 = 9
+//            (in slots 7/11 the 8 cover death/pending discovery; after an API failure they cover ETag HEADs).
+//            Slot 3 is one under the 50-subrequest cap, so each `also` playlist's 2 come out of the maxres HEADs.
+// Inputs the dispatcher may provide in ctx.prev besides the row: 'yt:pending' (cam ids reported broken),
+// 'yt:units' (units spent today, America/Los_Angeles) and 'obs:yt' (ids the resorts' webcam pages embed, posted
+// by the daily watch; youtube/observed.ts). The row's `unitsTick` is what this run spent.
 import type { YtState } from '../../shared/types.ts';
 import { type FetchCtx, type Output, type PrevRows, type Source, ValidationError } from './types.ts';
 import { applyCamstreamer, fetchCamstreamer } from './youtube/camstreamer.ts';
@@ -20,14 +23,16 @@ import {
 } from './youtube/data-api.ts';
 import { applyThumbs, etagTargets, fetchThumbs, maxresTargets, THUMB_MAX } from './youtube/keyless.ts';
 import { applyDiscovery, applyLiveness } from './youtube/liveness.ts';
+import { adoptKeyless, OBS_ROW, observedCandidates } from './youtube/observed.ts';
 import { answerCount, apiOk, isYtRaw, type YtRaw } from './youtube/raw.ts';
-import { CHANNEL_IDS, CS_DEFS, DEF_BY_CAM, readState, settle } from './youtube/state.ts';
+import { CHANNEL_IDS, CS_DEFS, DEF_BY_CAM, PLAYLISTS, readState, settle } from './youtube/state.ts';
 
 export type { YtRaw } from './youtube/raw.ts';
 
 const ROW = 'yt:state';
 const FULL_SLOTS: readonly number[] = [3, 7]; // CamStreamer runs here; other slots are lite
-const DISCOVERY_MAX = DISCOVERY_UNITS * CHANNEL_IDS.length; // 6 subrequests
+const DISCOVERY_MAX = DISCOVERY_UNITS * PLAYLISTS.length; // 8 subrequests
+const MAXRES_MAX = THUMB_MAX - DISCOVERY_UNITS * (PLAYLISTS.length - CHANNEL_IDS.length); // 6 keyed maxres HEADs
 
 function planOf(ctx: FetchCtx): { keyed: boolean; lite: boolean } {
   return { keyed: ctx.keyed.yt && Boolean(ctx.secrets.yt), lite: !FULL_SLOTS.includes(ctx.slot) };
@@ -43,18 +48,27 @@ const unitsOf = (prev: PrevRows): number => (typeof prev['yt:units'] === 'number
 function stepLiveness(st: YtState, raw: YtRaw, now: number): void {
   const ok = apiOk(raw);
   applyCamstreamer(st, raw.cs, now, ok);
-  if (ok && raw.liveness) applyLiveness(st, raw.liveness, raw.cs, now);
+  if (ok && raw.liveness) applyLiveness(st, raw.liveness, raw.cs, now, raw.obs);
+}
+
+/**
+ * Page-observed ids: when the Data API answered, the liveness step adopts them once it calls them live; otherwise
+ * (no key, or a revoked/throttled one) each is adopted once the keyless way. Runs after stepLiveness in fetch and parse.
+ */
+function stepObserved(st: YtState, raw: YtRaw): void {
+  if (!apiOk(raw)) adoptKeyless(st, raw.obs);
 }
 
 export const youtube: Source<YtRaw> = {
   id: 'youtube',
   staleAfterMin: 45,
   rows: [ROW],
+  reads: [OBS_ROW],
   maxSubrequests(ctx) {
     const { keyed, lite } = planOf(ctx);
     const cs = lite ? 0 : CS_DEFS.length;
     if (!keyed) return cs + THUMB_MAX;
-    return lite ? 1 + DISCOVERY_MAX : cs + 1 + DISCOVERY_MAX + THUMB_MAX;
+    return lite ? 1 + DISCOVERY_MAX : cs + 1 + DISCOVERY_MAX + MAXRES_MAX;
   },
   probes: [
     { hostId: 'camstreamer', url: 'https://camstreamer.com/embed/M5ToybhwNTDP6Y5Yt6lIr9hylOONXTv892poZIyH' },
@@ -82,10 +96,13 @@ export const youtube: Source<YtRaw> = {
       discovery: [],
       thumbs: [],
       etagCursor: st.etagCursor,
+      obs: observedCandidates(st, ctx.prev[OBS_ROW], ctx.now),
     };
     if (!lite) raw.cs = await fetchCamstreamer(ctx.fetch);
-    if (keyed) raw.liveness = await fetchVideos(ctx.fetch, key, livenessIds(st, raw.cs));
+    const observed = raw.obs.map((c) => c.id);
+    if (keyed) raw.liveness = await fetchVideos(ctx.fetch, key, livenessIds(st, raw.cs, observed));
     stepLiveness(st, raw, ctx.now);
+    stepObserved(st, raw);
     if (apiOk(raw)) {
       const plan = planDiscovery(st, {
         slot: ctx.slot,
@@ -95,7 +112,7 @@ export const youtube: Source<YtRaw> = {
       });
       raw.discovery = await Promise.all(plan.map((run) => fetchDiscovery(ctx.fetch, key, st, run, ctx.now)));
       applyDiscovery(st, raw.discovery, ctx.now);
-      if (!lite) raw.thumbs = await fetchThumbs(ctx.fetch, maxresTargets(st, THUMB_MAX, ctx.now), 'maxres');
+      if (!lite) raw.thumbs = await fetchThumbs(ctx.fetch, maxresTargets(st, MAXRES_MAX, ctx.now), 'maxres');
     } else {
       // Keyless, or the API failed (403/5xx/quota): this tick runs keyless and skips discovery.
       const { targets, cursor } = etagTargets(st, pending, keyed && lite ? DISCOVERY_MAX : THUMB_MAX);
@@ -111,6 +128,7 @@ export const youtube: Source<YtRaw> = {
     if (asked > 0 && answered === 0) throw new ValidationError(`youtube: none of ${asked} requests answered`);
     const st = readState(ctx.prev[ROW], ctx.now);
     stepLiveness(st, raw, ctx.now);
+    stepObserved(st, raw);
     if (apiOk(raw)) applyDiscovery(st, raw.discovery, ctx.now);
     applyThumbs(st, raw.thumbs, ctx.now);
     st.mode = apiOk(raw) ? 'api' : 'keyless';

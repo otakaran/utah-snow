@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { YtSlot } from '../../config/youtube.ts';
-import { pageHandles, seedMismatch, seedStillServes } from './youtube.ts';
+import { SLOTS } from '../../config/youtube.ts';
+import { judge, pageHandles, planHeal, type Served } from './youtube.ts';
 
 const A = 'cgVMhgI2Dht1tLyFW28p4r4uoCgka4wGNgL3npJ0';
 const B = '85gYTybAhS5pjj2NpJ6n93R4VQwgn6aLdHWhpFDx';
+
+const served = (cams: Record<string, [live: boolean, id: string | null]>): Served =>
+  new Map(Object.entries(cams).map(([cam, [live, videoId]]) => [cam, { live, videoId }]));
 
 describe('pageHandles', () => {
   it('reads embed URLs and click-to-play data-stream-id buttons, deduplicated', () => {
@@ -13,39 +16,62 @@ describe('pageHandles', () => {
   });
 });
 
-describe('seedMismatch', () => {
-  const slots: YtSlot[] = [
-    { cam: 'honeycomb-canyon', re: /honeycomb/i, seed: 'moonbeamPk1' },
-    { cam: 'moonbeam-parking', re: /moonbeam.*park/i, seed: 'honeycomb01' },
-    { cam: 'moonbeam-lift', re: /moonbeam/i, seed: 'moonbeamLft' },
-  ];
-
-  it('flags a seed whose title belongs to another slot', () => {
-    expect(seedMismatch(slots, 'honeycomb01', 'Honeycomb Canyon')).toBe(
-      '`honeycomb01` is seeded on moonbeam-parking but its title "Honeycomb Canyon" matches honeycomb-canyon',
-    );
+describe('judge (page video vs the live site)', () => {
+  it('must heal: Summit Express moved to the second channel and the site sat on the dead id (2026-11-09)', () => {
+    const site = served({ 'solitude-summit-express': [false, 'rUXoOLxKKX4'] });
+    expect(judge(SLOTS.solitude, site, 'Yblyfl97Mhc', 'Summit Express Lift Line')).toEqual({
+      kind: 'heal',
+      cam: 'solitude-summit-express',
+      text: 'solitude-summit-express: sent `Yblyfl97Mhc` "Summit Express Lift Line" (the site served `rUXoOLxKKX4`, not live)',
+    });
   });
 
-  it('accepts a seed on its first-matching slot and gives no verdict on an unknown title', () => {
-    expect(seedMismatch(slots, 'moonbeamLft', 'Moonbeam Lift Line')).toBeNull();
-    expect(seedMismatch(slots, 'honeycomb01', 'Sunset over the Wasatch')).toBeNull();
-    expect(seedMismatch(slots, 'honeycomb01', null)).toBeNull();
+  it('must not report: discovery already followed Moonbeam Parking to its new id (issue #9), seeds are never read', () => {
+    const site = served({ 'solitude-moonbeam-parking': [true, 'k5Lg7GsnMRs'] });
+    expect(judge(SLOTS.solitude, site, 'k5Lg7GsnMRs', 'Moonbeam Parking Lot')).toEqual({ kind: 'ok' });
+    // a served id is fine even while its stream is down, and whatever config seeds
+    const down = served({ 'solitude-summit-express': [false, 'Yblyfl97Mhc'] });
+    expect(judge(SLOTS.solitude, down, 'Yblyfl97Mhc', 'Summit Express Lift Line')).toEqual({ kind: 'ok' });
+  });
+
+  it('a page id for a slot the site serves live on another id is a note', () => {
+    const site = served({ 'solitude-moonbeam-parking': [true, 'k5Lg7GsnMRs'] });
+    const v = judge(SLOTS.solitude, site, 'jZ09h9qo-Vs', 'Moonbeam Parking Lot');
+    expect(v).toMatchObject({ kind: 'note' });
+    expect(v.kind === 'note' && v.text).toContain('serves solitude-moonbeam-parking live on `k5Lg7GsnMRs`');
+  });
+
+  it('a new upstream stream no slot matches is a note; so is a video without a title', () => {
+    const site = served({});
+    const v = judge(SLOTS.brighton, site, 'NewCam00001', 'Snake Creek Express');
+    expect(v).toMatchObject({
+      kind: 'note',
+      text: expect.stringMatching(/^new upstream stream "Snake Creek Express"/),
+    });
+    expect(judge(SLOTS.brighton, site, 'NewCam00001', null)).toMatchObject({ kind: 'note' });
+  });
+
+  it('Brighton\'s new "Majestic Uphill" (issue #4) heals into its slot when the site has none live', () => {
+    const v = judge(SLOTS.brighton, served({ 'brighton-majestic': [false, null] }), 'Y4jUF38n3gM', 'Majestic Uphill');
+    expect(v).toMatchObject({ kind: 'heal', cam: 'brighton-majestic' });
   });
 });
 
-describe('seedStillServes', () => {
-  const slots: YtSlot[] = [
-    { cam: 'brighton-parking-lot', re: /^parking lot\b/i, seed: '4a-3iEM7bHk' },
-    { cam: 'brighton-majestic', re: /^majestic\b/i, seed: 'Y4jUF38n3gM' },
-  ];
+describe('planHeal', () => {
+  const site = served({
+    'solitude-summit-express': [false, 'rUXoOLxKKX4'],
+    'solitude-eagle-express': [false, 'Held0000001'],
+  });
+  const summit = { id: 'Yblyfl97Mhc', title: 'Summit Express Lift Line', gone: false };
 
-  it('keeps a seed off the page whose video still serves under its own slot (a note, not drift)', () => {
-    expect(seedStillServes(slots, '4a-3iEM7bHk', 'Parking Lot - Brighton Ski Resort')).toBe(true);
+  it('a page id without a title (oEmbed 429/5xx) leaves the resort unjudged, so nothing is sent for it', () => {
+    const plan = planHeal(SLOTS.solitude, site, [summit, { id: 'NoTitle0001', title: null, gone: false }]);
+    expect(plan.unjudged).toBe(1);
+    expect(planHeal(SLOTS.solitude, site, [summit]).unjudged).toBe(0);
   });
 
-  it('drops a gone video, an unknown seed or a title that belongs to another slot', () => {
-    expect(seedStillServes(slots, '4a-3iEM7bHk', null)).toBe(false);
-    expect(seedStillServes(slots, 'nope0000000', 'Parking Lot')).toBe(false);
-    expect(seedStillServes(slots, '4a-3iEM7bHk', 'Majestic Uphill')).toBe(false);
+  it('an id the site already holds in another slot is never sent or reported healed', () => {
+    const plan = planHeal(SLOTS.solitude, site, [{ id: 'Held0000001', title: 'Summit Express', gone: false }]);
+    expect(plan).toEqual({ heal: [], healed: [], notes: [], unjudged: 0 });
   });
 });

@@ -4,6 +4,7 @@
 import { CAP_GROUPS, TRIP } from '../../../../config/ikon.ts';
 import { RESORTS } from '../../../../config/resorts.ts';
 import { type CapDay, type DayStatus, group, remaining, skiersOnly } from '../../../shared/caps.ts';
+import type { SoldOut } from '../../../shared/observe.ts';
 import { parkingCal } from '../../../shared/parking.ts';
 import { addDays, tripDayNumber } from '../../../shared/time.ts';
 import type { SkiMode, TrackerResort } from '../../../shared/types.ts';
@@ -105,8 +106,8 @@ const shortWindow = (w: string): string =>
   w.replace(/(\d{2}):(\d{2})/g, (_, h: string, m: string) => `${Number(h) % 12 || 12}${m === '00' ? '' : `:${m}`}`);
 
 /** The booking a resort needs on `date`, as a few dim words for the picker (review parking#11). */
-export function bookingHint(resort: TrackerResort, date: string): string | null {
-  const cal = parkingCal(resort === 'alta-snowbird' ? 'alta' : resort, date);
+export function bookingHint(resort: TrackerResort, date: string, sold?: SoldOut): string | null {
+  const cal = parkingCal(resort === 'alta-snowbird' ? 'alta' : resort, date, sold);
   if (cal.liftReservation) return cal.soldOut ? 'Ikon sold out' : 'Ikon res';
   return cal.required ? `P res${cal.window ? ` ${shortWindow(cal.window)}` : ''}` : null;
 }
@@ -119,6 +120,7 @@ export function resortChoices(
   person: { id: string; mode: SkiMode },
   days: readonly CapDay[],
   date: string,
+  sold?: SoldOut, // Deer Valley's sold-out dates in force (data/snapshot.ts dvSoldOut); config when absent
 ): ResortChoice[] {
   return PICKER_ORDER.map((resort) => {
     const g = group(resort);
@@ -133,7 +135,7 @@ export function resortChoices(
       disabled: reason !== null,
       reason,
       left: Number.isFinite(before) ? Math.max(0, before - 1) : null,
-      hint: bookingHint(resort, date),
+      hint: bookingHint(resort, date, sold),
     };
   });
 }

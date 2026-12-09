@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { YtState } from '../../../shared/types.ts';
 import type { CsHit } from './camstreamer.ts';
-import type { ApiCall, VideoItem } from './data-api.ts';
-import { applyLiveness } from './liveness.ts';
+import { type ApiCall, planDiscovery, type VideoItem } from './data-api.ts';
+import { applyDiscovery, applyLiveness } from './liveness.ts';
 import { readState } from './state.ts';
 
 const NOW = Date.parse('2026-11-16T00:15:00Z');
@@ -63,5 +63,29 @@ describe('applyLiveness', () => {
     const own = state({ 'solitude-link-lift-line': { videoId: 'Yx3QmuKfwjY' } });
     applyLiveness(own, call(video('Yx3QmuKfwjY', SOLITUDE, 'Link Lift Line', '2025-12-12T16:01:27Z')), [], NOW);
     expect(own.slots['solitude-link-lift-line']?.status).toBe('live');
+  });
+});
+
+describe("discovery of a resort's `also` channel", () => {
+  it('2026-11-09 replay: the hourly run lists the second channel and the dead Summit Express slot adopts its stream', () => {
+    // the slot sat on a dead id after the move, and its config seed had already been looked at once
+    const st = state({ [SUMMIT]: { videoId: 'rUXoOLxKKX4', status: 'offline', source: 'api', seed: 'Yblyfl97Mhc' } });
+    const plan = planDiscovery(st, { slot: 3, unitsToday: 0, pending: [], remaining: 40 });
+    expect(plan.filter((r) => r.channel === 'solitude').map((r) => r.uploads)).toEqual([
+      'UUsG59EVXq_OZatwq299yThg',
+      'UU7doi0RX8jMJS1_cbb5gX-A',
+    ]);
+    const summit = video('Yblyfl97Mhc', SOLITUDE_WEBCAMS, 'Summit Express Lift Line', '2026-11-09T17:20:00Z');
+    const run = {
+      channel: 'solitude' as const,
+      uploads: 'UU7doi0RX8jMJS1_cbb5gX-A',
+      reason: 'hourly' as const,
+      playlist: { status: 200, ids: ['Yblyfl97Mhc'] },
+      videos: call(summit),
+    };
+    st.retries.solitude = 2;
+    applyDiscovery(st, [run, { ...run, uploads: 'UUsG59EVXq_OZatwq299yThg', videos: null }], NOW);
+    expect(st.slots[SUMMIT]).toMatchObject({ videoId: 'Yblyfl97Mhc', status: 'live', source: 'api' });
+    expect(st.retries.solitude).toBe(1); // one retry per channel, not per playlist
   });
 });

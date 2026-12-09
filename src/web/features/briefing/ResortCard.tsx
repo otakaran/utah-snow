@@ -13,6 +13,7 @@ import { parkingCal } from '../../../shared/parking.ts';
 import { localDate } from '../../../shared/time.ts';
 import type { Block, ObsNow, ResortId, ResortSnapshot } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
+import { dvSoldOut } from '../../data/snapshot.ts';
 import { FreshnessBadge } from '../../ui/FreshnessBadge.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
 import { isStale, resortFreshWord, resortWord } from '../../ui/status.ts';
@@ -46,7 +47,7 @@ export function ResortCard(p: ResortCardProps) {
   const b = meta ? badge(meta, p.now) : 'red';
   const st = resortWord(p.block, p.id, p.now);
   const pre = data?.season === 'preseason';
-  const park = p.date ? parkingCal(p.id, p.date) : null;
+  const park = p.date ? parkingCal(p.id, p.date, dvSoldOut.value) : null;
   const [opened, setOpened] = useState(false); // compact: opened once, so the hero stays mounted
   const today = localDate(p.now);
   const wx = withObs(p.id, data?.weather, p.obs, p.now); // gaps filled from NWS stations, tagged

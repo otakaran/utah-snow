@@ -4,6 +4,7 @@
 // serverNow = Date.now() + skew. `snapshot` is the Worker's body with the browser's MtnPowder rows laid over it
 // (data/mtnpowder.ts), so every view sees a browser-fetched Solitude / Deer Valley block without knowing about it.
 import { computed, signal } from '@preact/signals';
+import { soldOutInForce } from '../../shared/observe.ts';
 import { isoToMs } from '../../shared/time.ts';
 import type { Snapshot } from '../../shared/types.ts';
 import { noteBuildHeader } from '../lib/build-guard.ts';
@@ -24,6 +25,8 @@ export const offline = signal(false); // last fetch failed at the network level 
 export const firstLoadFailed = computed(() => snapshot.value === null && snapshotError.value !== null);
 export const skewMs = signal(0);
 export const serverNow = signal(Date.now());
+/** Deer Valley's sold-out dates in force: the watch's fresh read of the banner, else config (shared/observe.ts). */
+export const dvSoldOut = computed(() => soldOutInForce(snapshot.value?.dvSoldOut, serverNow.value));
 
 let etag: string | null = null;
 let lastAt = 0;

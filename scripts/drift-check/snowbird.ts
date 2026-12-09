@@ -38,7 +38,7 @@ export async function checkSnowbird(): Promise<SiteResult> {
   const page = await get(LIST, { accept: 'application/json' });
   if (!page.ok) return pageFailed(r, 'the webcam list page-data', page);
   const blocks = arr(dig(tryJson(page.text), BLOCKS_PATH)).map((b) => obj(b) ?? {});
-  if (blocks.length === 0) r.problems.push('contentBlocks not found at the spec path (page-data layout changed)');
+  if (blocks.length === 0) r.needsCode.push('contentBlocks not found at the spec path (page-data layout changed)');
 
   // Page values are labelled with the block title, config values with the cam id.
   const labels: Record<string, string> = {};

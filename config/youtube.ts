@@ -5,7 +5,7 @@ import type { ResortId } from '../src/shared/types.ts';
 export interface YtChannel {
   channelId: string;
   uploads: string; // uploads playlist id
-  /** Other channels whose streams the resort's slots accept. Never discovered: only a slot's seed lets one in. */
+  /** Other channels whose streams the resort's slots accept; discovery lists their uploads playlists too. */
   also?: readonly string[];
 }
 export interface YtSlot {

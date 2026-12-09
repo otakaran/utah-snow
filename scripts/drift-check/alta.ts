@@ -1,8 +1,8 @@
 // (a) Alta /weather: window.Alta.weather.mountainCams[] (slug -> image) vs config/cams/alta.ts, and the board-clear
 // times in the collins-snow-stake text vs the 04:00/16:00 the stake row assumes (features/cams/StakeRow.tsx).
 // Alta lists only the cameras that work that week (East Greeley and Albion Basin were gone on 2026-10-26, High
-// Rustler on 2026-11-01), so a config cam missing from the page is a note while its still still answers (cam-status
-// marks a frozen one stale); it is drift once the still is gone.
+// Rustler on 2026-11-01), so a config cam missing from the page is only mentioned while its still still answers
+// (cam-status marks a frozen one stale); the set diff lists it once the still is gone.
 import { ALTA_CAMS } from '../../config/cams/alta.ts';
 import { altaJson } from '../../src/shared/alta-page.ts';
 import { arr, obj, str } from '../../src/shared/json.ts';
@@ -46,7 +46,7 @@ export async function checkAlta(): Promise<SiteResult> {
   const page = await get(PAGE);
   if (!page.ok) return pageFailed(r, 'the weather page', page);
   const cams = arr(obj(altaJson(page.text)?.weather)?.mountainCams).map((c) => obj(c) ?? {});
-  if (cams.length === 0) r.problems.push('window.Alta.weather.mountainCams not found');
+  if (cams.length === 0) r.needsCode.push('window.Alta.weather.mountainCams not found');
 
   const live = cams.map((c) => {
     const prism = c.archr_cam_id;
@@ -66,7 +66,7 @@ export async function checkAlta(): Promise<SiteResult> {
 
   const text = plain(str(cams.find((c) => c.slug === STAKE_SLUG)?.text) ?? '');
   const clears = clockTimes(text);
-  r.checks.push({ what: 'Collins stake board-clear times', expected: CLEARS, live: clears });
+  r.checks.push({ what: 'Collins stake board-clear times', expected: CLEARS, live: clears, mayBeEmpty: true });
   if (clears.join() !== CLEARS.join()) r.notes.push(`stake text: "${text}"`);
   return r;
 }

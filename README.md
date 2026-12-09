@@ -25,7 +25,7 @@ The site is not indexed and sends no referrer. Please do not post the link publi
    - Worker secrets: `IP_HASH_SALT`, `PROBE_KEY` (required); `YT_API_KEY`, `UDOT_API_KEY` (optional).
    - GitHub Actions secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PROBE_KEY`; optional `UDOT_API_KEY` and `YT_API_KEY`, which CI uploads to the Worker after each deploy.
 4. `pnpm dev` for local work, `pnpm check` before every commit. Deploys run from CI on `main`.
-5. Upkeep scripts that hit the live sites: `pnpm drift` (cam pages changed?), `pnpm fixtures` (refresh test
+5. Upkeep scripts that hit the live sites: `pnpm drift` (the daily watch, dry run), `pnpm fixtures` (refresh test
    fixtures) and `pnpm bench` (parser CPU per cron tick).
 
 ## Data sources

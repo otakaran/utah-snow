@@ -4,6 +4,7 @@ import { parkingCal } from '../../../shared/parking.ts';
 import { hm12 } from '../../../shared/time.ts';
 import type { ResortId } from '../../../shared/types.ts';
 import type { Units } from '../../../shared/units.ts';
+import { dvSoldOut } from '../../data/snapshot.ts';
 import { bookLabel, type DaysLeft, type DriveInfo, driveFrom } from './resort-model.ts';
 
 const external = { target: '_blank', rel: 'noreferrer' } as const;
@@ -42,7 +43,7 @@ export function DriveLine({ d, units }: { d: DriveInfo; units: Units }) {
 }
 
 export function ParkingLine({ id, today, live }: { id: ResortId; today: string; live: string | null }) {
-  const p = parkingCal(id, today);
+  const p = parkingCal(id, today, dvSoldOut.value);
   const need = p.required || p.liftReservation;
   return (
     <span>

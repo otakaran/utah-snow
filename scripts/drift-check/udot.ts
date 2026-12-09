@@ -1,6 +1,7 @@
 // (e) UDOT: the Cottonwood Canyons road-information page (`Cctv/(\d+)` plus each <img> alt text) vs the 52-entry
-// registry in config/cams/udot.ts. The page shows only some LCC/BCC cams, so only ids missing from the registry count;
-// a cam whose alt text names another milepost than its registry name is drift too (UDOT re-pointed the id).
+// registry in config/cams/udot.ts. The page shows only some LCC/BCC cams, so only ids missing from the registry are
+// listed; a cam whose alt text names another milepost than its registry name needs a config edit (UDOT re-pointed
+// the id, so the site shows another camera under that name): needs-code, a warning in /api/health, never an issue.
 // The page lists new ids for the same cameras every week while the old ids keep serving the live image: a page id
 // that pairs with a registry cam by road + milepost (or place) whose registry id still serves that camera is an alias.
 import { UDOT_CAMS } from '../../config/cams/udot.ts';
@@ -94,7 +95,7 @@ export interface Look {
  * 'placeholder': the registry id is on the PNG offline picture while the page id has another one. 'stuck': the page
  * id's picture moved on and the registry id's never did or matched. 'static': neither picture changed and they
  * differ, which a slow camera behind two caches gives as well (2026-11-22: 4 of 17 pairs in one run, 1 in the next,
- * 0 in the third), so it is a note, not drift. null: one look that differs says nothing yet.
+ * 0 in the third), so it says nothing either way. null: one look that differs says nothing yet.
  */
 export function aliasVerdict(
   looks: readonly Look[],
@@ -111,7 +112,7 @@ export function aliasVerdict(
   return page.size > 1 ? 'stuck' : 'static';
 }
 
-/** Looks at both ids until the verdict is clear. `why`: drift; `note`: could not tell (both pictures static). */
+/** Looks at both ids until the verdict is clear. `why`: not the same camera; `note`: could not tell (both static). */
 async function sameImage(pageId: string, regId: string): Promise<{ why?: string; note?: string }> {
   const looks: Look[] = [];
   const span = `${((ATTEMPTS - 1) * RETRY_MS) / 1000} s`;
@@ -137,7 +138,7 @@ export async function checkUdot(): Promise<SiteResult> {
   const page = await get(PAGE);
   if (!page.ok) return pageFailed(r, 'the road-information page', page);
   const ids = capture(page.text, CCTV_RE);
-  if (ids.length === 0) r.problems.push('no Cctv/<id> images found (page layout changed)');
+  if (ids.length === 0) r.needsCode.push('no Cctv/<id> images found (page layout changed)');
   const alts = altTexts(page.text);
 
   const cams = (UDOT_CAMS as readonly CamDef[]).filter((c) => c.kind === 'udot');
@@ -152,14 +153,14 @@ export async function checkUdot(): Promise<SiteResult> {
       if (cam) {
         const want = MP_RE.exec(cam.name)?.[1];
         if (want && want !== MP_RE.exec(alt)?.[1])
-          r.problems.push(`${cam.id} "${cam.name}": the page's alt text is "${alt}"`);
+          r.needsCode.push(`${cam.id} "${cam.name}": the page's alt text is "${alt}"`);
         return id;
       }
       const twin = pairAlias(alt, cams);
       if (!twin) return id; // unknown location: the set diff reports it with its alt text
       const regId = twin.id.replace(/^udot-/, '');
       const { why, note } = await sameImage(id, regId);
-      if (why) r.problems.push(`\`${id}\` ("${alt}") pairs with ${twin.id} "${twin.name}" but ${why}`);
+      if (why) r.needsCode.push(`\`${id}\` ("${alt}") pairs with ${twin.id} "${twin.name}" but ${why}`);
       else if (note)
         r.notes.push(`\`${id}\` pairs with ${twin.id} by place; its picture could not confirm it (${note})`);
       else aliases.push(`\`${id}\` alias of ${twin.id}`);
@@ -168,11 +169,11 @@ export async function checkUdot(): Promise<SiteResult> {
   );
   r.checks.push({ what: 'Cctv ids', expected: [...byId.keys()], live, labels, subset: true });
   if (aliases.length > 0) {
-    r.notes.push(
+    r.info.push(
       `${aliases.length} page ids are aliases of registry cams (same place, same live camera): ${aliases.sort().join(', ')}`,
     );
   }
   const unseen = [...byId.keys()].filter((id) => !live.includes(id)).length;
-  r.notes.push(`${unseen} of ${byId.size} registry Cctv ids are not on this page (other corridors and approaches)`);
+  r.info.push(`${unseen} of ${byId.size} registry Cctv ids are not on this page (other corridors and approaches)`);
   return r;
 }

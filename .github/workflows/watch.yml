@@ -1,0 +1,41 @@
+# Daily watch (spec §11): 15:17 UTC, plus manual dispatch. Reads the resort webcam pages, UDOT and Deer Valley's
+# sold-out banner (pages the Worker cannot read: Imperva) and POSTs what it saw to /api/debug/observe, so the site
+# adopts it (scripts/drift-check.ts --heal). Nothing here opens an issue: the report lands in the run summary, and
+# /api/health shows the per-site statuses (`watch`; a needs-code site is a warning). The run fails only on a script
+# error (exit 2: a crash or a rejected POST).
+name: Watch
+
+on:
+  schedule:
+    - cron: '17 15 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # No install: the script imports only config/ and src/shared/, and Node 24 runs .ts directly.
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+      - name: Watch and heal
+        shell: bash
+        env:
+          PROBE_KEY: ${{ secrets.PROBE_KEY }}
+        run: |
+          node scripts/drift-check.ts --heal > watch.md 2> watch.err || rc=$?
+          cat watch.md watch.err
+          cat watch.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -s watch.err ]; then { echo; echo '```'; cat watch.err; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; fi
+          code=$(grep -m1 '^# Watch: needs code' watch.md || true)
+          if [ -n "$code" ]; then echo "::warning title=Watch::${code#\# Watch: }"; fi
+          exit "${rc:-0}"

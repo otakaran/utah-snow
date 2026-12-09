@@ -1,7 +1,8 @@
 // (f) UDOT message signs: the keyless MessageSigns list (3 pages of 100) vs config/roads.ts SIGN_NAMES. UDOT
 // re-issues every sign id at times (after Nov 5 2026: 6019 became 6587) but keeps the names, and the roads parse
-// matches rows by name, so only a configured name missing from a complete list is drift. A short or refused pull
-// (the list answers 403 to some networks) is unreachable, never drift.
+// matches rows by name, so a configured name missing from a complete list is a note (/api/health warns with
+// udot-signs:missing too), and none of them found is a shape change. A short or refused pull (the list answers 403
+// to some networks) is unreachable.
 import { SIGN_NAMES } from '../../config/roads.ts';
 import { newSite, type SiteResult } from './diff.ts';
 import { get } from './http.ts';
@@ -39,19 +40,19 @@ export function nearestNames(name: string, rows: readonly SignRow[]): string[] {
     .map((x) => `"${x.r.name}" (${x.r.id})`);
 }
 
-/** Problems for configured names missing from a complete list, and the alias -> live id notes. */
-export function signNameDiff(rows: readonly SignRow[]): { problems: string[]; moved: string[] } {
+/** Configured names missing from a complete list, and the alias -> live id notes. */
+export function signNameDiff(rows: readonly SignRow[]): { missing: string[]; moved: string[] } {
   const byName = new Map(rows.map((r) => [r.name, r.id]));
-  const problems: string[] = [];
+  const missing: string[] = [];
   const moved: string[] = [];
   for (const [alias, name] of Object.entries(SIGN_NAMES)) {
     const id = byName.get(name);
     if (id === undefined) {
       const near = nearestNames(name, rows);
-      problems.push(`sign ${alias} "${name}" is not in the list${near.length ? `; nearest: ${near.join(', ')}` : ''}`);
+      missing.push(`sign ${alias} "${name}" is not in the list${near.length ? `; nearest: ${near.join(', ')}` : ''}`);
     } else if (id !== alias) moved.push(`${alias}→${id}`);
   }
-  return { problems, moved };
+  return { missing, moved };
 }
 
 export async function checkUdotSigns(): Promise<SiteResult> {
@@ -81,11 +82,11 @@ export async function checkUdotSigns(): Promise<SiteResult> {
     r.unreachable = `incomplete list: ${rows.size} of ${total} signs in ${PAGES} pages`;
     return r;
   }
-  const { problems, moved } = signNameDiff([...rows.values()]);
-  r.problems.push(...problems);
-  r.notes.push(
-    `${Object.keys(SIGN_NAMES).length - problems.length} of ${Object.keys(SIGN_NAMES).length} configured sign names found in ${total} signs`,
-  );
-  if (moved.length) r.notes.push(`re-issued ids (alias→live): ${moved.join(', ')}`);
+  const { missing, moved } = signNameDiff([...rows.values()]);
+  const names = Object.keys(SIGN_NAMES).length;
+  if (missing.length === names) r.needsCode.push(`none of the ${names} configured sign names is in the list`);
+  else r.notes.push(...missing);
+  r.info.push(`${names - missing.length} of ${names} configured sign names found in ${total} signs`);
+  if (moved.length) r.info.push(`re-issued ids (alias→live): ${moved.join(', ')}`);
   return r;
 }

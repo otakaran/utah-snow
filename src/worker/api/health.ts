@@ -8,6 +8,8 @@
 // `upstream:` warning, not a failure (health/upstream.ts): a red run means something here needs fixing. The row
 // stays red in `sources` and the client. `udot`: the UDOT mode and travel-sign canary (health/udot.ts: a key
 // fallback and a sign older than 3 h warn, older than 6 h fails). Also arms the Scheduler alarm chain (not locally).
+// `sustained` (health/sustained.ts): a strict failure that has lasted, the only kind that turns the scheduled health
+// run red. `watch` (health/watch.ts): the daily watch's last report; a needs-code site or a stale report warns.
 import { CAMS } from '../../../config/cams/index.ts';
 import { CPU_SUSPECT_FAIL, CRON_STALE_MIN } from '../../../config/schedule.ts';
 import { camFresh } from '../../shared/cam-fresh.ts';
@@ -19,9 +21,12 @@ import { redact } from '../lib/log.ts';
 import { ensureScheduler } from '../scheduler.ts';
 import { sourceOfRow, staleAfterMin } from '../sources/index.ts';
 import { readHealthCounters } from '../store/counters.ts';
+import { isObsRow, OBS_WATCH } from '../store/observations.ts';
 import { CRON_LAST, cronLastOf, type MetaRow, readMetaRows } from '../store/source-state.ts';
+import { isSustained } from './health/sustained.ts';
 import { udotHealth } from './health/udot.ts';
 import { inUpstreamGrace } from './health/upstream.ts';
+import { watchHealth } from './health/watch.ts';
 
 const YT_ANOMALY_UNITS = 1000;
 const KIND = new Map<string, CamKind>((CAMS as readonly CamDef[]).map((c) => [c.id, c.kind]));
@@ -82,7 +87,7 @@ export async function health(_req: Request, env: Env, ctx: ExecutionContext, url
   const suspects = new Map(Object.entries(counters.cpuSuspects));
 
   const sources = rows
-    .filter((r) => r.source_id !== CRON_LAST)
+    .filter((r) => r.source_id !== CRON_LAST && !isObsRow(r.source_id))
     .sort((a, b) => (a.source_id < b.source_id ? -1 : 1))
     .map((r) => {
       const meta = metaOf(r);
@@ -119,12 +124,26 @@ export async function health(_req: Request, env: Env, ctx: ExecutionContext, url
   warnings.push(...udot.warnings);
   failures.push(...udot.failures);
   const pointChanges = payloadOf(rows, 'nws:points')?.changes;
-  if (Array.isArray(pointChanges) && pointChanges.length) failures.push(`nws-points:${pointChanges.length}`);
+  const pointsMoved = Array.isArray(pointChanges) && pointChanges.length > 0;
+  if (pointsMoved) failures.push(`nws-points:${pointChanges.length}`);
+  const watch = watchHealth(payloadOf(rows, OBS_WATCH), now);
+  warnings.push(...watch.warnings);
+  const okAtOf = new Map(rows.map((r) => [r.source_id, r.ok_at]));
+  const sustained = isSustained({
+    now,
+    tickAt: cron?.startedAt ?? null,
+    cronStale: failures.includes('cron-stale'),
+    brokenOkAt: broken.map((id) => okAtOf.get(id) ?? null),
+    pointChanges: pointsMoved,
+    udotFailed: udot.failures.length > 0,
+    udotSignsAgeMin: udot.block.signsAgeMin,
+  });
 
   const yt = payloadOf(rows, 'yt:state');
   const ytKey = (env as { YT_API_KEY?: string }).YT_API_KEY;
   const body = {
     ok: failures.length === 0,
+    sustained,
     version: BUILD_ID,
     generatedAt: iso(now),
     failures,
@@ -144,6 +163,7 @@ export async function health(_req: Request, env: Env, ctx: ExecutionContext, url
       anomaly: counters.ytUnitsToday > YT_ANOMALY_UNITS,
     },
     udot: udot.block, // the last roads run's UDOT mode and the travel-sign canary (health/udot.ts)
+    watch: watch.block, // the daily watch's last report (health/watch.ts), null before the first
     cams: camCounts(payloadOf(rows, 'cams:status'), now), // the 26 cams cam-status checks (§6.4)
     quotas: {
       kvWritesToday: counters.kvWritesToday,
