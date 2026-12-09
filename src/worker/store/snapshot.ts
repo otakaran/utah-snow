@@ -1,10 +1,12 @@
 // /api/snapshot body (spec §5.1, §7, §5.8): concatenates source_state.payload strings (no JSON.parse) and
 // builds each Meta from columns. Every block is always present; a row that does not exist yet gets
 // data: null and a never-ok meta (okAt null -> red badge). ETag = W/"s-{max fetched_at}-{row count}".
+// Observation rows (store/observations.ts) are not sources: only obs:dv-sold-out is sent, as `dvSoldOut`.
 import { TRIP } from '../../../config/ikon.ts';
 import { isoUtc } from '../../shared/time.ts';
 import type { Corridor, Meta, ResortId, SourceStatus } from '../../shared/types.ts';
 import { redact } from '../lib/log.ts';
+import { isObsRow, OBS_DV_SOLD_OUT } from './observations.ts';
 
 const RESORTS: readonly ResortId[] = ['alta', 'snowbird', 'brighton', 'solitude', 'deer-valley', 'snowbasin'];
 const CORRIDORS: readonly Corridor[] = ['lcc', 'bcc', 'parleys', 'snowbasin'];
@@ -81,7 +83,10 @@ export function buildSnapshot(rows: readonly SnapshotRow[], staleAfterMin: (id: 
     `{${pairs.map(([k, id]) => `${JSON.stringify(k)}:${block(id)}`).join(',')}}`;
 
   const maxFetched = rows.reduce((m, r) => Math.max(m, r.fetched_at), 0);
-  const sources = rows.map((r) => JSON.stringify(metaOf(r.source_id, r, staleAfterMin))).join(',');
+  const sources = rows
+    .filter((r) => !isObsRow(r.source_id))
+    .map((r) => JSON.stringify(metaOf(r.source_id, r, staleAfterMin)))
+    .join(',');
   const body =
     `{"v":1,"generatedAt":${JSON.stringify(isoUtc(maxFetched))}` +
     `,"trip":${JSON.stringify({ start: TRIP.start, end: TRIP.end })}` +
@@ -89,7 +94,8 @@ export function buildSnapshot(rows: readonly SnapshotRow[], staleAfterMin: (id: 
     `,"forecast":${record(RESORTS.flatMap((r) => POINTS.map((p): [string, string] => [`${r}:${p}`, `nws:${r}:${p}`])))}` +
     `,"afd":${block('nws:afd')},"alerts":${block('nws:alerts')},"avalanche":${block('avy:uac')}` +
     `,"roads":${record(CORRIDORS.map((c) => [c, `roads:${c}`]))}` +
-    `,"snotel":${block('snotel')},"obs":${block('obs')},"sources":[${sources}]}`;
+    `,"snotel":${block('snotel')},"obs":${block('obs')}` +
+    `,"dvSoldOut":${byId.get(OBS_DV_SOLD_OUT)?.payload ?? 'null'},"sources":[${sources}]}`;
   return { body, etag: `W/"s-${maxFetched}-${rows.length}"` };
 }
 

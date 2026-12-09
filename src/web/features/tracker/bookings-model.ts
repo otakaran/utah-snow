@@ -1,6 +1,7 @@
 // Pure helpers for the bookings section (spec §9.5): labels, booking links and "required" hints from parkingCal
 // (src/shared/parking.ts, config/parking.ts), and the reservations the recorded days still need.
 import { SEATS_PER_CAR } from '../../../../config/strategy.ts';
+import { type SoldOut, soldOutInForce } from '../../../shared/observe.ts';
 import { CAR_SLOTS, carOf, nextRelease, parkingCal } from '../../../shared/parking.ts';
 import { formatClock, formatLocalDate, localDate, times12 } from '../../../shared/time.ts';
 import type { BookingKind, ResortId, TrackerResort } from '../../../shared/types.ts';
@@ -35,9 +36,11 @@ export const perPerson = (kind: BookingKind): boolean => kind === 'dv-lift';
 /** Where to book `kind` (the DV Ikon page, or the resort's parking site), or null. */
 export const bookingUrl = (kind: BookingKind, date: string): string | null => parkingCal(RESORT_OF[kind], date).book;
 
+const CONFIG_SOLD = soldOutInForce(null, 0); // tests and callers without a snapshot
+
 /** 'Required 8:00 AM–1:00 PM' when a reservation is needed on `date` (DV every day; sold-out DV dates say so), else null. */
-export function requiredHint(kind: BookingKind, date: string): string | null {
-  const cal = parkingCal(RESORT_OF[kind], date);
+export function requiredHint(kind: BookingKind, date: string, sold: SoldOut = CONFIG_SOLD): string | null {
+  const cal = parkingCal(RESORT_OF[kind], date, sold);
   if (kind === 'dv-lift') {
     if (!cal.liftReservation) return null;
     return cal.soldOut ? 'Sold out – watch Ikon for cancellations' : 'Required every day';
@@ -97,6 +100,7 @@ export function missingBookings(
   days: readonly DayLike[],
   booked: readonly { date: string; kind: BookingKind; personId: string }[],
   today: string,
+  sold: SoldOut = CONFIG_SOLD, // Deer Valley's sold-out dates in force (data/snapshot.ts dvSoldOut)
 ): Need[] {
   const name = new Map(people.map((p) => [p.id, p.name]));
   const has = new Set(booked.map((b) => `${b.date}|${b.kind}|${b.personId}`));
@@ -107,11 +111,11 @@ export function missingBookings(
     if (who === undefined || d.date < today) continue;
     if (d.resortId === 'deer-valley' && !has.has(`${d.date}|dv-lift|${d.personId}`)) {
       const url = bookingUrl('dv-lift', d.date);
-      const hint = requiredHint('dv-lift', d.date) ?? 'Required every day';
+      const hint = requiredHint('dv-lift', d.date, sold) ?? 'Required every day';
       out.push({ date: d.date, kind: 'dv-lift', personId: d.personId, car: null, who, hint, url });
     }
     const kind = PARKING_FOR[d.resortId];
-    const hint = kind ? requiredHint(kind, d.date) : null;
+    const hint = kind ? requiredHint(kind, d.date, sold) : null;
     if (!kind || !hint) continue;
     const key = `${d.date}|${kind}`;
     const crew = crews.get(key);

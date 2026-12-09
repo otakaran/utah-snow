@@ -19,6 +19,7 @@ import { redact } from '../lib/log.ts';
 import { ensureScheduler } from '../scheduler.ts';
 import { sourceOfRow, staleAfterMin } from '../sources/index.ts';
 import { readHealthCounters } from '../store/counters.ts';
+import { isObsRow } from '../store/observations.ts';
 import { CRON_LAST, cronLastOf, type MetaRow, readMetaRows } from '../store/source-state.ts';
 import { udotHealth } from './health/udot.ts';
 import { inUpstreamGrace } from './health/upstream.ts';
@@ -82,7 +83,7 @@ export async function health(_req: Request, env: Env, ctx: ExecutionContext, url
   const suspects = new Map(Object.entries(counters.cpuSuspects));
 
   const sources = rows
-    .filter((r) => r.source_id !== CRON_LAST)
+    .filter((r) => r.source_id !== CRON_LAST && !isObsRow(r.source_id))
     .sort((a, b) => (a.source_id < b.source_id ? -1 : 1))
     .map((r) => {
       const meta = metaOf(r);

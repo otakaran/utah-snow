@@ -1,5 +1,6 @@
 // Source metadata, the /api/snapshot envelope and cam state (spec §5.1). Import via src/shared/types.ts.
 import type { Afd, AvalancheZone, NwsAlert, ObsNow, PointForecast, SnotelSeries } from './forecast.ts';
+import type { DvSoldOutObs } from './observe.ts';
 import type { ResortId, ResortSnapshot } from './resort.ts';
 import type { Corridor, RoadStatus } from './roads.ts';
 
@@ -39,6 +40,8 @@ export interface Snapshot {
   roads: Record<Corridor, Block<RoadStatus>>;
   snotel: Block<Record<string, SnotelSeries>>;
   obs: Block<Record<string, ObsNow>>;
+  /** Deer Valley's sold-out banner as the daily watch last read it (null: never); read via shared/observe.ts. */
+  dvSoldOut?: DvSoldOutObs | null;
   sources: Meta[];
 }
 

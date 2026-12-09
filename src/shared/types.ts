@@ -3,6 +3,7 @@
 export type * from './types/cams.ts';
 export type * from './types/drive.ts';
 export type * from './types/forecast.ts';
+export type * from './types/observe.ts';
 export type * from './types/pick.ts';
 export type * from './types/resort.ts';
 export type * from './types/roads.ts';

@@ -7,6 +7,7 @@ import { STRATEGY } from '../../../config/strategy.ts';
 import { group, remaining, skiersOnly } from '../caps.ts';
 import { usable } from '../freshness.ts';
 import { routeCorridors } from '../geo.ts';
+import { soldOutInForce } from '../observe.ts';
 import { inSpans } from '../parking.ts';
 import { formatLocalDate, hm24 } from '../time.ts';
 import type { ExcludeCode, ResortId, RoadStatus } from '../types.ts';
@@ -48,8 +49,9 @@ function roadExclusions(ctx: Ctx, r: ResortId): Exclusion[] {
   return out;
 }
 
-/** Deer Valley's dates listed as sold out on deervalley.com (cancellations reopen spots). */
-export const dvSoldOut = (date: string): boolean => inSpans(date, LIFT_RESERVATION['deer-valley'].soldOut);
+/** Deer Valley lists the target date as sold out (cancellations reopen spots): the watch's fresh read, else config. */
+export const dvSoldOut = (ctx: Pick<Ctx, 'snap' | 'nowMs' | 'target'>): boolean =>
+  inSpans(ctx.target, soldOutInForce(ctx.snap.dvSoldOut, ctx.nowMs).spans);
 
 /** 'No DV Ikon reservation for Otakar – book at <url> (same-day if space; cancel by 11:00 AM)'. */
 function dvExclusion(ctx: Ctx): Exclusion | null {
@@ -57,7 +59,7 @@ function dvExclusion(ctx: Ctx): Exclusion | null {
   if (lacking.length === 0) return null;
   const dv = LIFT_RESERVATION['deer-valley'];
   const who = joinNames(lacking.map((m) => m.name));
-  const space = dvSoldOut(ctx.target) ? 'sold out: cancellations only' : 'same-day if space';
+  const space = dvSoldOut(ctx) ? 'sold out: cancellations only' : 'same-day if space';
   const text = `No DV Ikon reservation for ${who} – book at ${dv.book} (${space}; cancel by ${clockAt(ctx.target, dv.cancelBy)})`;
   return ex('dv-reservation', text, `no DV Ikon reservation for ${who}`);
 }

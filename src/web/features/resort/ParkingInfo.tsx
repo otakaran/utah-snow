@@ -8,6 +8,7 @@ import { RESORTS } from '../../../../config/resorts.ts';
 import { type ParkingDay, parkingCal } from '../../../shared/parking.ts';
 import { addDays, formatLocalDate, hm12, times12 } from '../../../shared/time.ts';
 import type { ResortId } from '../../../shared/types.ts';
+import { dvSoldOut } from '../../data/snapshot.ts';
 import { Section } from '../../ui/Section.tsx';
 import { StatusChip } from '../../ui/StatusChip.tsx';
 import type { StatusWord } from '../../ui/status.ts';
@@ -62,11 +63,12 @@ function credits(id: ResortId): string {
 export function ParkingInfo({ id, today }: { id: ResortId; today: string }) {
   const def = RESORTS[id];
   const rule: ParkingRule = PARKING[id];
+  const sold = dvSoldOut.value;
   const days = [
-    { label: 'Today', p: parkingCal(id, today) },
-    { label: 'Tomorrow', p: parkingCal(id, addDays(today, 1)) },
+    { label: 'Today', p: parkingCal(id, today, sold) },
+    { label: 'Tomorrow', p: parkingCal(id, addDays(today, 1), sold) },
   ];
-  if (today < addDays(TRIP.start, -1)) days.push({ label: 'Trip day 1', p: parkingCal(id, TRIP.start) });
+  if (today < addDays(TRIP.start, -1)) days.push({ label: 'Trip day 1', p: parkingCal(id, TRIP.start, sold) });
   return (
     <Section testid="info" title="Hours, parking & sources" index="08">
       <div class="rs-card">

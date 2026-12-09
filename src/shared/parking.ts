@@ -5,6 +5,7 @@
 import { LIFT_RESERVATION } from '../../config/ikon.ts';
 import { ASSUMED_HOLIDAYS, PARKING, type ParkingRule, type Price, type Reservation } from '../../config/parking.ts';
 import { type LiftHours, RESORTS } from '../../config/resorts.ts';
+import { type SoldOut, soldOutInForce } from './observe.ts';
 import { addDays, daysBetween, formatLocalDate, localParts, times12, zonedToUtc } from './time.ts';
 import type { ResortId } from './types.ts';
 
@@ -14,7 +15,7 @@ export interface ParkingDay {
   weekday: number; // 0 = Sunday
   required: boolean; // a parking reservation is required
   liftReservation: boolean; // Deer Valley: Ikon lift reservation, every day
-  soldOut: boolean; // Deer Valley lists the date's Ikon reservations as sold out (LIFT_RESERVATION.soldOut)
+  soldOut: boolean; // Deer Valley lists the date's Ikon reservations as sold out (shared/observe.ts soldOutInForce)
   window: string | null; // when the reservation applies: '08:00–13:00', 'before 12:00'
   priceUsd: Price | null; // per car while required
   busy: boolean; // Fri–Sun or a holiday
@@ -79,7 +80,7 @@ type Extra = Pick<ParkingDay, 'summary' | 'notes' | 'book' | 'cancelBy'>;
 const reqText = (rule: ParkingRule, win: string | null): string =>
   `Reservation required${win ? ` ${win}` : ''} · ${priceText(rule.priceUsd)}`;
 
-function extra(id: ResortId, rule: ParkingRule, d: ParkingDay): Extra {
+function extra(id: ResortId, rule: ParkingRule, d: ParkingDay, sold: SoldOut): Extra {
   const book = rule.book ?? null;
   const cancelBy = rule.cancelBy ?? null;
   const notes: string[] = [];
@@ -120,7 +121,7 @@ function extra(id: ResortId, rule: ParkingRule, d: ParkingDay): Extra {
     case 'deer-valley': {
       const lift = LIFT_RESERVATION['deer-valley'];
       if (d.soldOut) {
-        const asOf = formatLocalDate(lift.soldOutAsOf, 'md');
+        const asOf = formatLocalDate(sold.asOf, 'md');
         notes.push(`Ikon reservations sold out (deervalley.com, ${asOf}): cancellations only`);
       }
       notes.push(
@@ -143,8 +144,12 @@ function extra(id: ResortId, rule: ParkingRule, d: ParkingDay): Extra {
   }
 }
 
-/** The C.7 rule for `resort` on the Denver date `date` ('YYYY-MM-DD'). */
-export function parkingCal(resort: ResortId, date: string): ParkingDay {
+/**
+ * The C.7 rule for `resort` on the Denver date `date` ('YYYY-MM-DD'). `sold`: Deer Valley's sold-out dates in force
+ * (shared/observe.ts soldOutInForce with the snapshot's `dvSoldOut`); the default is config's, for callers that
+ * never read `soldOut` or its note.
+ */
+export function parkingCal(resort: ResortId, date: string, sold: SoldOut = soldOutInForce(null, 0)): ParkingDay {
   const rule: ParkingRule = PARKING[resort];
   const dow = weekday(date);
   const published = rule.reservation?.holidays;
@@ -156,7 +161,7 @@ export function parkingCal(resort: ResortId, date: string): ParkingDay {
     weekday: dow,
     required: req,
     liftReservation: resort === 'deer-valley',
-    soldOut: resort === 'deer-valley' && inSpans(date, LIFT_RESERVATION['deer-valley'].soldOut),
+    soldOut: resort === 'deer-valley' && inSpans(date, sold.spans),
     window: req ? windowOf(rule.reservation) : null,
     priceUsd: req ? (rule.priceUsd ?? null) : null,
     busy: isWeekend(dow) || holiday,
@@ -167,7 +172,7 @@ export function parkingCal(resort: ResortId, date: string): ParkingDay {
     summary: '',
     notes: [],
   };
-  const text = extra(resort, rule, day);
+  const text = extra(resort, rule, day, sold);
   return { ...day, ...text, summary: times12(text.summary), notes: text.notes.map(times12) };
 }
 

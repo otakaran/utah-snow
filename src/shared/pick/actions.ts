@@ -12,7 +12,7 @@ import { clockAt } from './reasons.ts';
 
 /** 'Book Deer Valley Ikon reservation', or on a sold-out date the cancellations it can still catch. */
 const dvBook = (ctx: Ctx) => ({
-  label: dvSoldOut(ctx.target) ? 'Watch Ikon for Deer Valley cancellations' : 'Book Deer Valley Ikon reservation',
+  label: dvSoldOut(ctx) ? 'Watch Ikon for Deer Valley cancellations' : 'Book Deer Valley Ikon reservation',
   url: LIFT_RESERVATION['deer-valley'].book,
 });
 

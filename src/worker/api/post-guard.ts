@@ -63,7 +63,7 @@ async function overLimits(db: D1Database, hash: string, now: number): Promise<Ra
 }
 
 /** The body as UTF-8 text, or null when it is over `max` bytes (the stream is cancelled there, never buffered). */
-async function readCapped(req: Request, max: number): Promise<string | null> {
+export async function readCapped(req: Request, max: number): Promise<string | null> {
   if (Number(req.headers.get('Content-Length') ?? 0) > max) return null;
   if (!req.body) return '';
   const reader = req.body.getReader();
