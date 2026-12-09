@@ -85,6 +85,40 @@ export function watchInView(el: Element, cb: (visible: boolean) => void): () => 
   };
 }
 
+let nearObserver: IntersectionObserver | null = null;
+const nearWatchers = new Map<Element, () => void>();
+
+/**
+ * Calls `cb` once when `el` comes within one viewport height of the screen (stills load just before they scroll in:
+ * the browser's own loading="lazy" margin is 1250-2500 px, about half a phone page of pictures). Returns the
+ * unsubscribe; without IntersectionObserver `cb` runs right away.
+ */
+export function onceNear(el: Element, cb: () => void): () => void {
+  if (typeof IntersectionObserver === 'undefined') {
+    cb();
+    return () => {};
+  }
+  nearObserver ??= new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        nearObserver?.unobserve(e.target);
+        const run = nearWatchers.get(e.target);
+        nearWatchers.delete(e.target);
+        run?.();
+      }
+    },
+    { rootMargin: '100% 0px' },
+  );
+  nearWatchers.set(el, cb);
+  nearObserver.observe(el);
+  return () => {
+    if (nearWatchers.get(el) !== cb) return;
+    nearWatchers.delete(el);
+    nearObserver?.unobserve(el);
+  };
+}
+
 /** True when `el` was last reported at least 25% visible. */
 export const isInView = (el: Element): boolean => inView.get(el) === true;
 

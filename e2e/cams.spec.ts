@@ -44,12 +44,34 @@ test('cams: an offline YouTube cam shows no picture, and a tap says so instead o
   const tile = page.locator(`[data-testid="cam-tile"][data-cam="${id}"]`);
   await expect(tile).toHaveAttribute('data-status', 'offline');
   await expect(tile.locator('.cam-empty')).toHaveText('No preview');
+  await expect(tile.locator('.cam-age')).toHaveText('offline, no picture');
   await expect(tile.locator('.cam-img')).toHaveCount(0);
   await tile.locator('.cam-hit').click();
   const box = page.getByTestId('cam-lightbox');
   await expect(box).toContainText('No picture right now');
   await expect(box.getByRole('link', { name: 'Source page' })).toBeVisible();
   await expect(box.locator('img')).toHaveCount(0);
+});
+
+test('cams: a live YouTube cam with no preview picture gets a play face and says why in its caption', async ({
+  page,
+}) => {
+  const id = 'solitude-moonbeam-parking';
+  await page.route(
+    (url) => url.pathname === '/api/cams',
+    async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as { cams: { id: string }[] };
+      const poster = { status: 'live', online: true, still: { card: '', detail: '', wall: '' } }; // a static poster
+      body.cams = body.cams.map((c) => (c.id === id ? { ...c, ...poster } : c));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    },
+  );
+  await page.goto('/#/cams');
+  const tile = page.locator(`[data-testid="cam-tile"][data-cam="${id}"]`);
+  await expect(tile.getByTestId('cam-face')).toHaveText('Watch live');
+  await expect(tile.locator('.cam-age')).toHaveText('live stream only');
+  await expect(tile.locator('.cam-play')).toHaveCount(0);
 });
 
 test('cams: road message signs are captioned as signs', async ({ page }) => {

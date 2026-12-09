@@ -5,7 +5,7 @@ import type { ComponentChildren } from 'preact';
 import type { CamDef } from '../../../shared/types.ts';
 import { StatusChip } from '../../ui/StatusChip.tsx';
 import { flagWords } from '../pick-card/index.ts';
-import type { LiveSource, TileStatus } from './cam-view.ts';
+import { type LiveSource, NO_AGE, type TileStatus } from './cam-view.ts';
 import { HlsPlayer } from './HlsPlayer.tsx';
 import { NOTE } from './notes.ts';
 import { Roundshot360 } from './Roundshot360.tsx';
@@ -113,10 +113,11 @@ export function LivePlayer({ source, camId, title, poster, unlimited, rewind, on
 
 /**
  * The enlarged still in the Lightbox, with the provider credit and a link to its page. A cam without a picture (an
- * offline YouTube stream) says so, so the box is never just a credit line. The tile's age rides on the credit line.
+ * offline YouTube stream) says so, so the box is never just a credit line. The tile's age rides on the credit line
+ * ("age unknown" too: true of the frozen frame shown; the other NO_AGE words describe the tile, not this picture).
  */
 export function Zoom({ def, src, title, age }: { def: CamDef; src: string | null; title: string; age: string }) {
-  const known = src && age && age !== '—' && age !== 'loading…' ? age : null;
+  const known = src && age && (age === NO_AGE.unknown || !Object.values(NO_AGE).some((w) => w === age)) ? age : null;
   return (
     <div class="cam-zoom">
       {src ? (

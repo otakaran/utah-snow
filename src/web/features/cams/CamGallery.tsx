@@ -2,13 +2,14 @@
 // first, or any given list (road cams). Which cams show is cam-view.ts `visibleCams`. YouTube Rewind shows on the
 // detail variant. The lead tile is the first stake; `hero` makes it a 2x2 tile (else that hero cam) carrying
 // `heroOverlay`. Tiles on their Offline plate sort last; below 600 px detail galleries are two columns with the lead
-// tile across both (cams/gallery.css).
+// tile across both (cams/gallery.css), and their other tiles (about 176 px wide) load the card-size still.
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { RESORT_CAMS } from '../../../../config/cams/index.ts';
 import type { CamDef, ResortId } from '../../../shared/types.ts';
 import { camStates, ensureCams } from '../../data/cams.ts';
 import { serverNow } from '../../data/snapshot.ts';
+import { useMediaQuery } from '../../lib/media.ts';
 import { CamTile } from './CamTile.tsx';
 import { galleryOrder, leadCam, tileStillUrl, type Variant, visibleCams } from './cam-view.ts';
 
@@ -41,6 +42,7 @@ export function CamGallery(p: Props) {
   const list = p.cams ?? (p.resort ? resortGallery(p.resort) : []);
   const states = camStates.value;
   const now = serverNow.value;
+  const twoUp = useMediaQuery('(max-width: 599px)'); // cams/gallery.css: two detail columns
   const shown = visibleCams(list, states, variant, now);
   if (shown.length === 0) return <p class="cam-none">No cams to show right now.</p>;
   const first = p.hero ? leadCam(shown, p.hero) : (shown.find((d) => d.isStake) ?? null);
@@ -57,6 +59,7 @@ export function CamGallery(p: Props) {
             rewind={p.rewind ?? variant === 'detail'}
             showResort={p.showResort ?? !p.resort}
             overlay={def === lead ? p.heroOverlay : undefined}
+            smallStill={twoUp && def !== lead}
           />
         </li>
       ))}
