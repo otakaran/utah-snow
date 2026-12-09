@@ -25,6 +25,17 @@ export const channelIds = (channel: YtChannel): readonly string[] => {
   const def: ChannelDef = CHANNELS[channel];
   return [def.channelId, ...(def.also ?? [])];
 };
+/** An uploads playlist discovery lists: each resort's own, plus one per `also` channel ('UC…' -> 'UU…'). */
+export interface Playlist {
+  channel: YtChannel;
+  uploads: string;
+}
+export const PLAYLISTS: readonly Playlist[] = CHANNEL_IDS.flatMap((channel) => [
+  { channel, uploads: CHANNELS[channel].uploads },
+  ...channelIds(channel)
+    .slice(1)
+    .map((id) => ({ channel, uploads: `UU${id.slice(2)}` })),
+]);
 export const DEF_BY_CAM: ReadonlyMap<string, SlotDef> = new Map(SLOT_DEFS.map((d) => [d.cam, d]));
 export const CS_DEFS = SLOT_DEFS.filter((d) => d.camstreamer);
 

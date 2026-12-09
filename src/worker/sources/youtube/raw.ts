@@ -28,7 +28,8 @@ function isCall(v: unknown): v is ApiCall {
 }
 
 function isRun(v: unknown): v is DiscoveryRun {
-  if (!isObj(v) || !CHANNEL_IDS.includes(v.channel as never) || !isObj(v.playlist)) return false;
+  if (!isObj(v) || !CHANNEL_IDS.includes(v.channel as never) || typeof v.uploads !== 'string') return false;
+  if (!isObj(v.playlist)) return false;
   const ids = v.playlist.ids;
   return isStatus(v.playlist.status) && (ids === null || isStrArr(ids)) && (v.videos === null || isCall(v.videos));
 }

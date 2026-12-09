@@ -118,13 +118,18 @@ export function applyLiveness(st: YtState, call: ApiCall, hits: readonly CsHit[]
   markDeaths(st, wasLive, now);
 }
 
-/** Applies discovery runs: new LIVE uploads fill their first-matching slot, others land in `unmapped`. */
+/**
+ * Applies discovery runs: new LIVE uploads fill their first-matching slot, others land in `unmapped`. A run of an
+ * `also` playlist counts as its resort's (isLive accepts every channel of the resort).
+ */
 export function applyDiscovery(st: YtState, runs: readonly DiscoveryRun[], now: number): void {
+  const counted = new Set<YtChannel>(); // a channel with an `also` playlist spends one retry per tick, not two
   for (const run of runs) {
     if (run.playlist.ids === null) continue; // failed: retries stay for the next tick
     st.lastDiscovery[run.channel] = now;
     const left = st.retries[run.channel] ?? 0;
-    if (left > 0) st.retries[run.channel] = left - 1;
+    if (left > 0 && !counted.has(run.channel)) st.retries[run.channel] = left - 1;
+    counted.add(run.channel);
     if (!run.videos?.items) continue;
     const byId = new Map(run.videos.items.map((it) => [it.id, it]));
     for (const id of run.videos.ids) {

@@ -1,10 +1,12 @@
 // youtube -> yt:state: live video IDs for the Brighton, Solitude and Deer Valley YouTube cams (spec §6.1).
 // Keyless first: CamStreamer redirects (DV), config seeds and hqdefault_live ETag hints. With YT_API_KEY the
-// Data API adds liveness (1 unit per tick) and discovery (<= 2 units per channel). Runs in slots 3, 7 and 11;
-// slot 11 is lite (no CamStreamer, no hourly discovery). Worst-case subrequests (maxSubrequests):
+// Data API adds liveness (1 unit per tick) and discovery (<= 2 units per uploads playlist: 3 resorts + Solitude's
+// `also` channel = 4). Runs in slots 3, 7 and 11; slot 11 is lite (no CamStreamer, no hourly discovery).
+// Worst-case subrequests (maxSubrequests):
 //   keyless: slots 3/7 = 10 CamStreamer + 8 ETag HEADs = 18; slot 11 = 8.
-//   keyed:   slots 3/7 = 10 + 1 liveness + 6 discovery + 8 maxres HEADs = 25; slot 11 = 1 + 6 = 7
-//            (in slots 7/11 the 6 cover death/pending discovery; after an API failure they cover ETag HEADs).
+//   keyed:   slots 3/7 = 10 + 1 liveness + 8 discovery + 6 maxres HEADs = 25; slot 11 = 1 + 8 = 9
+//            (in slots 7/11 the 8 cover death/pending discovery; after an API failure they cover ETag HEADs).
+//            Slot 3 is one under the 50-subrequest cap, so each `also` playlist's 2 come out of the maxres HEADs.
 // Inputs the dispatcher may provide in ctx.prev besides the row: 'yt:pending' (cam ids reported broken) and
 // 'yt:units' (units spent today, America/Los_Angeles). The row's `unitsTick` is what this run spent.
 import type { YtState } from '../../shared/types.ts';
@@ -21,13 +23,14 @@ import {
 import { applyThumbs, etagTargets, fetchThumbs, maxresTargets, THUMB_MAX } from './youtube/keyless.ts';
 import { applyDiscovery, applyLiveness } from './youtube/liveness.ts';
 import { answerCount, apiOk, isYtRaw, type YtRaw } from './youtube/raw.ts';
-import { CHANNEL_IDS, CS_DEFS, DEF_BY_CAM, readState, settle } from './youtube/state.ts';
+import { CHANNEL_IDS, CS_DEFS, DEF_BY_CAM, PLAYLISTS, readState, settle } from './youtube/state.ts';
 
 export type { YtRaw } from './youtube/raw.ts';
 
 const ROW = 'yt:state';
 const FULL_SLOTS: readonly number[] = [3, 7]; // CamStreamer runs here; other slots are lite
-const DISCOVERY_MAX = DISCOVERY_UNITS * CHANNEL_IDS.length; // 6 subrequests
+const DISCOVERY_MAX = DISCOVERY_UNITS * PLAYLISTS.length; // 8 subrequests
+const MAXRES_MAX = THUMB_MAX - DISCOVERY_UNITS * (PLAYLISTS.length - CHANNEL_IDS.length); // 6 keyed maxres HEADs
 
 function planOf(ctx: FetchCtx): { keyed: boolean; lite: boolean } {
   return { keyed: ctx.keyed.yt && Boolean(ctx.secrets.yt), lite: !FULL_SLOTS.includes(ctx.slot) };
@@ -54,7 +57,7 @@ export const youtube: Source<YtRaw> = {
     const { keyed, lite } = planOf(ctx);
     const cs = lite ? 0 : CS_DEFS.length;
     if (!keyed) return cs + THUMB_MAX;
-    return lite ? 1 + DISCOVERY_MAX : cs + 1 + DISCOVERY_MAX + THUMB_MAX;
+    return lite ? 1 + DISCOVERY_MAX : cs + 1 + DISCOVERY_MAX + MAXRES_MAX;
   },
   probes: [
     { hostId: 'camstreamer', url: 'https://camstreamer.com/embed/M5ToybhwNTDP6Y5Yt6lIr9hylOONXTv892poZIyH' },
@@ -95,7 +98,7 @@ export const youtube: Source<YtRaw> = {
       });
       raw.discovery = await Promise.all(plan.map((run) => fetchDiscovery(ctx.fetch, key, st, run, ctx.now)));
       applyDiscovery(st, raw.discovery, ctx.now);
-      if (!lite) raw.thumbs = await fetchThumbs(ctx.fetch, maxresTargets(st, THUMB_MAX, ctx.now), 'maxres');
+      if (!lite) raw.thumbs = await fetchThumbs(ctx.fetch, maxresTargets(st, MAXRES_MAX, ctx.now), 'maxres');
     } else {
       // Keyless, or the API failed (403/5xx/quota): this tick runs keyless and skips discovery.
       const { targets, cursor } = etagTargets(st, pending, keyed && lite ? DISCOVERY_MAX : THUMB_MAX);
