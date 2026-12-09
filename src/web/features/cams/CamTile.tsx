@@ -64,7 +64,9 @@ function Tile(p: CamTileProps & { def: CamDef }) {
   const media = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<Mode>(STILL);
   const [blocked, setBlocked] = useState(false); // this browser cannot play the stream
-  const pic: Variant = p.smallStill && variant === 'detail' ? 'card' : variant; // the still's size, not the layout
+  // the still's size, not the layout: a small detail tile takes the card still, or its kind's own small one
+  const small = Boolean(p.smallStill) && variant === 'detail';
+  const pic: Variant = small && !kind.smallUrl ? 'card' : variant;
   const deferred = saver && Boolean(kind.heavy?.(stillUrl(shown, state, pic, now) ?? ''));
   const still = useStill({
     def: shown,
@@ -77,6 +79,7 @@ function Tile(p: CamTileProps & { def: CamDef }) {
     frame: p.archive ? (state?.latestFrame ?? null) : null,
     deferred,
     lazy: p.lazy ?? true,
+    shrink: small ? kind.smallUrl : undefined,
   });
   const playable = live !== null && !blocked;
 
@@ -182,7 +185,11 @@ function Tile(p: CamTileProps & { def: CamDef }) {
             deferred={deferred}
             eager={wall}
             hint={playable ? liveHint(live, ownState, status) : null}
-            liveFace={playable && status === 'live' && stillUrl(shown, state, pic, now) === null}
+            liveFace={
+              playable &&
+              live?.type !== 'iframe' &&
+              (stillUrl(shown, state, pic, now) === null ? status === 'live' : still.broken)
+            }
             onTap={tap}
           />
         )}
