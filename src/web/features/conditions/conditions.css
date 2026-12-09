@@ -187,7 +187,7 @@
 }
 .cond-wall-code {
   flex: none;
-  min-width: 4.6em;
+  min-width: 5.4em; /* SNOWBASIN, the longest code, with Linux's wider text: every chip on one column */
 }
 .cond-wall-row > .cond-scale {
   flex-basis: 100%;
