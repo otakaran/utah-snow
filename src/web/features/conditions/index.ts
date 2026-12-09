@@ -42,6 +42,7 @@ export {
   leaderText,
   peakWhen,
   stormDay,
+  stormSpan,
   type WeekDay,
   type WeekLeader,
   type WeekRow,

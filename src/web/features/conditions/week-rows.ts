@@ -137,6 +137,21 @@ export function leaderText(leader: WeekLeader | null, today: string): string | n
   return `Most snow: ${leader.name} ${leader.text}${when ? `, peaking ${when}` : ''}`;
 }
 
+/**
+ * The run of days around a row's peak with at least `minIn` summit snow each (the briefing head's "Storm Wed–Thu");
+ * null when the row has no peak.
+ */
+export function stormSpan(row: WeekRow, minIn = 1): { from: string; to: string } | null {
+  const at = row.days.findIndex((d) => d.date === row.peakDate);
+  if (at < 0) return null;
+  const wet = (i: number) => (row.days[i]?.summitIn ?? 0) >= minIn;
+  let a = at;
+  let b = at;
+  while (a > 0 && wet(a - 1)) a--;
+  while (b < row.days.length - 1 && wet(b + 1)) b++;
+  return { from: row.days[a]?.date as string, to: row.days[b]?.date as string };
+}
+
 /** The single biggest summit day across every row (ties: the earliest date); null when no day has snow. */
 export function stormDay(rows: readonly WeekRow[]): { date: string; id: ResortId; summitIn: number } | null {
   let best: { date: string; id: ResortId; summitIn: number } | null = null;
