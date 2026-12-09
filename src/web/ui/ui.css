@@ -212,7 +212,7 @@ summary.disclosure::before {
   display: inline-block;
   flex: none;
   margin-right: 0.4em;
-  transition: rotate 0.15s;
+  transition: rotate var(--motion-fast) var(--ease-out);
 }
 
 details[open] > summary.disclosure::before {

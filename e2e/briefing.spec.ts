@@ -28,6 +28,10 @@ test('phones get a jump bar once the pick card has scrolled away; Wall leaves th
     return;
   }
   await expect(bar).toBeVisible();
+  const anim = () => page.locator('.brief-jump').evaluate((el) => getComputedStyle(el).animationName);
+  expect(await anim()).toBe('drop-in'); // the bar arrives with a cue (base.css motion scale), none under reduced motion
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await anim()).toBe('none');
   const fits = () => bar.evaluate((el) => el.scrollWidth <= el.clientWidth);
   await expect(bar.locator('.jump')).toHaveCount(7);
   await expect(bar.getByRole('link', { name: 'Weather' })).toHaveAttribute('href', '#/weather');

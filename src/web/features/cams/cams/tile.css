@@ -64,6 +64,11 @@
   object-fit: contain;
 }
 
+/* a still becoming a player fades in rather than snapping */
+.cam-player {
+  animation: fade-in var(--motion) var(--ease-out);
+}
+
 .cam-is-stale .cam-img {
   filter: grayscale(0.85);
   opacity: 0.8;
