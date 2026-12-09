@@ -4,6 +4,7 @@ import { isObj } from '../../../shared/json.ts';
 import type { CsHit } from './camstreamer.ts';
 import type { ApiCall, DiscoveryRun } from './data-api.ts';
 import type { ThumbHit } from './keyless.ts';
+import type { ObsCand } from './observed.ts';
 import { CHANNEL_IDS } from './state.ts';
 
 export interface YtRaw {
@@ -16,6 +17,7 @@ export interface YtRaw {
   discovery: DiscoveryRun[];
   thumbs: ThumbHit[];
   etagCursor: number; // round-robin position after this tick's ETag HEADs
+  obs: ObsCand[]; // page-observed candidates (observed.ts), computed once in fetch
 }
 
 const isStatus = (v: unknown) => v === null || (typeof v === 'number' && Number.isInteger(v));
@@ -38,6 +40,9 @@ function isRun(v: unknown): v is DiscoveryRun {
 export function isYtRaw(v: unknown): v is YtRaw {
   if (!isObj(v) || v.v !== 1 || !isStrArr(v.pending) || typeof v.etagCursor !== 'number') return false;
   if (!Array.isArray(v.cs) || !Array.isArray(v.thumbs) || !Array.isArray(v.discovery)) return false;
+  if (!Array.isArray(v.obs) || !v.obs.every((c) => isObj(c) && typeof c.cam === 'string' && typeof c.id === 'string')) {
+    return false;
+  }
   return (
     v.cs.every((h) => isObj(h) && typeof h.cam === 'string' && isStatus(h.status)) &&
     v.thumbs.every((h) => isObj(h) && typeof h.cam === 'string' && typeof h.id === 'string' && isStatus(h.status)) &&

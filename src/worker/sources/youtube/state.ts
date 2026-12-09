@@ -61,6 +61,7 @@ export function initSlot(def: SlotDef): YtSlotState {
     etagAt: null,
     csMisses: 0,
     seed: def.seed ?? null,
+    observed: null,
   };
 }
 

@@ -6,17 +6,19 @@ import { isoToMs } from '../../../shared/time.ts';
 import type { YtChannel, YtSlotState, YtState } from '../../../shared/types.ts';
 import { type CsHit, csCandidate } from './camstreamer.ts';
 import type { ApiCall, DiscoveryRun, VideoItem } from './data-api.ts';
+import type { ObsCand } from './observed.ts';
 import { channelIds, DEF_BY_CAM, matchSlot, SLOT_DEFS, type SlotDef, setVideo } from './state.ts';
 
 const DEATH_RETRIES = 3; // the immediate run plus the next 2 youtube ticks
 
-export function isLive(it: VideoItem | undefined, channel: YtChannel): it is VideoItem {
+/** `anyChannel`: the resort's own page vouched for the video (observed.ts), so its channel is not checked. */
+export function isLive(it: VideoItem | undefined, channel: YtChannel, anyChannel = false): it is VideoItem {
   return (
     it !== undefined &&
     it.snippet?.liveBroadcastContent === 'live' &&
     !it.liveStreamingDetails?.actualEndTime &&
     it.status?.embeddable !== false &&
-    channelIds(channel).includes(it.snippet?.channelId ?? '')
+    (anyChannel || channelIds(channel).includes(it.snippet?.channelId ?? ''))
   );
 }
 
@@ -70,8 +72,14 @@ function remember(st: YtState, id: string, channel: YtChannel, it: VideoItem | u
   st.seen[id] = { channel, title: titleOf(it), live: isLive(it, channel), checkedAt: now };
 }
 
-/** Applies the per-tick videos.list answer (call.items must be non-null). */
-export function applyLiveness(st: YtState, call: ApiCall, hits: readonly CsHit[], now: number): void {
+/** Applies the per-tick videos.list answer (call.items must be non-null); `obs`: page-observed candidates. */
+export function applyLiveness(
+  st: YtState,
+  call: ApiCall,
+  hits: readonly CsHit[],
+  now: number,
+  obs: readonly ObsCand[] = [],
+): void {
   const byId = new Map((call.items ?? []).map((it) => [it.id, it]));
   const wasLive = liveMap(st);
   const chanOf = new Map<string, YtChannel>();
@@ -87,6 +95,10 @@ export function applyLiveness(st: YtState, call: ApiCall, hits: readonly CsHit[]
     if (!chanOf.has(id)) chanOf.set(id, def.channel);
     candidates.push([def, id]);
   }
+  for (const c of obs) {
+    const def = DEF_BY_CAM.get(c.cam);
+    if (def && !chanOf.has(c.id)) chanOf.set(c.id, def.channel);
+  }
   for (const id of call.ids) {
     const ch = chanOf.get(id);
     if (ch) remember(st, id, ch, byId.get(id), now);
@@ -97,7 +109,7 @@ export function applyLiveness(st: YtState, call: ApiCall, hits: readonly CsHit[]
     const s = st.slots[def.cam];
     if (!s?.videoId || !call.ids.includes(s.videoId)) continue;
     const it = byId.get(s.videoId);
-    if (!isLive(it, def.channel)) {
+    if (!isLive(it, def.channel, s.observed === s.videoId)) {
       setDead(s, now);
       continue;
     }
@@ -114,6 +126,14 @@ export function applyLiveness(st: YtState, call: ApiCall, hits: readonly CsHit[]
     if (st.slots[def.cam]?.videoId === id || !isLive(it, def.channel)) continue;
     const target = matchSlot(def.channel, titleOf(it)); // accepted only when the title matches a slot
     if (target) offerLive(st, target, it, now);
+  }
+  for (const c of obs) {
+    const def = DEF_BY_CAM.get(c.cam);
+    const s = st.slots[c.cam];
+    const it = byId.get(c.id);
+    if (!def || !s || s.status === 'live' || s.videoId === c.id || !isLive(it, def.channel, true)) continue;
+    offerLive(st, def, it, now); // the page is the trust anchor: whatever its channel
+    s.observed = c.id;
   }
   markDeaths(st, wasLive, now);
 }

@@ -4,7 +4,7 @@ import type { CHANNELS } from '../../../config/youtube.ts';
 
 export type YtChannel = keyof typeof CHANNELS;
 export type YtStatus = 'live' | 'offline' | 'unknown';
-export type YtSource = 'api' | 'camstreamer' | 'seed' | 'etag';
+export type YtSource = 'api' | 'camstreamer' | 'seed' | 'etag' | 'page'; // page: the resort's webcam page (obs:yt)
 
 export interface YtSlotState {
   videoId: string | null;
@@ -22,6 +22,7 @@ export interface YtSlotState {
   etagAt: number | null;
   csMisses: number; // consecutive CamStreamer "not live" answers
   seed?: string | null; // the config seed this slot was last reconciled with (state.ts readState)
+  observed?: string | null; // the page-observed id this slot last adopted (youtube/observed.ts); its channel is trusted
 }
 export interface YtSeen {
   channel: YtChannel;

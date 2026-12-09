@@ -83,8 +83,8 @@ export async function fetchVideos(fx: FetchX, key: string, ids: readonly string[
   return { status: r.status, ids: asked, items: r.json === null ? null : videoItems(r.json) };
 }
 
-/** IDs for the per-tick liveness call: every slot ID plus the CamStreamer candidates (<= 50). */
-export function livenessIds(st: YtState, hits: readonly CsHit[]): string[] {
+/** IDs for the per-tick liveness call: every slot ID, the CamStreamer candidates, then page candidates (<= 50). */
+export function livenessIds(st: YtState, hits: readonly CsHit[], observed: readonly string[] = []): string[] {
   const ids = new Set<string>();
   for (const def of SLOT_DEFS) {
     const id = st.slots[def.cam]?.videoId;
@@ -94,6 +94,7 @@ export function livenessIds(st: YtState, hits: readonly CsHit[]): string[] {
     const id = csCandidate(h);
     if (id && DEF_BY_CAM.has(h.cam)) ids.add(id);
   }
+  for (const id of observed) ids.add(id);
   return [...ids].slice(0, MAX_IDS);
 }
 

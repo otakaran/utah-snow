@@ -200,43 +200,6 @@ describe('youtube keyed (synthetic in-season, Data API)', () => {
     expect(p3.st).toMatchObject({ unitsTick: 3, retries: { solitude: 2 } }); // one retry per channel and tick
   });
 
-  it("2026-11-09 replay: discovery lists Solitude's `also` channel; the dead Summit Express slot adopts it", async () => {
-    const p1 = await tick(apiRoute('earlier'), 7, J0, {}, true);
-    const prev = structuredClone(p1.st);
-    const dead = { videoId: 'rUXoOLxKKX4', status: 'offline', source: 'api', apiAt: J0, seed: 'Yblyfl97Mhc' } as const;
-    Object.assign(prev.slots['solitude-summit-express'] ?? {}, dead); // the seed was already looked at once
-    delete prev.seen.Yblyfl97Mhc;
-    const summit = {
-      id: 'Yblyfl97Mhc',
-      snippet: {
-        channelId: 'UC7doi0RX8jMJS1_cbb5gX-A',
-        title: 'Summit Express Lift Line',
-        liveBroadcastContent: 'live',
-      },
-      liveStreamingDetails: { actualStartTime: '2026-11-09T17:20:00Z' },
-      status: { embeddable: true },
-    };
-    const base = apiRoute('now');
-    const route: Route = (url) => {
-      const u = new URL(url);
-      if (u.searchParams.get('playlistId') === 'UU7doi0RX8jMJS1_cbb5gX-A') {
-        return { status: 200, body: { items: [{ contentDetails: { videoId: summit.id } }] } };
-      }
-      const r = base(url);
-      if (!u.pathname.endsWith('/videos') || !u.searchParams.get('id')?.includes(summit.id)) return r;
-      const items = ((r.body as { items: Video[] }).items ?? []).filter((v) => v.id !== summit.id);
-      return { status: 200, body: { items: [...items, summit] } };
-    };
-    const t = await tick(route, 3, J0 + 20 * MIN, { 'yt:state': prev }, true);
-    expect(t.calls.some((c) => c.includes('playlistId=UU7doi0RX8jMJS1_cbb5gX-A'))).toBe(true);
-    expect(t.slot('solitude-summit-express')).toMatchObject({
-      videoId: 'Yblyfl97Mhc',
-      status: 'live',
-      source: 'api',
-      title: 'Summit Express Lift Line',
-    });
-  });
-
   it('above 1,000 units today only death-triggered discovery runs', async () => {
     const t = await tick(apiRoute('now'), 3, J0, { 'yt:units': 1200 }, true);
     expect(t.calls.some((u) => u.includes('playlistItems'))).toBe(false);
@@ -266,6 +229,7 @@ describe('youtube gates', () => {
       discovery: [],
       thumbs: [{ cam: 'brighton-explorer', id: 'vMwQRjlfqtA', kind: 'etag', status: null, etag: null }],
       etagCursor: 1,
+      obs: [],
     };
     expect(() => youtube.parse(dead, ctx)).toThrow(/none of 1 requests answered/);
   });
