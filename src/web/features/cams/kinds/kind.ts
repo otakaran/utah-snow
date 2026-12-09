@@ -20,6 +20,9 @@ export interface KindSpec {
   isPlaceholder?: (img: HTMLImageElement) => boolean;
   /** The URL to use instead once a placeholder was seen; later refreshes of that cam and variant keep using it. */
   altUrl?: (url: string) => string | null;
+  /** A small tile's still from the detail URL, where the card size is too soft for it (YouTube: the 480 px hq
+   * thumbnail, not the 320 px card one, on a 176 px phone column at 3x). Without it a small tile uses the card URL. */
+  smallUrl?: (detailUrl: string) => string;
   /** False for cams that must never start playing on their own (wall autoplay). */
   autoplay?: (def: CamDef) => boolean;
   /** A caption line saying what the picture is when it is not a camera view (a road sign, dark while it has no message). */

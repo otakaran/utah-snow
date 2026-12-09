@@ -84,6 +84,15 @@ test('cams: a still far below the fold is requested only once it nears the scree
   await expect(last.locator('.cam-img')).toHaveCount(1);
 });
 
+// A phone's two gallery columns (about 176 px) load the card still: Prism's 360 px, not its 300 KB 1080 px one.
+test('cams: phone gallery columns load the card-size still, wider screens the detail one', async ({ page }) => {
+  await page.goto('/#/cams');
+  const img = page.getByTestId('cams-alta').locator('li:not(.cam-lead) [data-kind="prism"] .cam-img').first();
+  await img.scrollIntoViewIfNeeded();
+  const phone = (page.viewportSize()?.width ?? 0) < 600;
+  await expect(img).toHaveAttribute('src', phone ? /\/360\.jpg/ : /\/1080\.jpg/);
+});
+
 test('cams: road message signs are captioned as signs', async ({ page }) => {
   await page.goto('/#/cams');
   const signs = page.locator('[data-testid="cam-tile"][data-kind="udot_vms"]');

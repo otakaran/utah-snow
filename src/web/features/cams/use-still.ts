@@ -31,6 +31,8 @@ export interface StillOpts {
   frame?: string | null;
   /** Wait for load() before the first request (heavy GIFs in data saver). */
   deferred: boolean;
+  /** Maps the still URL to a smaller one (a small tile: KindSpec.smallUrl). */
+  shrink?: (url: string) => string;
   /** Request nothing until the tile is within half a viewport of the screen (not the wall, not the stake strip). */
   lazy?: boolean;
 }
@@ -58,7 +60,8 @@ export function useStill(o: StillOpts): Still {
   const kind = KINDS[o.def.kind];
   const urlAt = (now: number): string | null => {
     if (o.frame) return o.frame;
-    const url = stillUrl(o.def, o.state, o.variant, now);
+    const raw = stillUrl(o.def, o.state, o.variant, now);
+    const url = raw && o.shrink ? o.shrink(raw) : raw;
     return url && useAlt.has(key) ? (kind.altUrl?.(url) ?? url) : url;
   };
   const [near, setNear] = useState(!o.lazy || o.always);

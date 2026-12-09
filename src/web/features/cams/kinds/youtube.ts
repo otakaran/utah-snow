@@ -23,4 +23,5 @@ export const youtube: KindSpec = {
   vars: (def, state) => ({ id: ytVideoId(def.id, state) }),
   isPlaceholder: (img) => img.naturalWidth === 120,
   altUrl: ytHqFallback,
+  smallUrl: (url) => ytHqFallback(url) ?? url,
 };
