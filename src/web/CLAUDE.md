@@ -12,7 +12,7 @@ Shell: `main.tsx` (build guard, router, stores, theme), `app.tsx` (header, `Outl
   undo), wall (`config/wall.ts` sets; fixed pages, the featured cam swapped out of its page, short pages topped up with ★ road cams, nights via `nightCams`; WeekStrip; WallWeather every `wx` pages; under `WALL_MIN_WIDTH`: WallLaunch),
   weather (`?r=` or the crew pick; week lanes, outlook columns, 48 h lanes on `ui/Chart`; briefing §06 is its teaser).
 - cams (CamTile + `cam-tile/`, CamGallery, StakeRow, CamsPage, players, Lightbox Scrubber): every gallery lists cams via cam-view `visibleCams()` (dedupes fallback twins; offlineGated UDOT cams need `online: true`) and `leadCam()`.
-  A still of `''` from `/api/cams` means no picture ("No preview", or a play face when live; captions say why: `NO_AGE`); stills load within a viewport of the screen (`onceNear`), card size in phone columns; `KindSpec.caption` names message signs.
+  A still of `''` from `/api/cams` means no picture ("No preview", or a play face when live; captions say why: `NO_AGE`); stills load within half a viewport of the screen (`onceNear`), card size in phone columns; `KindSpec.caption` names message signs.
 - `ui/`: presentational pieces (+ ui, forms, overlays, shell, jumpbar, countdown, chart css); never imports a feature. `shell/header.css`: under
   600 px the header is compact (no wordmark, weekday or long base label; the zone stays). `Section` sets `id` = its testid: the `JumpBar` target. `Countdown`: days to first chair.
 

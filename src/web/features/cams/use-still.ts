@@ -2,7 +2,7 @@
 // screen and the page is visible (the wall skips both checks). A new picture is preloaded with `new Image()` and
 // swapped in on load, so there is no flicker. A failed load keeps the last picture, marks the tile stale and backs
 // off exponentially up to 10 min. Images are plain: no crossorigin, no fetch, no canvas, never a Referer. A `lazy`
-// tile requests nothing until it is within a viewport of the screen (lib/visibility.ts onceNear).
+// tile requests nothing until it is within half a viewport of the screen (lib/visibility.ts onceNear).
 import type { RefObject } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { CamDef } from '../../../shared/types.ts';
@@ -31,7 +31,7 @@ export interface StillOpts {
   frame?: string | null;
   /** Wait for load() before the first request (heavy GIFs in data saver). */
   deferred: boolean;
-  /** Request nothing until the tile is within a viewport of the screen (not the wall, not the stake strip). */
+  /** Request nothing until the tile is within half a viewport of the screen (not the wall, not the stake strip). */
   lazy?: boolean;
 }
 
@@ -43,7 +43,7 @@ export interface Still {
   failed: boolean;
   /** The current src never loaded: show the empty plate instead of a broken image. */
   broken: boolean;
-  /** A lazy tile still far off screen: nothing requested yet (a blank plate, not "No preview"). */
+  /** A lazy tile with a picture to show, still far off screen: nothing requested yet (a blank plate, not "No preview"). */
   pending: boolean;
   onLoad: (e: Event) => void;
   onError: () => void;
@@ -164,5 +164,5 @@ export function useStill(o: StillOpts): Still {
     setFailed(true);
     setBroken(true);
   };
-  return { src, loadedAt, failed, broken, pending: !near && src === null, onLoad, onError, refresh };
+  return { src, loadedAt, failed, broken, pending: !near && src === null && pictured, onLoad, onError, refresh };
 }

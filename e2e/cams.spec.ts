@@ -74,6 +74,16 @@ test('cams: a live YouTube cam with no preview picture gets a play face and says
   await expect(tile.locator('.cam-play')).toHaveCount(0);
 });
 
+// 2026-12-09: the browser's own loading="lazy" margin fetched 44 stills (4.2 MB) on a phone before any scroll.
+test('cams: a still far below the fold is requested only once it nears the screen', async ({ page }) => {
+  await page.goto('/#/cams');
+  await expect(page.locator('.cam-img').first()).toBeVisible();
+  const last = page.getByTestId('cam-tile').last();
+  await expect(last.locator('.cam-img')).toHaveCount(0);
+  await last.scrollIntoViewIfNeeded();
+  await expect(last.locator('.cam-img')).toHaveCount(1);
+});
+
 test('cams: road message signs are captioned as signs', async ({ page }) => {
   await page.goto('/#/cams');
   const signs = page.locator('[data-testid="cam-tile"][data-kind="udot_vms"]');

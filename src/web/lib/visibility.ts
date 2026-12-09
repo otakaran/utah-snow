@@ -89,7 +89,7 @@ let nearObserver: IntersectionObserver | null = null;
 const nearWatchers = new Map<Element, () => void>();
 
 /**
- * Calls `cb` once when `el` comes within one viewport height of the screen (stills load just before they scroll in:
+ * Calls `cb` once when `el` comes within half a viewport height of the screen (stills load just before they scroll in:
  * the browser's own loading="lazy" margin is 1250-2500 px, about half a phone page of pictures). Returns the
  * unsubscribe; without IntersectionObserver `cb` runs right away.
  */
@@ -108,7 +108,7 @@ export function onceNear(el: Element, cb: () => void): () => void {
         run?.();
       }
     },
-    { rootMargin: '100% 0px' },
+    { rootMargin: '50% 0px' },
   );
   nearWatchers.set(el, cb);
   nearObserver.observe(el);
