@@ -1,7 +1,8 @@
 # Scheduled strict health check (spec §11): 14:00 and 23:00 UTC. Never opens an issue. The run goes red only when
-# the body says `sustained: true` (a strict failure nothing heals by itself: api/health/sustained.ts), or when the
-# site gives no JSON body on two tries 60 s apart. Every other failure or warning (an upstream outage within grace,
-# a cpu-suspect job, a needs-code watch site) is a run annotation on a green run.
+# the body says `sustained: true` (a strict failure nothing heals by itself: api/health/sustained.ts), when the site
+# gives no JSON body on two tries 60 s apart, or when a build without the field (a rollback) fails strict. Every
+# other failure or warning (an upstream outage within grace, a cpu-suspect job, a needs-code watch site) is a run
+# annotation on a green run.
 name: Health
 
 on:
@@ -40,6 +41,11 @@ jobs:
           warnings=$(jq -r '(.warnings // []) | join(", ")' health.json)
           if [ "$(jq -r '.sustained' health.json)" = true ]; then
             echo "::error title=Sustained health failure::$failures"
+            exit 1
+          fi
+          # A build without `sustained` (a rollback): any strict failure is red, as before the field existed.
+          if jq -e '.ok == false and .sustained == null' health.json > /dev/null; then
+            echo "::error title=Health failure (no sustained field)::$failures"
             exit 1
           fi
           if [ -n "$failures" ]; then echo "::warning title=Health failures (not sustained)::$failures"; fi
