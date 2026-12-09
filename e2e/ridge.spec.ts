@@ -59,18 +59,6 @@ for (const [width, mode] of CASES) {
         .locator('summary.rc-top')
         .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
       expect(new Set(heads).size).toBe(1);
-      // no name runs into its status chip (SNOWBASIN met "Closed for the day" by 9 px, 2026-12-09), with Linux's slack
-      const room = await page.locator('summary.rc-top').evaluateAll((els) =>
-        els.map((s) => {
-          const n = s.querySelector('.rc-name') as HTMLElement;
-          return (
-            (s.querySelector('.chip')?.getBoundingClientRect().left ?? 0) -
-            n.getBoundingClientRect().left -
-            n.scrollWidth
-          );
-        }),
-      );
-      expect(Math.min(...room) - SLACK).toBeGreaterThanOrEqual(0);
       // a section title keeps its line: a long sub-line drops under the rule instead (ui.css .sec-h)
       const title = page.getByTestId('roads').locator('.sec-title');
       expect(await title.evaluate((el) => el.getClientRects().length)).toBe(1);

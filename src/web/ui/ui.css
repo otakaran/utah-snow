@@ -113,8 +113,7 @@
   scroll-margin-top: var(--jump-h); /* clear of a sticky JumpBar (ui/jumpbar.css) */
 }
 
-/* a sub-line too long to share the title's line drops under the rule, right-aligned, instead of squeezing the
-   title to a word a line ("04 CANYON / ROADS" at 320 px, "04 ★ / SOLITUDE" on #/cams) */
+/* a sub-line too long for the title's line drops under the rule, never squeezing the title ("04 CANYON / ROADS") */
 .sec-h {
   display: flex;
   flex-wrap: wrap;
@@ -174,6 +173,28 @@
   border-color: transparent;
   background: var(--accent-gradient);
   color: var(--accent-ink);
+}
+
+/* one hover cue for every button, as the nav and jump chips have (pointer screens only) */
+.btn,
+.btn-icon {
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    border-color: var(--accent-ink);
+  }
+
+  .btn-icon:hover {
+    color: var(--accent);
+  }
 }
 
 .btn-icon {
