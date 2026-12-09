@@ -22,8 +22,9 @@
 }
 
 /* a stormy week (storm-line.ts): one line in the snow colour that opens #/weather; its 44 px tap target is padding
-   pulled back by a negative margin, so the head is no taller than the line */
+   pulled back by a negative margin, so the head is no taller than the line. The empty slot stays on a dry week. */
 .brief-head .brief-storm {
+  min-height: 1.4em;
   font: 800 var(--fs-caption) / 1.4 var(--font-display);
   letter-spacing: 0.06em;
   text-transform: uppercase;

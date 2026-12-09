@@ -41,13 +41,14 @@ function BriefingHeader({ now }: { now: number }) {
         {longDate(now)}
         {trip ? ` · ${trip}` : null}
       </p>
-      {storm ? (
-        <p class="brief-storm">
+      {/* the line's slot is kept on a dry or unknown week, so the pick card never drops when the snapshot lands */}
+      <p class="brief-storm" aria-hidden={storm ? undefined : 'true'}>
+        {storm ? (
           <a href={weatherHref(null)} data-testid="brief-storm">
             {storm} <span aria-hidden="true">→</span>
           </a>
-        </p>
-      ) : null}
+        ) : null}
+      </p>
     </section>
   );
 }

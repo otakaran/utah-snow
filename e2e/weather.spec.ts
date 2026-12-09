@@ -113,4 +113,6 @@ test('a dry week has no storm line', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('pick')).toBeVisible();
   await expect(page.getByTestId('brief-storm')).toHaveCount(0);
+  // its slot stays, so a stormy week arriving with the snapshot does not drop the pick card
+  expect(await page.locator('.brief-storm').evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(10);
 });
