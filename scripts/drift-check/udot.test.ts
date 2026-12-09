@@ -44,7 +44,7 @@ describe('aliasVerdict', () => {
     expect(aliasVerdict([look('f2', 'f1'), look('f2', 'f1')])).toBeNull();
   });
 
-  it('calls a frozen registry id drift only while the page id moves on', () => {
+  it('calls a frozen registry id stuck only while the page id moves on', () => {
     const frozen = [look('f2', 'old'), look('f3', 'old'), look('f4', 'old')];
     expect(aliasVerdict(frozen)).toBeNull();
     expect(aliasVerdict(frozen, true)).toBe('stuck');

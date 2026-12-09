@@ -1,13 +1,16 @@
-// (d) YouTube iframe ids and CamStreamer handles on the Solitude, Brighton and Deer Valley webcam pages vs the seeds
-// and handles in config/youtube.ts (the Deer Valley cams of config/cams/deer-valley.ts are reached only through
-// CamStreamer, so its seeds need not be on the page). Values only on the page get their YouTube title (keyless
-// oEmbed) and the slot whose title regex matches; a video YouTube no longer serves is a note, not drift. Seeds on the
-// page must also be the right camera: the first slot whose regex matches the seed's title has to be the one claiming it.
-// A seed missing from the page whose video still serves under its own slot's title is a note, not drift (Brighton
-// swapped its parking-lot iframe for Majestic Uphill in Dec 2026; the parking stream stayed live). Deer Valley lists
-// most CamStreamer handles only as click-to-play `data-stream-id` buttons.
+// (d) The YouTube iframe ids on the Solitude, Brighton and Deer Valley webcam pages, judged against what the live
+// site serves (GET /api/cams), never against config seeds: production discovery follows id changes by itself. Each
+// page video gets its title (keyless oEmbed) and the first slot whose title regex matches (as the Worker's
+// matchSlot). Served by the site -> fine. The slot is live on another id -> a note. The slot is not live -> the
+// video goes into the `yt` observation, and the Worker adopts it (sources/youtube/observed.ts): that is how a stream
+// on a channel discovery cannot see (Solitude's Summit Express, 2026-11-09) reaches its slot. A title no slot
+// matches is a new upstream stream, a note. CamStreamer handles (Deer Valley lists most as click-to-play
+// `data-stream-id` buttons) are compared with config: differences are notes.
+import { SITE } from '../../config/site.ts';
 import { SLOTS, type YtSlot } from '../../config/youtube.ts';
-import { obj, str, tryJson } from '../../src/shared/json.ts';
+import { arr, obj, str, tryJson } from '../../src/shared/json.ts';
+import { OBS_LIMITS } from '../../src/shared/observe.ts';
+import type { ObsVideo } from '../../src/shared/types.ts';
 import { newSite, type SiteResult } from './diff.ts';
 import { capture, get, pageFailed } from './http.ts';
 
@@ -23,12 +26,45 @@ const CS_BUTTON_RE = /data-stream-id="([A-Za-z0-9]{20,})"/g;
 const YT_ID_RE = new RegExp(YT_RE.source); // first match only
 const GONE = new Set([400, 401, 404]); // oEmbed for a removed, private or malformed video
 
-interface Video {
-  title: string | null;
-  gone: boolean;
+/** What the site serves per cam id: its YouTube id and whether it is live. */
+export type Served = ReadonlyMap<string, { live: boolean; videoId: string | null }>;
+
+/** GET /api/cams of the live site, or why it could not be read (then no YouTube page is judged). */
+export async function servedCams(): Promise<Served | string> {
+  const got = await get(`${SITE.origin}/api/cams`, { accept: 'application/json' });
+  if (!got.ok) return got.reason;
+  const cams = arr(obj(tryJson(got.text))?.cams);
+  if (cams.length === 0) return 'no cams in the answer';
+  const out = new Map<string, { live: boolean; videoId: string | null }>();
+  for (const c of cams.map((x) => obj(x) ?? {})) {
+    const live = obj(c.live);
+    const id = str(c.id);
+    if (id) out.set(id, { live: c.status === 'live', videoId: live?.type === 'youtube' ? str(live.videoId) : null });
+  }
+  return out;
 }
 
-async function video(id: string): Promise<Video> {
+export type Verdict = { kind: 'ok' } | { kind: 'note'; text: string } | { kind: 'heal'; cam: string; text: string };
+
+/** How one page video compares with the site (pure). */
+export function judge(slots: readonly YtSlot[], served: Served, id: string, title: string | null): Verdict {
+  if ([...served.values()].some((s) => s.videoId === id)) return { kind: 'ok' };
+  if (title === null) return { kind: 'note', text: `no title for \`${id}\`, so it was not judged` };
+  const slot = slots.find((s) => s.re.test(title));
+  if (!slot)
+    return { kind: 'note', text: `new upstream stream "${title}" (\`${id}\`): no slot matches; nothing broken` };
+  const s = served.get(slot.cam);
+  if (s?.live) {
+    return {
+      kind: 'note',
+      text: `the page shows \`${id}\` "${title}"; the site serves ${slot.cam} live on \`${s.videoId}\``,
+    };
+  }
+  const was = s?.videoId ? `\`${s.videoId}\`, not live` : 'nothing';
+  return { kind: 'heal', cam: slot.cam, text: `${slot.cam}: sent \`${id}\` "${title}" (the site served ${was})` };
+}
+
+async function title(id: string): Promise<{ title: string | null; gone: boolean }> {
   const watch = encodeURIComponent(`https://www.youtube.com/watch?v=${id}`);
   const got = await get(`https://www.youtube.com/oembed?format=json&url=${watch}`, { accept: 'application/json' });
   if (got.ok) return { title: str(obj(tryJson(got.text))?.title), gone: false };
@@ -40,82 +76,49 @@ export function pageHandles(html: string): string[] {
   return [...new Set([...capture(html, CS_RE), ...capture(html, CS_BUTTON_RE)])];
 }
 
-/**
- * Why seed `id` is on the wrong slot, or null: the first slot (config order, as the Worker's matchSlot) whose regex
- * matches the video's title must be the slot that seeds it. An unknown title or one no slot matches is no verdict.
- */
-export function seedMismatch(slots: readonly YtSlot[], id: string, title: string | null): string | null {
-  const owner = slots.find((s) => s.seed === id);
-  if (!owner || title === null) return null;
-  const first = slots.find((s) => s.re.test(title));
-  if (!first || first.cam === owner.cam) return null;
-  return `\`${id}\` is seeded on ${owner.cam} but its title "${title}" matches ${first.cam}`;
-}
-
-/** A seed off the page is kept when its video still serves a title whose first-matching slot is the seed's own. */
-export function seedStillServes(slots: readonly YtSlot[], id: string, title: string | null): boolean {
-  const owner = slots.find((s) => s.seed === id);
-  return !!owner && title !== null && slots.find((s) => s.re.test(title))?.cam === owner.cam;
-}
-
 /** The YouTube id a CamStreamer handle redirects to (HEAD, redirect manual, as the Worker does). */
 async function resolveHandle(handle: string): Promise<string | null> {
   const got = await get(`https://camstreamer.com/embed/${handle}`, { head: true, manual: true });
   return got.ok ? (YT_ID_RE.exec(got.location ?? '')?.[1] ?? null) : null;
 }
 
-/** '"Ontario Snowstake" -> slot deer-valley-ontario-snowstake-live': the first slot whose title regex matches. */
-function videoLabel(slots: readonly YtSlot[], { title }: Video): string {
-  if (title === null) return 'title unknown';
-  const cam = slots.find((s) => s.re.test(title))?.cam;
-  return `"${title}"${cam ? ` -> slot ${cam}` : ', no slot matches'}`;
-}
-
-export async function checkYoutube(resort: Resort): Promise<SiteResult> {
+export async function checkYoutube(resort: Resort, served: Served | string): Promise<SiteResult> {
   const { site, url } = PAGES[resort];
   const r = newSite(site, url);
   const page = await get(url);
   if (!page.ok) return pageFailed(r, 'the webcam page', page);
-  const slots: readonly YtSlot[] = SLOTS[resort];
-  const labels: Record<string, string> = {};
-  for (const s of slots) {
-    if (s.seed) labels[s.seed] = s.cam;
-    if (s.camstreamer) labels[s.camstreamer] = s.cam;
+  if (typeof served === 'string') {
+    r.unreachable = `the site's /api/cams: ${served}`;
+    return r;
   }
-  const seeds = slots.flatMap((s) => (s.seed ? [s.seed] : []));
+  const slots: readonly YtSlot[] = SLOTS[resort];
+  const ids = capture(page.text, YT_RE);
   const handles = slots.flatMap((s) => (s.camstreamer ? [s.camstreamer] : []));
+  if (ids.length === 0 && handles.length === 0) r.needsCode.push('no YouTube iframes on the page (layout changed)');
 
-  const ids: string[] = [];
-  for (const id of capture(page.text, YT_RE)) {
-    const v = await video(id);
-    if (seeds.includes(id)) {
-      ids.push(id);
-      if (v.title === null) r.notes.push(`no title for seed ${id} (${labels[id]}), so its slot was not checked`);
-      const wrong = seedMismatch(slots, id, v.title);
-      if (wrong) r.problems.push(wrong);
+  const heal: ObsVideo[] = [];
+  for (const id of ids) {
+    const v = await title(id);
+    if (v.gone) {
+      r.notes.push(`the page embeds \`${id}\`, which YouTube no longer serves`);
       continue;
     }
-    if (v.gone) r.notes.push(`the page embeds ${id}, which YouTube no longer serves; ignored`);
-    else ids.push(id);
-    labels[id] = videoLabel(slots, v);
+    const verdict = judge(slots, served, id, v.title);
+    if (verdict.kind === 'note') r.notes.push(verdict.text);
+    if (verdict.kind !== 'heal' || heal.length >= OBS_LIMITS.videos) continue;
+    heal.push({ id, title: (v.title ?? '').slice(0, OBS_LIMITS.title) });
+    r.healed.push(verdict.text);
   }
-  if (handles.length === 0) {
-    for (const id of seeds.filter((x) => !ids.includes(x))) {
-      const { title } = await video(id);
-      if (!seedStillServes(slots, id, title)) continue;
-      ids.push(id);
-      r.notes.push(`seed ${id} (${labels[id]}) is not on the page but still serves "${title}"; kept`);
-    }
-  }
+  r.observe = { yt: { [resort]: heal } }; // [] says "the page was read and nothing needs adopting"
+
+  const labels: Record<string, string> = {};
+  for (const s of slots) if (s.camstreamer) labels[s.camstreamer] = s.cam;
   const live = pageHandles(page.text);
-  for (const h of live.filter((h) => !handles.includes(h))) {
+  for (const h of live.filter((x) => !handles.includes(x))) {
     const id = await resolveHandle(h);
-    labels[h] = id ? `${id} ${videoLabel(slots, await video(id))}` : 'does not resolve to a YouTube id';
+    const t = id ? (await title(id)).title : null;
+    labels[h] = id ? `${id}${t ? ` "${t}"` : ''}` : 'does not resolve to a YouTube id';
   }
-  // Deer Valley shows only CamStreamer iframes: its seeds are runtime hints, so only unknown page ids count there.
-  r.checks.push(
-    { what: 'YouTube iframe ids vs seeds', expected: seeds, live: ids, labels, subset: handles.length > 0 },
-    { what: 'CamStreamer handles', expected: handles, live, labels },
-  );
+  if (handles.length > 0) r.checks.push({ what: 'CamStreamer handles', expected: handles, live, labels });
   return r;
 }
