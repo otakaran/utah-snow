@@ -106,6 +106,7 @@
 
 .rc-snow dt,
 .rc-facts dt {
+  align-self: end; /* a one-line label sits on the line of its neighbour's wrapped one */
   color: var(--text-dim);
   font: 700 var(--fs-5) / 1.2 var(--font-display);
   letter-spacing: 0.1em;
@@ -128,6 +129,20 @@
   text-shadow: 0 0 14px var(--snow-glow);
 }
 
+/* zeros recede (lib/format.ts isDrySnow): on a dry morning six glowing 0.0s hid the one card that had snow */
+.rc-snow .is-dry {
+  color: var(--text-dim);
+  text-shadow: none;
+}
+
+/* no number (an old report): a thin dim dash, never the heavy glowing bar that read as a loading skeleton */
+.rc-snow .rc-big.is-none {
+  color: var(--text-dim);
+  font-family: var(--font-body);
+  font-weight: 400;
+  text-shadow: none;
+}
+
 .rc-unit {
   margin-left: 0.04em;
   font-size: 0.5em;
@@ -148,9 +163,13 @@
   margin: 0;
 }
 
+/* each fact is a label row and a value row on the grid's own rows (subgrid): labels sit on one line, values right
+   under them on the next, so a value that wraps (the summit wind) no longer drops its neighbours to its last line */
 .rc-facts div {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 2px;
   min-width: 0;
   padding-bottom: var(--space-1);
   border-bottom: 1px dotted var(--line);
@@ -161,7 +180,8 @@
 }
 
 .rc-facts dd {
-  margin: auto 0 0; /* values share a baseline when a label wraps */
+  align-self: start;
+  margin: 0;
   font-size: var(--fs-4);
   font-weight: 600;
   overflow-wrap: anywhere;

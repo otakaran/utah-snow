@@ -2,7 +2,8 @@
 // allowed to scroll sideways). DV's live stake falls back to its still; Brighton's Ski Utah stake is omitted until
 // /api/cams calls it fresh. Live is offered only where the cam streams (not Alta, DV-still or Brighton). Stake tiles
 // keep refreshing in data saver, every 10 min (stakeEveryS). Each tile's caption carries [Timelapse] while /api/cams
-// reports its list available (CamTile opens the Scrubber in its Lightbox).
+// reports its list available (CamTile opens the Scrubber in its Lightbox). Not lazy: a tile scrolled sideways in the
+// strip would only load once swiped into view.
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { ALTA_BOARD } from '../../../../config/cams/alta.ts';
@@ -49,6 +50,7 @@ export function StakeRow({ pick = null, no, overlay }: Props) {
               variant="card"
               pick={pick}
               keepFresh
+              lazy={false}
               everyS={stakeEveryS(def, saver)}
               note={def.id === ALTA_BOARD.cam ? altaBoard(now) : undefined}
               overlay={overlay?.(def)}

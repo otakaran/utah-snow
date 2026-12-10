@@ -144,9 +144,11 @@
   --nac-ink-extreme: #ffffff;
 
   /* fonts: 2 self-hosted families, plus the system monospace for ids */
-  --font-display: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --font-display:
+    "Barlow Condensed", "Barlow Condensed Fallback", "Barlow Condensed Fallback Narrow", "Roboto Condensed", sans-serif;
   --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-num: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --font-num:
+    "Barlow Condensed", "Barlow Condensed Fallback", "Barlow Condensed Fallback Narrow", "Roboto Condensed", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --num-features: "tnum" 1, "lnum" 1; /* font-feature-settings for every number */
 

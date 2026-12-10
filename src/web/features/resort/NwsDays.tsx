@@ -5,7 +5,7 @@
 import { formatLocalDate } from '../../../shared/time.ts';
 import type { Block, NwsDay, PointForecast } from '../../../shared/types.ts';
 import { fmt, type Units } from '../../../shared/units.ts';
-import { clockRel, qty } from '../../lib/format.ts';
+import { clockRel, isDrySnow, qty } from '../../lib/format.ts';
 import { StatusChip } from '../../ui/StatusChip.tsx';
 import { levelStatus, range, windText } from '../conditions/index.ts';
 import { forecastData } from './resort-model.ts';
@@ -25,7 +25,13 @@ function DayRow({ d, today, elevFt, units }: { d: NwsDay; today: string; elevFt:
   return (
     <tr>
       <th scope="row">{dayName(d.date, today)}</th>
-      <td class="rs-num rs-snow">
+      <td
+        class={
+          isDrySnow(qty('snow', d.snowDayIn, units)) && isDrySnow(qty('snow', d.snowNightIn, units))
+            ? 'rs-num rs-dry'
+            : 'rs-num rs-snow'
+        }
+      >
         {qty('snow', d.snowDayIn, units)} <span class="rs-dim">/</span> {qty('snow', d.snowNightIn, units)}
       </td>
       <td class="rs-num">{range('temp', [d.tMinF, d.tMaxF], units)}</td>

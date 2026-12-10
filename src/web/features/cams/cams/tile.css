@@ -64,6 +64,11 @@
   object-fit: contain;
 }
 
+/* a still becoming a player fades in rather than snapping */
+.cam-player {
+  animation: fade-in var(--motion) var(--ease-out);
+}
+
 .cam-is-stale .cam-img {
   filter: grayscale(0.85);
   opacity: 0.8;
@@ -96,6 +101,34 @@
   height: 100%;
   padding: var(--space-2);
   color: var(--text-dim);
+}
+
+/* A live stream with no picture: a play disc in the LIVE colour and the action word, centred in the frame */
+.cam-face {
+  grid-auto-flow: column;
+  justify-content: center;
+  gap: var(--space-2);
+  background: radial-gradient(ellipse at 50% 55%, var(--bg-glow), var(--img-empty) 70%);
+  color: var(--text);
+}
+
+.cam-face-disc {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--live);
+  border-radius: 50%;
+  color: var(--live);
+}
+
+.cam-face-disc .icon {
+  margin-left: 2px; /* optical centre of the triangle */
+}
+
+.cam-hit:hover .cam-face-disc {
+  background: var(--live);
+  color: var(--on-live);
 }
 
 .cam-play,

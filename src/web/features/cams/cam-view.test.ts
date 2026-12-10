@@ -95,7 +95,7 @@ describe('ageLabel', () => {
     const passed = state(superior.id, { asOf: iso(NOW - 56 * MIN), checkedAt: iso(NOW - 55 * MIN) });
     expect(ageLabel(superior, passed, 'https://x/Superior.jpg', NOW - MIN, NOW)).toMatch(/^≤ \d+ min ago$/);
     expect(ageLabel(superior, passed, 'https://x/Superior.jpg', null, NOW)).toBe('loading…');
-    expect(ageLabel(superior, passed, 'https://x/Superior.jpg', null, NOW, true)).toBe('—'); // the first load failed
+    expect(ageLabel(superior, passed, 'https://x/Superior.jpg', null, NOW, true)).toBe('picture did not load');
   });
 
   it('a stale cam and a Roundshot at night show the real age of their picture', () => {
@@ -108,14 +108,24 @@ describe('ageLabel', () => {
   });
 
   // 2026-12-07: Snowbird Little Cloud (HDRelay, offline, asOf null) captioned "just now" over a 7.5 h old frame.
-  it('an offline cam shows the age of its picture when known, else a dash, never its load time', () => {
+  it('an offline cam shows the age of its picture when known, else says it is unknown, never its load time', () => {
     const cloud = CAM_BY_ID.get('snowbird-little-cloud');
     if (!cloud) throw new Error('fixture');
     const url = 'https://b15.hdrelay.com/snapshot?t=1';
     const offline = state(cloud.id, { status: 'offline', online: false });
-    expect(ageLabel(cloud, offline, url, NOW, NOW)).toBe('—');
+    expect(ageLabel(cloud, offline, url, NOW, NOW)).toBe('age unknown');
     const known = state(cloud.id, { status: 'offline', online: false, asOf: iso(NOW - 450 * MIN) });
     expect(ageLabel(cloud, known, url, NOW, NOW)).toBe('7 h ago');
+  });
+
+  // 2026-12-09: Brighton Parking Lot (live, still '' behind a static poster) said "—".
+  it('a live YouTube cam without a picture says why in words', () => {
+    const lot = CAM_BY_ID.get('brighton-parking-lot');
+    if (!lot) throw new Error('fixture');
+    const none = { card: '', detail: '', wall: '' };
+    expect(ageLabel(lot, state(lot.id, { status: 'live', online: true, still: none }), null, null, NOW)).toBe(
+      'live stream only',
+    );
   });
 });
 
@@ -140,10 +150,10 @@ describe('a YouTube cam the Worker sent no still for', () => {
   // 2026-11-15: an offline stream still loaded i.ytimg's grey 404 placeholder under "≤ 5 min ago"
   const offline = state(summit.id, { status: 'offline', online: false, live });
 
-  it('has no picture (config is not asked to rebuild the URL), an em dash for an age, and keeps its tile', () => {
+  it('has no picture (config is not asked to rebuild the URL), words for an age, and keeps its tile', () => {
     expect(stillUrl(summit, offline, 'card', NOW)).toBeNull();
     expect(stillUrl(summit, offline, 'detail', NOW)).toBeNull();
-    expect(ageLabel(summit, offline, null, null, NOW)).toBe('—');
+    expect(ageLabel(summit, offline, null, null, NOW)).toBe('offline, no picture');
     const states = new Map([[summit.id, offline]]);
     expect(shownCam(summit, states, NOW)).toBe(summit);
     expect(ids(visibleCams(SOLITUDE, states, 'detail', NOW))).toContain(summit.id);

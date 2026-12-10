@@ -108,6 +108,11 @@
 }
 
 /* the unit rides high like the pick card's: a half-size ″ on the baseline read as a hyphen ("0.0-") */
+.cam-inches-num.is-dry {
+  color: var(--text-dim);
+  text-shadow: none;
+}
+
 .cam-inches-num small {
   margin-left: 0.06em;
   font-size: 0.5em;

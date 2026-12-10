@@ -236,3 +236,14 @@ test.describe('phone width', () => {
     expect(new Set(got.nameHeights.map((h) => Math.round(h))).size).toBe(1);
   });
 });
+
+// The font swap: first-paint faces are preloaded; Barlow Condensed waits behind a metric-matched stand-in.
+test('fonts: first-paint faces preloaded, the display face behind a matched stand-in', async ({ page }) => {
+  await page.goto('/');
+  const got = await page.evaluate(() => ({
+    preload: [...document.querySelectorAll('link[rel="preload"][as="font"]')].map((l) => l.getAttribute('href')),
+    stack: getComputedStyle(document.querySelector('.app-nav a') as Element).fontFamily.replaceAll('"', ''),
+  }));
+  for (const f of ['condensed-900', 'condensed-800', '400']) expect(got.preload).toContain(`/fonts/barlow-${f}.woff2`);
+  expect(got.stack).toMatch(/^Barlow Condensed, Barlow Condensed Fallback,/);
+});

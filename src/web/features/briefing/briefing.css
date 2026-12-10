@@ -21,6 +21,28 @@
   font-size: var(--fs-5);
 }
 
+/* a stormy week (storm-line.ts): one line in the snow colour that opens #/weather; its 44 px tap target is padding
+   pulled back by a negative margin, so the head is no taller than the line. The empty slot stays on a dry week. */
+.brief-head .brief-storm {
+  min-height: 1.4em;
+  font: 800 var(--fs-caption) / 1.4 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.brief-storm a {
+  display: inline-block;
+  margin-block: calc((1.4em - var(--tap)) / 2);
+  padding-block: calc((var(--tap) - 1.4em) / 2);
+  color: var(--snow);
+  text-decoration: none;
+}
+
+.brief-storm a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 /* phone jump bar: pinned to the viewport top while the pick card is scrolled away (BriefJump toggles [hidden]) */
 .brief-jump {
   position: fixed;
@@ -29,6 +51,7 @@
   padding: env(safe-area-inset-top) var(--gutter) 0;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
+  animation: drop-in var(--motion) var(--ease-out);
 }
 
 /* all seven targets fit a 375 px phone without sideways scrolling: they need 346 px at the --space-1 padding, so

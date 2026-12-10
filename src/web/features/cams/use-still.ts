@@ -1,13 +1,14 @@
 // Still refresh for one tile (spec §8.3). The 5 s scheduler (lib/visibility.ts) runs it when due (refreshS), on
 // screen and the page is visible (the wall skips both checks). A new picture is preloaded with `new Image()` and
 // swapped in on load, so there is no flicker. A failed load keeps the last picture, marks the tile stale and backs
-// off exponentially up to 10 min. Images are plain: no crossorigin, no fetch, no canvas, never a Referer.
+// off exponentially up to 10 min. Images are plain: no crossorigin, no fetch, no canvas, never a Referer. A `lazy`
+// tile requests nothing until it is within half a viewport of the screen (lib/visibility.ts onceNear).
 import type { RefObject } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { CamDef } from '../../../shared/types.ts';
 import type { CamApiState } from '../../data/cams.ts';
 import { skewMs } from '../../data/snapshot.ts';
-import { schedule } from '../../lib/visibility.ts';
+import { onceNear, schedule } from '../../lib/visibility.ts';
 import { stillUrl, type Variant } from './cam-view.ts';
 import { KINDS } from './kinds/index.ts';
 
@@ -30,6 +31,10 @@ export interface StillOpts {
   frame?: string | null;
   /** Wait for load() before the first request (heavy GIFs in data saver). */
   deferred: boolean;
+  /** Maps the still URL to a smaller one (a small tile: KindSpec.smallUrl). */
+  shrink?: (url: string) => string;
+  /** Request nothing until the tile is within half a viewport of the screen (not the wall, not the stake strip). */
+  lazy?: boolean;
 }
 
 export interface Still {
@@ -40,6 +45,8 @@ export interface Still {
   failed: boolean;
   /** The current src never loaded: show the empty plate instead of a broken image. */
   broken: boolean;
+  /** A lazy tile with a picture to show, still far off screen: nothing requested yet (a blank plate, not "No preview"). */
+  pending: boolean;
   onLoad: (e: Event) => void;
   onError: () => void;
   /** Request a fresh picture now (taps, data saver). */
@@ -53,15 +60,19 @@ export function useStill(o: StillOpts): Still {
   const kind = KINDS[o.def.kind];
   const urlAt = (now: number): string | null => {
     if (o.frame) return o.frame;
-    const url = stillUrl(o.def, o.state, o.variant, now);
+    const raw = stillUrl(o.def, o.state, o.variant, now);
+    const url = raw && o.shrink ? o.shrink(raw) : raw;
     return url && useAlt.has(key) ? (kind.altUrl?.(url) ?? url) : url;
   };
-  const [src, setSrc] = useState<string | null>(() => (o.deferred ? null : urlAt(Date.now())));
+  const [near, setNear] = useState(!o.lazy || o.always);
+  const [src, setSrc] = useState<string | null>(() => (o.deferred || !near ? null : urlAt(Date.now())));
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [broken, setBroken] = useState(false);
   const srcRef = useRef(src);
   srcRef.current = src;
+  const nearRef = useRef(near);
+  nearRef.current = near;
   const fails = useRef(0);
   const lastTry = useRef(Date.now());
   const pending = useRef<HTMLImageElement | null>(null);
@@ -116,10 +127,15 @@ export function useStill(o: StillOpts): Still {
   const liveKey = o.state?.live ? JSON.stringify(o.state.live) : '';
   const pictured = urlAt(Date.now()) !== null;
   useEffect(() => {
-    if (o.deferred && !srcRef.current) return;
+    if (near || !o.el.current) return;
+    return onceNear(o.el.current, () => setNear(true));
+  }, [near, o.el]);
+
+  useEffect(() => {
+    if (!near || (o.deferred && !srcRef.current)) return;
     if (latest.current(Date.now())) refresh();
     else setSrc(null); // this cam has no picture: never keep another cam's
-  }, [key, o.frame, liveKey, o.deferred, pictured]);
+  }, [key, o.frame, liveKey, o.deferred, pictured, near]);
 
   useEffect(() => {
     if (!o.auto) return;
@@ -128,7 +144,7 @@ export function useStill(o: StillOpts): Still {
       el: o.el.current,
       always: o.always,
       dueAt: () =>
-        o.deferred && !srcRef.current
+        (o.deferred || !nearRef.current) && !srcRef.current
           ? Number.POSITIVE_INFINITY
           : lastTry.current + Math.min(period * 2 ** fails.current, Math.max(period, MAX_BACKOFF_MS)),
       run: refresh,
@@ -151,5 +167,5 @@ export function useStill(o: StillOpts): Still {
     setFailed(true);
     setBroken(true);
   };
-  return { src, loadedAt, failed, broken, onLoad, onError, refresh };
+  return { src, loadedAt, failed, broken, pending: !near && src === null && pictured, onLoad, onError, refresh };
 }

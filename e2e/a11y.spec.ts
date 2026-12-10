@@ -6,6 +6,21 @@ import { patchCams } from './wall-at.ts';
 
 const AT = '2026-10-12T15:00:00Z'; // pre-season: the trip-start preview
 
+test('a pointer over a button turns its edge accent, as nav links get a cue', async ({ page }) => {
+  await page.goto('/#/settings');
+  const btn = page.locator('.btn:not(.btn-primary):not(:disabled)').first();
+  await expect(btn).toBeVisible();
+  if (!(await page.evaluate(() => matchMedia('(hover: hover)').matches))) return; // touch screens keep the resting look
+  const accent = await page.evaluate(() => {
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--accent)';
+    document.body.append(probe);
+    return getComputedStyle(probe).color;
+  });
+  await btn.hover();
+  await expect(btn).toHaveCSS('border-color', accent);
+});
+
 test('every route has exactly one h1 and its own document.title', async ({ page }) => {
   const routes: [string, string][] = [
     ['/', 'Utah Snow'],
@@ -44,14 +59,21 @@ test.describe('320 px', () => {
     // The longest status word a card head carries (evenings): the chip stays on one line, the chevron in the card.
     const summaries = page.locator('summary.rc-top');
     await expect(summaries.first()).toBeVisible();
-    const overflow = await summaries.evaluateAll((els) =>
+    const got = await summaries.evaluateAll((els) =>
       els.map((el) => {
         const word = el.querySelector('.chip-word');
         if (word) word.textContent = 'Closed for the day';
-        return el.scrollWidth - el.clientWidth;
+        const name = el.querySelector('.rc-name') as HTMLElement;
+        const chip = el.querySelector('.chip')?.getBoundingClientRect().left ?? 0;
+        return {
+          overflow: el.scrollWidth - el.clientWidth,
+          room: chip - name.getBoundingClientRect().left - name.scrollWidth,
+        };
       }),
     );
-    expect(Math.max(...overflow)).toBeLessThanOrEqual(0);
+    expect(Math.max(...got.map((g) => g.overflow))).toBeLessThanOrEqual(0);
+    // ... and no name runs into it (SNOWBASIN met it by 9 px, 2026-12-09), with 8 px for Linux's wider text
+    expect(Math.min(...got.map((g) => g.room))).toBeGreaterThanOrEqual(8);
   });
 
   test('a live cam tile shows the ▶ without the "Play" word under the LIVE plate', async ({ page }) => {

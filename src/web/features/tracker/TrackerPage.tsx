@@ -95,6 +95,7 @@ function Notice() {
   const { undo } = n;
   return (
     <div
+      key={n.text}
       class={`trk-notice trk-notice-${n.tone}`}
       data-testid="tracker-notice"
       role={n.tone === 'bad' ? 'alert' : 'status'}

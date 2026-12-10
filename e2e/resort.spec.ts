@@ -11,9 +11,9 @@ const AT = '2027-01-05T13:30:00Z'; // a trip morning (06:30 MST): the head's par
 const PAGES = ['#/resort/alta', '#/resort/snowbasin', '#/cams'] as const;
 type Season = 'open' | 'preseason';
 
-function resortBody(id: string, season: Season): ResortSnapshot {
+function resortBody(id: string, season: Season, dry = false): ResortSnapshot {
   const open = season === 'open';
-  const n = (v: number): number | null => (open ? v : null);
+  const n = (v: number): number | null => (open ? (dry ? 0 : v) : null);
   return {
     ...{ id: id as ResortSnapshot['id'], season, seasonOpenedAt: open ? '2026-11-20' : null, operatingToday: open },
     snow: {
@@ -32,8 +32,9 @@ function resortBody(id: string, season: Season): ResortSnapshot {
   };
 }
 
-/** Pins the clock and the API Date header at AT and gives every resort block in /api/snapshot `season` data. */
-async function seasonAt(page: Page, season: Season): Promise<void> {
+/** Pins the clock and the API Date header at AT and gives every resort block in /api/snapshot `season` data (`dry`:
+ * every snow amount 0). */
+async function seasonAt(page: Page, season: Season, dry = false): Promise<void> {
   const ms = Date.parse(AT);
   await page.clock.setFixedTime(ms);
   await page.route('**/api/**', async (route) => {
@@ -43,7 +44,7 @@ async function seasonAt(page: Page, season: Season): Promise<void> {
       return route.fulfill({ response: res, headers });
     }
     const snap = (await res.json()) as { resorts: Record<string, { data: unknown }> };
-    for (const [id, block] of Object.entries(snap.resorts)) block.data = resortBody(id, season);
+    for (const [id, block] of Object.entries(snap.resorts)) block.data = resortBody(id, season, dry);
     delete headers['content-length'];
     delete headers['content-encoding'];
     return route.fulfill({ response: res, headers, body: JSON.stringify(snap) });
@@ -116,3 +117,15 @@ for (const season of ['open', 'preseason'] as const) {
     }
   });
 }
+
+// Zeros recede: on a dry morning the snow tiles print 0.0″ quiet; the head's big overnight number keeps its colour.
+test('a dry morning: the resort page prints its snow zeros quiet, the big overnight number stays loud', async ({
+  page,
+}) => {
+  await seasonAt(page, 'open', true);
+  await page.goto('/#/resort/alta');
+  await expect(page.getByTestId('snow').locator('.rs-dry').first()).toBeVisible();
+  await expect(page.getByTestId('snow').locator('.rs-snow:not(.rs-dry)')).toHaveCount(0);
+  const big = page.getByTestId('head').locator('.rs-big .rs-num');
+  expect(await big.evaluate((el) => getComputedStyle(el).textShadow)).not.toBe('none');
+});

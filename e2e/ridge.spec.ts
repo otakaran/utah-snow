@@ -5,8 +5,9 @@
 // letter-spacing, the macOS stand-in for Linux's wider text (the Barlow webfont is self-hosted: a fallback face shows
 // for a flash at most, so it is not checked). Measured 2026-12-08 (macOS Chromium and WebKit), smallest same-line
 // gap with the webfont / +0.8 px: 320 px 41 / 28, 375 px 62 / 46, 393 px 66 / 53; outer names 8 px inside the ridge.
-// At 320 px the card heads keep one height.
-import { expect, pinTime, test } from './fixtures.ts';
+// At 320 px the card heads keep one height. Then: snow falling behind the ridge, quiet zeros.
+import { expect, pinTime, seedStorage, test } from './fixtures.ts';
+import { weatherAt } from './weather-fixture.ts';
 
 const AT = '2026-10-12T15:00:00Z'; // pre-season: the trip-start preview
 const SLACK = 8;
@@ -58,6 +59,44 @@ for (const [width, mode] of CASES) {
         .locator('summary.rc-top')
         .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
       expect(new Set(heads).size).toBe(1);
+      // a section title keeps its line: a long sub-line drops under the rule instead (ui.css .sec-h)
+      const title = page.getByTestId('roads').locator('.sec-title');
+      expect(await title.evaluate((el) => el.getClientRects().length)).toBe(1);
     }
   });
 }
+
+const ALL = ['alta', 'snowbird', 'brighton', 'solitude', 'deer-valley', 'snowbasin'];
+
+// Fresh snow at the pick (tonight's forecast, the evening before a trip day): flakes drift behind the peaks, never
+// under reduced motion or in data saver.
+test('snow falls behind the ridge when the pick has fresh snow, not under reduced motion or data saver', async ({
+  page,
+}) => {
+  await weatherAt(page, {
+    iso: '2027-01-06T01:30:00Z',
+    ids: ['alta', 'snowbird', 'brighton', 'solitude', 'deer-valley', 'snowbasin'],
+  });
+  await page.goto('/');
+  const flakes = page.getByTestId('pick-ridge').locator('.ridge-snow');
+  await expect(flakes).toHaveCount(1);
+  expect(await flakes.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(flakes).toBeHidden();
+  await seedStorage(page, { 'utahsnow.dataSaver': 'on' });
+  await page.reload();
+  await expect(page.getByTestId('pick-ridge')).toBeVisible();
+  await expect(flakes).toHaveCount(0);
+});
+
+// Zeros recede: a dry amount in the alternatives prints quiet, so the first real number on the page pops.
+test('a dry night prints its zeros quiet in the alternatives', async ({ page }) => {
+  await weatherAt(page, { ids: ALL });
+  await page.goto('/');
+  const alts = page.locator('.pick-alt-in');
+  await expect(alts.first()).toBeVisible();
+  for (const a of await alts.all()) {
+    if ((await a.textContent()) === '0″') await expect(a).toHaveClass(/is-dry/);
+  }
+  await expect(page.locator('.pick-alt-in.is-dry').first()).toHaveCSS('text-shadow', 'none');
+});

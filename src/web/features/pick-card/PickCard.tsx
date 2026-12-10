@@ -21,7 +21,7 @@ import { PickMore } from './PickMore.tsx';
 import { Actions, Alternatives, Divergences, Reasons } from './PickParts.tsx';
 import { effectiveView, me } from './prefs.ts';
 import { Ridge } from './Ridge.tsx';
-import { overnightAll, pickOvernight, snowContext } from './snow-values.ts';
+import { overnightAll, pickOvernight, pickSnowing, snowContext } from './snow-values.ts';
 import { TomorrowOutlook } from './TomorrowOutlook.tsx';
 import { shownPick } from './use-pick.ts';
 import './pick-card.css';
@@ -156,7 +156,12 @@ export function PickCard() {
           {live ? <PickMore r={r} /> : null}
         </div>
         <div class="pick-aside">
-          <Ridge values={overnightAll(snapshot.value, r, serverNow.value)} pick={live ? r.pick : null} units={u} />
+          <Ridge
+            values={overnightAll(snapshot.value, r, serverNow.value)}
+            pick={live ? r.pick : null}
+            units={u}
+            snowing={live && pickSnowing(snapshot.value, r, serverNow.value)}
+          />
           {live ? (
             <>
               <Alternatives r={r} units={u} />

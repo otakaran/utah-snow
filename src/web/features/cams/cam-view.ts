@@ -22,7 +22,15 @@ type States = ReadonlyMap<string, CamApiState>;
 export { CAM_BY_ID };
 
 const DOWN: ReadonlySet<CamApiState['status']> = new Set(['stale', 'offline', 'seasonal-off']);
-const DASH = '—';
+/** Caption words where a picture has no age to print (lower case, like '5 min ago'). */
+export const NO_AGE = {
+  loading: 'loading…',
+  unknown: 'age unknown', // an offline cam's frozen frame: the provider never said when it was taken
+  offline: 'offline, no picture',
+  stream: 'live stream only', // a live YouTube cam behind a static poster: no still to date
+  none: 'no picture yet',
+  failed: 'picture did not load',
+} as const;
 
 /** The state says this cam has no usable picture or stream right now. */
 export const isDown = (state: CamApiState | undefined): boolean =>
@@ -148,8 +156,9 @@ export function tileStatus(state: CamApiState | undefined, failed: boolean): Til
  * Caption age. A cam that passed its last probe shows what the browser holds: an upper bound from the load time
  * plus the provider's cadence (its `asOf` is up to an hour old by the next probe while the picture reloads every
  * few minutes). Any other known `asOf` shows as is: an archive's newest frame, a stale cam, a Roundshot at night.
- * Before the first picture it is 'loading…', and a dash once that first request has failed (UDOT's sign GIFs
- * answered 502 on 2026-11-17 and their tiles said "loading…" for as long as the page stayed open).
+ * Before the first picture it is 'loading…', and says so once that first request has failed (UDOT's sign GIFs
+ * answered 502 on 2026-11-17 and their tiles said "loading…" for as long as the page stayed open). Where there is
+ * no age, the words say why (NO_AGE), never a bare dash.
  */
 export function ageLabel(
   def: CamDef,
@@ -164,9 +173,11 @@ export function ageLabel(
   if (asOf !== null && !passed) return ageText((nowMs - asOf) / 60_000);
   // An offline cam with no known asOf: the picture the browser just loaded can be hours old (HDRelay's /snapshot
   // keeps the last frame), so its load time would say "just now".
-  if (asOf === null && (state?.online === false || state?.status === 'offline')) return DASH;
-  if (stillUrl(def, state, 'card', nowMs) === null) return DASH; // no picture to date
-  if (loadedAt === null) return failed ? DASH : 'loading…'; // a first picture that failed has no age to wait for
+  const pictured = stillUrl(def, state, 'card', nowMs) !== null;
+  const offline = state?.online === false || state?.status === 'offline';
+  if (asOf === null && offline) return pictured ? NO_AGE.unknown : NO_AGE.offline;
+  if (!pictured) return state?.status === 'live' ? NO_AGE.stream : NO_AGE.none;
+  if (loadedAt === null) return failed ? NO_AGE.failed : NO_AGE.loading; // a failed first picture has no age to wait for
   const cadence = KINDS[def.kind].cadenceMin(def, url ?? '');
   const min = (nowMs - loadedAt) / 60_000 + cadence;
   return cadence > 0 ? `≤ ${ageText(Math.max(1, min))}` : ageText(min);

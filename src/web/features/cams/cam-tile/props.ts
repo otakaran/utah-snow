@@ -14,6 +14,10 @@ export interface CamTileProps {
   pick?: ResortId | null;
   /** Start live by itself (wall stake tiles by day), only within the HLS/YouTube caps and never in data saver. */
   autoLive?: boolean;
+  /** Request the still only once the tile nears the screen (default; the wall always loads). */
+  lazy?: boolean;
+  /** A detail tile drawn small (phone gallery columns): load the card-size still; the zoom stays detail. */
+  smallStill?: boolean;
   /** Keep refreshing in data saver (the stake row). */
   keepFresh?: boolean;
   /** Seconds between still refreshes instead of the cam's refreshS (the wall's night stills: 120). */

@@ -17,6 +17,11 @@ details.rc > .rc-body {
   padding-bottom: var(--space-3);
 }
 
+/* a card folding open fades its body in (the fold itself is instant: nothing slides under the reader) */
+details.rc[open] > .rc-body {
+  animation: fade-in var(--motion) var(--ease-out);
+}
+
 @media (hover: hover) {
   details.rc:not(.is-pick):hover {
     border-color: var(--line-strong);
@@ -48,7 +53,7 @@ summary.rc-top::after {
   border-right: 2px solid var(--text-dim);
   border-bottom: 2px solid var(--text-dim);
   rotate: 45deg;
-  transition: rotate 0.15s;
+  transition: rotate var(--motion-fast) var(--ease-out);
 }
 
 details.rc[open] > summary.rc-top::after {
@@ -57,14 +62,16 @@ details.rc[open] > summary.rc-top::after {
 }
 
 /* 320 px: the status chip stays on one line ("Closed for the day" wrapped in two cards only, so the six heads
-   differed); the name takes the squeeze one step down the type scale and may wrap inside the head's tap height */
+   differed) with tighter tracking, and the name takes the squeeze two steps down the type scale and may wrap inside
+   the head's tap height: at --fs-3 SNOWBASIN ran 9 px into a "Closed for the day" chip (2026-12-09) */
 @media (max-width: 340px) {
   summary.rc-top .chip {
     flex: none;
+    letter-spacing: 0.02em;
   }
 
   summary.rc-top .rc-name {
     min-width: 0;
-    font-size: var(--fs-3);
+    font-size: var(--fs-4);
   }
 }
