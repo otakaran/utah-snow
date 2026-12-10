@@ -7,7 +7,7 @@
 import { isObj } from '../../../shared/json.ts';
 import { obsFresh } from '../../../shared/observe.ts';
 import type { YtState } from '../../../shared/types.ts';
-import { CHANNEL_IDS, ID_RE, matchSlot, setVideo } from './state.ts';
+import { API_ONLY, CHANNEL_IDS, ID_RE, matchSlot, setVideo } from './state.ts';
 
 export const OBS_ROW = 'obs:yt';
 
@@ -36,11 +36,14 @@ export function observedCandidates(st: YtState, row: unknown, now: number): ObsC
   return out;
 }
 
-/** Keyless: each candidate's slot takes the observed id once (status unknown until the ETag hints speak). */
+/**
+ * Keyless (or a keyed tick whose API call failed): each candidate's slot takes the observed id once (status unknown
+ * until the ETag hints speak). An API_ONLY slot waits for the API, as it does for every other keyless signal.
+ */
 export function adoptKeyless(st: YtState, cands: readonly ObsCand[]): void {
   for (const c of cands) {
     const s = st.slots[c.cam];
-    if (!s || s.observed === c.id || s.status === 'live') continue;
+    if (!s || s.observed === c.id || s.status === 'live' || API_ONLY.has(c.cam)) continue;
     setVideo(s, c.id, 'page');
     s.observed = c.id;
   }

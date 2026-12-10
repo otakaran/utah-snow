@@ -75,6 +75,14 @@ describe('keyless adoption', () => {
     adoptKeyless(live, [{ cam: SUMMIT, id: PAGE_ID }]);
     expect(live.slots[SUMMIT]?.videoId).toBe('rUXoOLxKKX4');
   });
+
+  it('leaves an API-only slot to the API (a keyed tick whose call failed adopts the keyless way too)', () => {
+    const st = readState(null, NOW);
+    const cam = 'deer-valley-ontario-snowstake-live';
+    const before = st.slots[cam]?.videoId;
+    adoptKeyless(st, [{ cam, id: PAGE_ID }]);
+    expect(st.slots[cam]?.videoId).toBe(before);
+  });
 });
 
 describe('keyed adoption (liveness call)', () => {
