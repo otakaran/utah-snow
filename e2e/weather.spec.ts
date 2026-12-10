@@ -97,14 +97,13 @@ test('the empty canned Open-Meteo body shows a plain-text hourly state; NWS sect
   await expect(page.getByTestId('discussion')).toContainText('A strong Pacific trough');
 });
 
-// The briefing head's one storm line: the same leader and numbers as §06, linking to #/weather; none on a dry week.
+// The briefing head's one storm line: §06's leader, with the snow of the days it names; links to #/weather.
 test('a stormy week puts one line under the briefing date that opens #/weather', async ({ page }) => {
   await weatherAt(page, { ids: ['alta', 'snowbird'] });
   await page.goto('/');
   const line = page.getByTestId('brief-storm');
   await expect(line).toHaveText(/^Storm Wed–Fri · Alta \S+″/);
-  const lead = await page.getByTestId('forecast').locator('.cond-fc-lead').textContent();
-  expect(lead).toContain((await line.textContent())?.split(' · ')[1]?.replace(' →', '').trim());
+  await expect(page.getByTestId('forecast').locator('.cond-fc-lead')).toContainText('Alta'); // the same leader as §06
   await line.click();
   await expect(page).toHaveURL(/#\/weather$/);
 });

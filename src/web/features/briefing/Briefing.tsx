@@ -32,7 +32,7 @@ function BriefingHeader({ now }: { now: number }) {
   const trip = tripLine(now);
   const evening = afterLastChair(snapshot.value?.resorts, now); // from the last chair (the Jan 31 evening too)
   const today = localDate(now);
-  const storm = stormLine(weekRows(snapshot.value?.forecast, weekDates(today), units.value), today);
+  const storm = stormLine(weekRows(snapshot.value?.forecast, weekDates(today), units.value), today, units.value);
   return (
     <section data-testid="header" class="brief-head" aria-labelledby="briefing-title">
       <h1 id="briefing-title">{evening ? 'Evening briefing' : 'Morning briefing'}</h1>
