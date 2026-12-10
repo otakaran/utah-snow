@@ -43,6 +43,16 @@ test('before first chair the card and the head both read Opens 9:15 AM; the lot 
   const card = page.locator('[data-testid="resort-card"][data-resort="alta"]');
   await expect(card.locator('.rc-top .chip-word')).toHaveText('Opens 9:15 AM');
   await expect(card.locator('.rc-tag').first()).toHaveText('P · Lot full');
+  // each snow label starts under its own number (a stray align-self pushed them to the right edge, 2026-12-09)
+  if (await card.evaluate((el) => el.matches('details:not([open])'))) await card.locator('summary').click();
+  const off = await card.locator('.rc-snow div').evaluateAll((els) =>
+    els.map((d) => {
+      const left = (q: string) => d.querySelector(q)?.getBoundingClientRect().left ?? Number.NaN;
+      return Math.abs(left('dt') - left('dd'));
+    }),
+  );
+  expect(off.length).toBeGreaterThan(0);
+  expect(Math.max(...off)).toBeLessThanOrEqual(1);
   await page.goto('/#/resort/alta');
   const head = page.getByTestId('head');
   await expect(head.locator('.chip-word').first()).toHaveText('Opens 9:15 AM');
