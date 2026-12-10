@@ -103,9 +103,8 @@
   grid-column: 1 / -1;
 }
 
-/* grid rows only: in the snow block's flex columns this would push each label to the right edge of its number */
 .rc-facts dt {
-  align-self: end; /* a one-line label sits on the line of its neighbour's wrapped one */
+  align-self: end; /* beside a wrapped label; grid only: in .rc-snow's flex columns it pushes labels to the right */
 }
 .rc-snow dt,
 .rc-facts dt {
