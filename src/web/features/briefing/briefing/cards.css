@@ -1,6 +1,5 @@
-/* Imported first by ../briefing.css: resort cards. A flex column per card (name row, then .rc-body, a flex column
-   of its own), so every foot (freshness + Details →) sits on the card's bottom edge and a row of cards lines up.
-   The compact phone cards (<details>) are in fold.css. */
+/* Imported first by ../briefing.css: resort cards, each a flex column (name row, then .rc-body, its own flex column)
+   so every foot sits on the card's bottom edge and a row of cards lines up. Compact phone cards: fold.css. */
 .rc-list {
   display: grid;
   gap: var(--space-5) var(--space-4);
@@ -104,11 +103,10 @@
   grid-column: 1 / -1;
 }
 
+/* grid rows only: in the snow block's flex columns this would push each label to the right edge of its number */
 .rc-facts dt {
-  align-self: end; /* a one-line label sits on the line of its neighbour's wrapped one (grid rows only: in the
-                      snow block's flex columns it would push each label to the right edge of its number) */
+  align-self: end; /* a one-line label sits on the line of its neighbour's wrapped one */
 }
-
 .rc-snow dt,
 .rc-facts dt {
   color: var(--text-dim);
@@ -167,8 +165,7 @@
   margin: 0;
 }
 
-/* each fact is a label row and a value row on the grid's own rows (subgrid): labels sit on one line, values right
-   under them on the next, so a value that wraps (the summit wind) no longer drops its neighbours to its last line */
+/* each fact is a label row and a value row on the grid's rows (subgrid), so a value that wraps keeps its neighbours */
 .rc-facts div {
   display: grid;
   grid-row: span 2;
