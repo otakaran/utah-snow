@@ -62,16 +62,25 @@ details.rc[open] > summary.rc-top::after {
 }
 
 /* 320 px: the status chip stays on one line ("Closed for the day" wrapped in two cards only, so the six heads
-   differed) with tighter tracking, and the name takes the squeeze two steps down the type scale and may wrap inside
-   the head's tap height: at --fs-3 SNOWBASIN ran 9 px into a "Closed for the day" chip (2026-12-09) */
+   differed). The chip gives the room: 12 px type (the floor), no tracking, tighter padding; the name steps two sizes
+   down and may wrap inside the head's tap height. Sized for Linux, which draws both about 1 px a letter wider than
+   macOS: there SNOWBASIN still ran 5 px into "Closed for the day" after the macOS-only fix (CI, 2026-12-09). */
 @media (max-width: 340px) {
   summary.rc-top .chip {
     flex: none;
-    letter-spacing: 0.02em;
+    gap: 0.3em;
+    padding-inline: 0.45em;
+    font-size: 12px;
+    letter-spacing: 0;
   }
 
   summary.rc-top .rc-name {
     min-width: 0;
     font-size: var(--fs-4);
+    letter-spacing: 0;
+  }
+
+  summary.rc-top::after {
+    margin-left: var(--space-1);
   }
 }
